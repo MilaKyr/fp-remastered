@@ -10,10 +10,12 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
+    #[sea_orm(unique)]
     pub email: String,
     #[sea_orm(column_type = "Text")]
     pub password: String,
     #[sea_orm(column_type = "Text")]
+    #[sea_orm(unique)]
     pub key: String,
     #[sea_orm(has_many)]
     pub users: HasMany<super::users::Entity>,

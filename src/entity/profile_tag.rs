@@ -10,8 +10,8 @@ pub struct Model {
     #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
     pub id: i32,
-    pub tag_id: Option<i32>,
-    pub profile_id: Option<Uuid>,
+    pub tag_id: i32,
+    pub profile_id: Uuid,
     #[sea_orm(
         belongs_to,
         from = "profile_id",

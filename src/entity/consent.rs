@@ -10,9 +10,10 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
-    pub rp_id: Option<Uuid>,
-    pub profile_id: Option<Uuid>,
-    pub status_id: Option<i32>,
+    pub rp_id: Uuid,
+    pub profile_id: Uuid,
+    pub status_id: i32,
+    #[sea_orm(default_value = false)]
     pub expired: bool,
     pub expire_at: TimeDateTime,
     pub created_at: TimeDateTime,

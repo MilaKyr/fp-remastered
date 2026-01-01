@@ -1,5 +1,13 @@
 pub mod sso;
+mod user;
+mod utils;
+mod profile;
+
+
 pub use sso::*;
+pub use user::*;
+pub use profile::*;
+
 
 use actix_web::{post, HttpRequest, HttpResponse, Responder};
 use actix_session::Session;
@@ -11,6 +19,7 @@ use utoipa::ToSchema;
 use crate::data_models::{AuthRequest, Consent, TokenRequest};
 use crate::errors::ApiError;
 use crate::routes::token::get_token;
+use crate::routes::utils::verify_user;
 use crate::state::AppState;
 
 
@@ -79,14 +88,7 @@ pub async fn register(payload: Json<RegistrationCredentials>,state: Data<AppStat
 )]
 #[post("/consent")]
 pub async fn consent(payload: Json<Consent>, state: Data<AppState>, session: Session) -> actix_web::Result<impl Responder, ApiError> {
-    let session_user = session.get::<String>(&"user").map_err(|_| ApiError::SessionExpired)?;
-    if session_user.is_none() {
-        return Err(ApiError::Unauthorized);
-    }
-    let checked_user = state.check_user(&session_user.unwrap()).await;
-    if !checked_user.is_ok_and(|exists| exists == true) {
-        return Err(ApiError::Unauthorized);
-    }
+    let _ = verify_user(&session, &state).await?;
     let consent_id = state.create_consent(&*payload).await.map_err(|err| Into::<ApiError>::into(err))?;
     let auth_code = state.get_auth_code(consent_id).await.map_err(|err| Into::<ApiError>::into(err))?;
     Ok(Json(auth_code))

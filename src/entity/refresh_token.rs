@@ -12,7 +12,9 @@ pub struct Model {
     pub id: i32,
     pub access_token_id: i32,
     #[sea_orm(column_type = "Text")]
+    #[sea_orm(unique)]
     pub token: String,
+    #[sea_orm(default_value = false)]
     pub used: bool,
     #[sea_orm(
         belongs_to,

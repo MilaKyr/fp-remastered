@@ -22,3 +22,4 @@ pub use super::tag::Entity as Tag;
 pub use super::user_setting::Entity as UserSetting;
 pub use super::users::Entity as Users;
 pub use super::verification_status::Entity as VerificationStatus;
+pub use super::profile_claim::Entity as ProfileClaim;

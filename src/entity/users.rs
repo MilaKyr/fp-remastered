@@ -10,7 +10,7 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
-    pub auth_id: Option<Uuid>,
+    pub auth_id: Uuid,
     #[sea_orm(column_type = "VarBinary(StringLen::None)", nullable)]
     pub photo: Option<Vec<u8>>,
     #[sea_orm(column_type = "Text")]

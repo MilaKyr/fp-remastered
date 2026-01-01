@@ -1,70 +1,50 @@
 use actix_web::{http::{header::ContentType, StatusCode}, HttpResponse, ResponseError};
-use redis::RedisError;
 use thiserror::Error as ThisError;
-use sea_orm::DbErr;
 use derive_more::derive::Display;
 
-
 #[derive(ThisError, Debug)]
-pub enum AccessTokenError {
-    // #[error("invalid_request")]
-    // InvalidRequest,
+pub enum SSOError {
     #[error("invalid_client")]
     InvalidClient,
-    // #[error("unauthorized_client")]
-    // UnauthorizedClient,
-    // #[error("unsupported_grant_type")]
-    // UnsupportedGrantType,
-    // #[error("invalid_scope")]
-    // InvalidScope
-}
-
-#[derive(ThisError, Debug)]
-pub enum AuthRequestUserError {
+    #[error("invalid_scope")]
+    InvalidScope,
     #[error("invalid_request")]
     InvalidRequest,
     // #[error("access denied")]
     // AccessDenied,
     // #[error("unsupported response type")]
     // UnsupportedResponseType,
-    // #[error("invalid_scope")]
-    // InvalidScope,
-    // #[error("server_error")]
-    // ServerError,
-    // #[error("temporarily_unavailable")]
-    // TemporarilyUnavailable
+    // #[error("unsupported_grant_type")]
+    // UnsupportedGrantType,
+    #[error("unauthorized_client")]
+    UnauthorizedClient,
 }
 
 
 #[derive(ThisError, Debug)]
 pub enum DatabaseError {
     #[error(transparent)]
-    SQLError(#[from] DbErr),
+    SQLError(#[from] sea_orm::DbErr),
     #[error(transparent)]
-    RedisError(#[from] RedisError),
+    RedisError(#[from] redis::RedisError),
     #[error(transparent)]
     SerdeError(#[from] serde_json::Error),
     #[error("{0} not found")]
     NotFound(String),
     #[error(transparent)]
     UuidError(#[from] uuid::Error),
+    #[error("failed to {0}")]
+    FailedQuery(String)
 }
 
 #[derive(ThisError, Debug)]
 pub enum RequestError {
     #[error(transparent)]
-    Auth(#[from] AuthRequestUserError),
-    #[error(transparent)]
-    Token(#[from] AccessTokenError)
-
-}
-
-#[derive(ThisError, Debug)]
-pub enum UserAuthError {
+    Sso(#[from] SSOError),
     #[error("unauthorised")]
     Unauthorised,
-
 }
+
 
 #[derive(ThisError, Debug)]
 pub enum StateError {
@@ -73,11 +53,7 @@ pub enum StateError {
     #[error(transparent)]
     Request(#[from] RequestError),
     #[error("password hash error")]
-    PasswordHashError,
-    #[error(transparent)]
-    UnauthorisedUser(#[from] UserAuthError),
-    #[error(transparent)]
-    AuthRequestError(#[from] AuthRequestUserError),
+    PasswordHashError(argon2::password_hash::Error),
     #[error("Failed to create a user hash")]
     HashIsNull,
     #[error("Failed to generate a token")]
@@ -125,17 +101,149 @@ impl From<StateError> for ApiError {
         match value {
             StateError::DatabaseError(_) => ApiError::InternalError,
             StateError::HashIsNull => ApiError::InternalError,
-            StateError::AuthRequestError(_) => ApiError::BadClientData,
             StateError::TokenGenerationError => ApiError::InternalError,
-            StateError::PasswordHashError => ApiError::InternalError,
+            StateError::PasswordHashError(_) => ApiError::InternalError,
             StateError::UuidError(_) => ApiError::BadClientData,
-            StateError::Request(RequestError::Token(AccessTokenError::InvalidClient)) => ApiError::Unauthorized,
+            StateError::Request(RequestError::Unauthorised) => ApiError::Unauthorized,
+            StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => ApiError::Unauthorized,
+            StateError::Request(RequestError::Sso(SSOError::InvalidClient)) => ApiError::Unauthorized,
             StateError::Request(_) => ApiError::BadClientData,
-            StateError::UnauthorisedUser(_) => ApiError::Unauthorized,
         }
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use sea_orm::DbErr;
+    use super::*;
 
+    #[test]
+    fn test_api_error_server() {
+        let err = ApiError::InternalError;
+        assert_eq!(err.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
 
+    #[test]
+    fn test_api_error_client_data() {
+        let err = ApiError::BadClientData;
+        assert_eq!(err.status_code(), StatusCode::BAD_REQUEST);
+    }
 
+    #[test]
+    fn test_api_error_unauthorized() {
+        let err = ApiError::Unauthorized;
+        assert_eq!(err.status_code(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn test_api_error_session_expired() {
+        let err = ApiError::SessionExpired;
+        assert_eq!(err.status_code(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn test_api_error_response_expired() {
+        let err = ApiError::SessionExpired;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(format!("{:?}", response.body()), "BoxBody(Bytes(b\"session expired\"))");
+    }
+
+    #[test]
+    fn test_api_error_response_unauthorized() {
+        let err = ApiError::Unauthorized;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!( format!("{:?}", response.body()), "BoxBody(Bytes(b\"unauthorized\"))");
+    }
+
+    #[test]
+    fn test_api_error_response_bad_request() {
+        let err = ApiError::BadClientData;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!( format!("{:?}", response.body()), "BoxBody(Bytes(b\"bad request\"))");
+    }
+
+    #[test]
+    fn test_api_error_response_server() {
+        let err = ApiError::InternalError;
+        let response = err.error_response();
+        assert!(response.status().is_server_error());
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!( format!("{:?}", response.body()), "BoxBody(Bytes(b\"internal error\"))");
+    }
+
+    #[test]
+    fn test_state_error_to_api_error_sql_error() {
+        let state_err = StateError::DatabaseError(DatabaseError::SQLError(DbErr::UpdateGetPrimaryKey));
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_error_not_found_error() {
+        let state_err = StateError::DatabaseError(DatabaseError::NotFound("test".to_string()));
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_error_hash_error() {
+        let state_err = StateError::PasswordHashError(argon2::password_hash::Error::Crypto);
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_error_null_hash_error() {
+        let state_err = StateError::HashIsNull;
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_error_token_gen_error() {
+        let state_err = StateError::TokenGenerationError;
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_unauth_req_error() {
+        let state_err = StateError::Request(RequestError::Unauthorised);
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::Unauthorized.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_invalid_client_error() {
+        let state_err = StateError::Request(RequestError::Sso(SSOError::InvalidClient));
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::Unauthorized.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_invalid_scope_error() {
+        let state_err = StateError::Request(RequestError::Sso(SSOError::InvalidScope));
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::BadClientData.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_invalid_req_error() {
+        let state_err = StateError::Request(RequestError::Sso(SSOError::InvalidRequest));
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::BadClientData.to_string());
+    }
+
+    #[test]
+    fn test_state_error_to_api_unauth_client_error() {
+        let state_err = StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient));
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::Unauthorized.to_string());
+    }
+}

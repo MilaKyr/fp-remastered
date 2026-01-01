@@ -12,7 +12,7 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
-    pub status_id: Option<i32>,
+    pub status_id: i32,
     pub name: String,
     #[sea_orm(column_type = "VarBinary(StringLen::None)")]
     pub logo_binary: Vec<u8>,
@@ -20,8 +20,8 @@ pub struct Model {
     pub secret: String,
     #[sea_orm(column_type = "Text")]
     pub public_key: String,
-    pub auth_method: Option<OidcAuthMethod>,
-    pub token_type: Option<TokenType>,
+    pub auth_method: OidcAuthMethod,
+    pub token_type: TokenType,
     pub contact_email: String,
     pub created_at: TimeDateTime,
     pub modified_at: Option<TimeDateTime>,

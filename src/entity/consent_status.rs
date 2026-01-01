@@ -10,6 +10,7 @@ pub struct Model {
     #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
     pub id: i32,
+    #[sea_orm(unique)]
     pub name: String,
     #[sea_orm(has_many)]
     pub consents: HasMany<super::consent::Entity>,

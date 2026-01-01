@@ -74,6 +74,23 @@ async fn main() -> std::io::Result<()> {
                 .service(consent)
                 .service(login)
                 .service(register)
+                .service(
+                    scope("/user")
+                        .service(user_detail)
+                        .service(update_user)
+                        .service(partial_update_user)
+                        .service(delete_user)
+                )
+                .service(
+                    scope("/profile")
+                        .service(profile_detail)
+                        .service(profiles_for)
+                        .service(update_profile)
+                        .service(partial_update_profile)
+                        .service(delete_profile)
+                        .service(create_profile)
+                )
+
 
                 )
 
@@ -81,6 +98,7 @@ async fn main() -> std::io::Result<()> {
                 SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
             )
     })
+        .keep_alive(Duration::from_secs(75))
         .bind(("127.0.0.1", 3000))?
         .run()
         .await

@@ -13,7 +13,7 @@ pub struct Model {
     #[sea_orm(unique)]
     pub name: String,
     #[sea_orm(has_many)]
-    pub profiles: HasMany<super::profile::Entity>,
+    pub profile_claims: HasMany<super::profile_claim::Entity>,
     #[sea_orm(has_many)]
     pub rp_claims: HasMany<super::rp_claims::Entity>,
     #[sea_orm(has_many)]

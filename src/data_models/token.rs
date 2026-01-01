@@ -23,8 +23,8 @@ impl TokenRequest {
         &self.code_verifier
     }
 
-    pub fn code(&self) -> String {
-        self.code.to_string()
+    pub fn code(&self) -> &String {
+        &self.code
     }
 }
 
@@ -70,7 +70,7 @@ pub struct TokenResponse {
 impl TokenResponse {
     pub(crate) fn new(access_token: String, refresh_token: String, scopes: Vec<ScopeName>,
     id_token: Option<String>) -> Self {
-        let scopes: Vec<String> = scopes.into_iter().map(|sc| sc.encode()).collect();
+        let scopes: Vec<String> = scopes.into_iter().map(|sc| sc.to_string()).collect();
         Self {
             access_token,
             token_type: TokenType::Bearer,
@@ -79,5 +79,44 @@ impl TokenResponse {
             id_token,
             scope: scopes.join(",")
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_token_response() {
+        let scopes: Vec<ScopeName> = vec![ScopeName::Address, ScopeName::Company, ScopeName::Name];
+        let resp = TokenResponse::new("access_token_test".to_string(),
+        "refresh_token".to_string(), scopes, None);
+        assert_eq!(resp.scope, "address,company,name".to_string());
+    }
+
+    #[test]
+    fn test_token_req_code_verifier() {
+        let code_verifier = "code_verifier".to_string();
+        let request = TokenRequest {
+            grant_type: GrantType::AuthorizationCode,
+            code: "code".to_string(),
+            code_verifier: code_verifier.clone(),
+            refresh_token: None,
+            client: Default::default(),
+        };
+        assert_eq!(request.code_verifier(), &code_verifier);
+    }
+
+    #[test]
+    fn test_token_req_code() {
+        let code = "code".to_string();
+        let request = TokenRequest {
+            grant_type: GrantType::AuthorizationCode,
+            code: code.clone(),
+            code_verifier: "code_verifier".to_string(),
+            refresh_token: None,
+            client: Default::default(),
+        };
+        assert_eq!(request.code(), &code);
     }
 }

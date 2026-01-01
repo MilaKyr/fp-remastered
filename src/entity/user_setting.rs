@@ -7,12 +7,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "user_setting")]
 pub struct Model {
-    #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
     pub id: i32,
-    pub user_id: Option<Uuid>,
-    pub setting_value_id: Option<i32>,
-    pub modified_at: Option<TimeDateTime>,
+    pub user_id: Uuid,
+    pub setting_value_id: i32,
+    pub modified_at: TimeDateTime,
     #[sea_orm(
         belongs_to,
         from = "setting_value_id",

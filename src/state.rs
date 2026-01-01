@@ -1,21 +1,13 @@
 use std::collections::{BTreeMap, HashSet};
-use std::str::FromStr;
 use sea_orm::{ DatabaseConnection};
-use crate::data_models::{AcceptedScope, Client, Consent, Scope, TokenResponse, PKCE};
-use crate::errors::{AccessTokenError, AuthRequestUserError, RequestError, StateError, UserAuthError};
+use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, Scope, TokenResponse, User, PKCE};
+use crate::errors::{RequestError, SSOError, StateError};
 use uuid::Uuid;
 use jwk_kit::jwk::Jwks;
-use pbkdf2::{
-    password_hash::{
-        PasswordHash, PasswordVerifier
-    },
-    Pbkdf2
-};
 use time::ext::NumericalDuration;
 use jsonwebtoken::{encode, Header as Header2, Algorithm, EncodingKey};
 use crate::crypto::Crypto;
 use crate::database::Database;
-use crate::errors::RequestError::Token;
 
 #[derive(Debug, Clone)]
 pub struct AppState {
@@ -32,7 +24,7 @@ impl AppState {
     }
     pub async fn validate_client(&self, client: &Client) -> Result<(), StateError> {
         self.db.validate_client(client).await.map_err(|err| StateError::DatabaseError(err))?;
-        self.db.validate_redirect_url(client).await.map_err(|_| StateError::Request(RequestError::Auth(AuthRequestUserError::InvalidRequest)))?;
+        self.db.validate_redirect_url(client).await.map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidClient)))?;
         Ok(())
     }
     
@@ -52,13 +44,12 @@ impl AppState {
         Ok(())
     }
     
-    pub async fn check_user(&self, user_id: &String) -> Result<bool, StateError> {
-        let user_uuid = Uuid::from_str(user_id)?;
-        self.db.user_exists(user_uuid).await.map_err(|err| StateError::DatabaseError(err))
+    pub async fn check_user(&self, user_id: &Uuid) -> Result<bool, StateError> {
+        self.db.user_exists(user_id).await.map_err(|err| StateError::DatabaseError(err))
     }
     
     pub async fn validate_redirect_uri_from_auth(&self, client: &Client) -> Result<(), StateError> {
-        self.db.validate_redirect_url_auth(&client).await.map_err(|_| StateError::Request(RequestError::Auth(AuthRequestUserError::InvalidRequest)))
+        self.db.validate_redirect_url_auth(&client).await.map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidClient)))
     }
 
     // pub async fn generate_and_save_jwks(&self) -> Result<(), Box<dyn StdError>> {
@@ -129,7 +120,7 @@ impl AppState {
     }
 
     pub async fn save_pkce(&self,client: &Client, pkce: PKCE) -> Result<(), StateError> {
-        let value = serde_json::to_string(&pkce).map_err(|_| StateError::Request(RequestError::Auth(AuthRequestUserError::InvalidRequest)))?;
+        let value = serde_json::to_string(&pkce).map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidRequest)))?;
         self.db.save_pkce(client, value).await.map_err(|err| StateError::DatabaseError(err))
     }
 
@@ -148,7 +139,7 @@ impl AppState {
         for (scope_id, scope_name, scope_purpose, is_optional) in saved.into_iter() {
             if requested_scopes.contains(&scope_name) {
                 let scope = Scope::try_from(scope_id, scope_name, scope_purpose, is_optional)
-                    .map_err(|err| StateError::AuthRequestError(err))?;
+                    .map_err(|err| StateError::Request(RequestError::Sso(err)))?;
                 scopes.push(scope);
             }
         }
@@ -170,12 +161,8 @@ impl AppState {
     pub async fn login_user(&self, email: &String, master_password_hash: String) -> Result<(String, String), StateError> {
         let (id, ciphertext, key) = self.db.login_user(email).await
             .map_err(|err| StateError::DatabaseError(err))?;
-        let parsed_hash = PasswordHash::new(&ciphertext).map_err(|_| StateError::PasswordHashError)?;
-        let password_bytes = master_password_hash.into_bytes();
-        if Pbkdf2.verify_password(&*password_bytes, &parsed_hash).is_ok() {
-            return Ok((id.to_string(), key));
-        }
-        Err(StateError::UnauthorisedUser(UserAuthError::Unauthorised))
+        Crypto::verify_password(&ciphertext, master_password_hash.as_bytes())?;
+        Ok((id.to_string(), key))
     }
 
     pub async fn register(&self, email: &String,
@@ -204,7 +191,7 @@ impl AppState {
             claims.insert("nonce".to_string(), nonce_value.to_string());
         }
         for scope in scopes.iter() {
-             claims.insert(scope.name.encode(), scope.value.clone());
+             claims.insert(scope.name.to_string(), scope.value.clone());
         }
         let bytes = include_bytes!("../.examples/rsa/rsa-access-private.pem");
         let key = EncodingKey::from_rsa_pem(bytes).expect("Failed to load private key");
@@ -221,10 +208,7 @@ impl AppState {
 
     pub async fn validate_pkce(&self, client: &Client, code_verifier: &String) -> Result<(), StateError> {
         let pkce = self.db.get_pkce(client).await?;
-        if !pkce.verify(code_verifier) {
-            return Err(StateError::Request(Token(AccessTokenError::InvalidClient)));
-        }
-        Ok(())
+        pkce.verify(code_verifier).map_err(|err| StateError::Request(RequestError::Sso(err)))
     }
     
     pub async fn create_id_token_if_requested(&self, client: &Client, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<Option<String>, StateError> {
@@ -244,5 +228,37 @@ impl AppState {
         let oidc_token = self.create_id_token_if_requested(client, consent_id, scopes).await?;
         let token_response = TokenResponse::new(access_token, refresh_token, scope_names, oidc_token);
         Ok(token_response)
+    }
+    
+    pub async fn get_user(&self, user_id: Uuid) -> Result<User, StateError> {
+        self.db.get_user(&user_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+    
+    pub async fn update_user(&self, user: User) -> Result<User, StateError> {
+        self.db.update_user(user).await.map_err(|err| StateError::DatabaseError(err))
+    }
+    
+    pub async fn delete_user(&self, user_id: Uuid) -> Result<(), StateError> {
+        self.db.delete_user(user_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn get_profiles_for(&self, user_id: Uuid) -> Result<Vec<Profile>, StateError> {
+        self.db.get_profiles_for(&user_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn get_profile(&self, user_id: Uuid) -> Result<Profile, StateError> {
+        self.db.get_profile(&user_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn update_profile(&self, profile: Profile) -> Result<Profile, StateError> {
+        self.db.update_profile(profile).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn delete_profile(&self, user_id: Uuid) -> Result<(), StateError> {
+        self.db.delete_profile(user_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+    
+    pub async fn create_profile(&self, profile: NewProfile) -> Result<Profile, StateError> {
+        self.db.create_profile(profile).await.map_err(|err| StateError::DatabaseError(err))
     }
 }

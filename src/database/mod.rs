@@ -1,5 +1,6 @@
 mod redis_db;
 mod postgres;
+mod utils;
 
 use std::str::FromStr;
 use jwk_kit::jwk::Jwks;
@@ -7,7 +8,7 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 pub use redis_db::SSODb;
 pub use postgres::SQLDb;
-use crate::data_models::{AcceptedScope, Client as ClientModel, Consent, PKCE};
+use crate::data_models::{AcceptedScope, Client as ClientModel, Consent, NewProfile, Profile, User, PKCE};
 use crate::errors::DatabaseError;
 
 #[derive(Debug, Clone)]
@@ -24,7 +25,19 @@ impl Database {
         }
     }
 
-    pub async fn user_exists(&self, user_id: Uuid) -> Result<bool, DatabaseError> {
+    pub async fn get_user(&self, user_id: &Uuid) -> Result<User, DatabaseError> {
+        self.sql_db.get_user(user_id).await
+    }
+
+    pub async fn update_user(&self, user: User) -> Result<User, DatabaseError> {
+        self.sql_db.update_user(user).await
+    }
+
+    pub async fn delete_user(&self, user_id: Uuid) -> Result<(), DatabaseError> {
+        self.sql_db.delete_user(user_id).await
+    }
+
+    pub async fn user_exists(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
         self.sql_db.user_exists(user_id).await
     }
     pub async fn get_jwks(&self) -> Result<Jwks, DatabaseError> {
@@ -128,4 +141,25 @@ impl Database {
     pub async fn get_profile_id_from_consent(&self, consent_id: &Uuid) -> Result<Uuid, DatabaseError> {
         self.sql_db.get_profile_id_from_consent(consent_id).await
     }
+
+    pub async fn delete_profile(&self, profile_id: Uuid) -> Result<(), DatabaseError> {
+        self.sql_db.delete_profile(profile_id).await
+    }
+
+    pub async fn get_profiles_for(&self, profile_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
+        self.sql_db.get_profiles_for(profile_id).await
+    }
+
+    pub async fn get_profile(&self, profile_id: &Uuid) -> Result<Profile, DatabaseError> {
+        self.sql_db.get_profile(profile_id).await
+    }
+
+    pub async fn update_profile(&self, profile: Profile) -> Result<Profile, DatabaseError> {
+        self.sql_db.update_profile(profile).await
+    }
+
+    pub async fn create_profile(&self, profile: NewProfile) -> Result<Profile, DatabaseError> {
+        self.sql_db.create_profile(profile).await
+    }
+
 }

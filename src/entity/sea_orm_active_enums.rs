@@ -23,3 +23,14 @@ pub enum TokenType {
     #[sea_orm(string_value = "mac")]
     Mac,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "token_type")]
+pub enum VerificationStatus {
+    #[sea_orm(string_value = "accepted")]
+    Accepted,
+    #[sea_orm(string_value = "denied")]
+    Denied,
+    #[sea_orm(string_value = "in_review")]
+    InReview,
+}

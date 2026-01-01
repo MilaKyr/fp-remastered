@@ -10,7 +10,7 @@ pub struct Model {
     #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
     pub id: i32,
-    pub rp_id: Option<Uuid>,
+    pub rp_id: Uuid,
     pub file_name: String,
     pub file_location: String,
     pub created_at: TimeDateTime,

@@ -25,3 +25,4 @@ pub mod tag;
 pub mod user_setting;
 pub mod users;
 pub mod verification_status;
+pub mod profile_claim;

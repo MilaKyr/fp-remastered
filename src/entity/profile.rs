@@ -10,11 +10,8 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
-    pub user_id: Option<Uuid>,
+    pub user_id: Uuid,
     pub category_id: i32,
-    pub claim_id: i32,
-    #[sea_orm(column_type = "Text", nullable)]
-    pub value: Option<String>,
     pub created_at: TimeDateTime,
     pub modified_at: Option<TimeDateTime>,
     #[sea_orm(has_many)]
@@ -27,18 +24,12 @@ pub struct Model {
         on_delete = "NoAction"
     )]
     pub category: HasOne<super::category::Entity>,
-    #[sea_orm(
-        belongs_to,
-        from = "claim_id",
-        to = "id",
-        on_update = "NoAction",
-        on_delete = "Cascade"
-    )]
-    pub claims: HasOne<super::claims::Entity>,
     #[sea_orm(has_many)]
     pub consents: HasMany<super::consent::Entity>,
     #[sea_orm(has_many)]
     pub profile_tags: HasMany<super::profile_tag::Entity>,
+    #[sea_orm(has_many)]
+    pub profile_claims: HasMany<super::profile_claim::Entity>,
     #[sea_orm(
         belongs_to,
         from = "user_id",

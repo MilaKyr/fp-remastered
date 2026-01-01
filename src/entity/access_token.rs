@@ -10,10 +10,12 @@ pub struct Model {
     #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
     pub id: i32,
-    pub consent_id: Option<Uuid>,
+    pub consent_id: Uuid,
     #[sea_orm(column_type = "Text")]
+    #[sea_orm(unique)]
     pub token: String,
     pub created_at: TimeDateTime,
+    #[sea_orm(default_value = false)]
     pub expired: bool,
     pub expire_at: TimeDateTime,
     #[sea_orm(

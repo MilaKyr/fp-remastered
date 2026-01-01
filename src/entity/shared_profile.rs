@@ -10,12 +10,12 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
-    pub consent_id: Option<Uuid>,
+    pub consent_id: Uuid,
     pub claim_id: i32,
     #[sea_orm(column_type = "Text")]
     pub value: String,
     pub created_at: TimeDateTime,
-    pub modified_at: TimeDateTime,
+    pub modified_at: Option<TimeDateTime>,
     #[sea_orm(
         belongs_to,
         from = "claim_id",

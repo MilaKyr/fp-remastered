@@ -10,8 +10,8 @@ pub struct Model {
     #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
     pub id: i32,
-    pub rp_id: Option<Uuid>,
-    pub claim_id: Option<i32>,
+    pub rp_id: Uuid,
+    pub claim_id: i32,
     pub optional: bool,
     #[sea_orm(column_type = "Text")]
     pub purpose: String,
