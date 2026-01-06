@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
+use crate::entity::sea_orm_active_enums::ConsentStatus;
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
@@ -11,9 +12,10 @@ pub struct Model {
     #[serde(skip_deserializing)]
     pub id: i32,
     #[sea_orm(unique)]
-    pub name: String,
+    pub name: ConsentStatus,
     #[sea_orm(has_many)]
     pub consents: HasMany<super::consent::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+

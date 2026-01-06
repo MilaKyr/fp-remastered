@@ -11,14 +11,12 @@ pub struct Model {
     #[serde(skip_deserializing)]
     pub id: Uuid,
     pub rp_id: Uuid,
-    pub profile_id: Uuid,
+    pub user_id: Uuid,
     pub status_id: i32,
     #[sea_orm(default_value = false)]
     pub expired: bool,
     pub expire_at: TimeDateTime,
     pub created_at: TimeDateTime,
-    #[sea_orm(has_many)]
-    pub access_tokens: HasMany<super::access_token::Entity>,
     #[sea_orm(
         belongs_to,
         from = "status_id",
@@ -29,22 +27,26 @@ pub struct Model {
     pub consent_status: HasOne<super::consent_status::Entity>,
     #[sea_orm(
         belongs_to,
-        from = "profile_id",
-        to = "id",
-        on_update = "NoAction",
-        on_delete = "Cascade"
-    )]
-    pub profile: HasOne<super::profile::Entity>,
-    #[sea_orm(
-        belongs_to,
         from = "rp_id",
         to = "id",
         on_update = "NoAction",
-        on_delete = "Cascade"
+        on_delete = "NoAction"
     )]
     pub relying_party: HasOne<super::relying_party::Entity>,
+    #[sea_orm(
+        belongs_to,
+        from = "user_id",
+        to = "id",
+        on_update = "NoAction",
+        on_delete = "NoAction"
+    )]
+    pub user: HasOne<super::users::Entity>,
+    #[sea_orm(has_one)]
+    pub shared_profile: HasOne<super::shared_profile::Entity>,
     #[sea_orm(has_many)]
-    pub shared_profiles: HasMany<super::shared_profile::Entity>,
+    pub access_history: HasMany<super::access_history::Entity>,
+    #[sea_orm(has_many)]
+    pub issued_tokens: HasMany<super::issued_token::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

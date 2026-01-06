@@ -13,9 +13,8 @@ pub struct Model {
     pub user_id: Uuid,
     pub category_id: i32,
     pub created_at: TimeDateTime,
+    #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,
-    #[sea_orm(has_many)]
-    pub access_histories: HasMany<super::access_history::Entity>,
     #[sea_orm(
         belongs_to,
         from = "category_id",
@@ -24,12 +23,6 @@ pub struct Model {
         on_delete = "NoAction"
     )]
     pub category: HasOne<super::category::Entity>,
-    #[sea_orm(has_many)]
-    pub consents: HasMany<super::consent::Entity>,
-    #[sea_orm(has_many)]
-    pub profile_tags: HasMany<super::profile_tag::Entity>,
-    #[sea_orm(has_many)]
-    pub profile_claims: HasMany<super::profile_claim::Entity>,
     #[sea_orm(
         belongs_to,
         from = "user_id",
@@ -38,6 +31,13 @@ pub struct Model {
         on_delete = "Cascade"
     )]
     pub users: HasOne<super::users::Entity>,
+    #[sea_orm(has_many)]
+    pub profile_tags: HasMany<super::profile_tag::Entity>,
+    #[sea_orm(has_many)]
+    pub profile_claims: HasMany<super::profile_claim::Entity>,
+    #[sea_orm(has_many)]
+    pub shared_profile: HasMany<super::shared_profile::Entity>,
+
 }
 
 impl ActiveModelBehavior for ActiveModel {}

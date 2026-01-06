@@ -19,14 +19,15 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     pub secret: String,
     #[sea_orm(column_type = "Text")]
+    pub audience_name: String,
+    #[sea_orm(column_type = "Text")]
     pub public_key: String,
     pub auth_method: OidcAuthMethod,
     pub token_type: TokenType,
     pub contact_email: String,
     pub created_at: TimeDateTime,
+    #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,
-    #[sea_orm(has_many)]
-    pub access_histories: HasMany<super::access_history::Entity>,
     #[sea_orm(has_many)]
     pub consents: HasMany<super::consent::Entity>,
     #[sea_orm(has_many)]

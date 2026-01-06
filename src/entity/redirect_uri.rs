@@ -14,6 +14,7 @@ pub struct Model {
     #[sea_orm(unique)]
     pub uri: String,
     pub created_at: TimeDateTime,
+    #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,
     #[sea_orm(
         belongs_to,

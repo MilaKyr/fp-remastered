@@ -5,26 +5,18 @@ use serde::{Deserialize, Serialize};
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
-#[sea_orm(table_name = "shared_profile")]
+#[sea_orm(table_name = "shared_profile_claims")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
-    pub user_id: Uuid,
-    pub consent_id: Uuid,
+    pub shared_profile_id: Uuid,
     pub claim_id: i32,
     #[sea_orm(column_type = "Text")]
     pub value: String,
     pub created_at: TimeDateTime,
+    #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,
-    #[sea_orm(
-        belongs_to,
-        from = "user_id",
-        to = "id",
-        on_update = "NoAction",
-        on_delete = "NoAction"
-    )]
-    pub users: HasOne<super::users::Entity>,
     #[sea_orm(
         belongs_to,
         from = "claim_id",
@@ -32,15 +24,15 @@ pub struct Model {
         on_update = "NoAction",
         on_delete = "Cascade"
     )]
-    pub claims: HasOne<super::claims::Entity>,
+    pub claim: HasOne<super::claims::Entity>,
     #[sea_orm(
         belongs_to,
-        from = "consent_id",
+        from = "shared_profile_id",
         to = "id",
         on_update = "NoAction",
-        on_delete = "Cascade"
+        on_delete = "NoAction"
     )]
-    pub consent: HasOne<super::consent::Entity>,
+    pub shared_profile: HasOne<super::shared_profile::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

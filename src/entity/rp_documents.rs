@@ -14,6 +14,7 @@ pub struct Model {
     pub file_name: String,
     pub file_location: String,
     pub created_at: TimeDateTime,
+    #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,
     #[sea_orm(
         belongs_to,

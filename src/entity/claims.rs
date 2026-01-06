@@ -17,7 +17,8 @@ pub struct Model {
     #[sea_orm(has_many)]
     pub rp_claims: HasMany<super::rp_claims::Entity>,
     #[sea_orm(has_many)]
-    pub shared_profiles: HasMany<super::shared_profile::Entity>,
+    pub shared_profiles: HasMany<super::shared_profile_claims::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+

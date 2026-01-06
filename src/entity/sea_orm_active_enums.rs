@@ -25,7 +25,7 @@ pub enum TokenType {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "token_type")]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "verification_status_t")]
 pub enum VerificationStatus {
     #[sea_orm(string_value = "accepted")]
     Accepted,
@@ -33,4 +33,26 @@ pub enum VerificationStatus {
     Denied,
     #[sea_orm(string_value = "in_review")]
     InReview,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "consent_status_t")]
+pub enum ConsentStatus {
+    #[sea_orm(string_value = "accepted")]
+    Accepted,
+    #[sea_orm(string_value = "denied")]
+    Denied,
+    #[sea_orm(string_value = "revoked")]
+    Revoked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "issued_token_type_t")]
+pub enum IssuedTokenType {
+    #[sea_orm(string_value = "access")]
+    Access,
+    #[sea_orm(string_value = "refresh")]
+    Refresh,
+    #[sea_orm(string_value = "id")]
+    ID,
 }

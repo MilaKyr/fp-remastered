@@ -10,25 +10,16 @@ pub struct Model {
     #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
     pub id: i32,
-    pub rp_id: Uuid,
-    pub profile_id: Uuid,
+    pub consent_id: Uuid,
     pub datetime: TimeDateTime,
     #[sea_orm(
         belongs_to,
-        from = "profile_id",
+        from = "consent_id",
         to = "id",
         on_update = "NoAction",
-        on_delete = "Cascade"
+        on_delete = "NoAction"
     )]
-    pub profile: HasOne<super::profile::Entity>,
-    #[sea_orm(
-        belongs_to,
-        from = "rp_id",
-        to = "id",
-        on_update = "NoAction",
-        on_delete = "Cascade"
-    )]
-    pub relying_party: HasOne<super::relying_party::Entity>,
+    pub consent: HasOne<super::consent::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}
