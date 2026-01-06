@@ -1,3 +1,4 @@
+use sea_orm::FromQueryResult;
 use uuid::Uuid;
 use crate::entity::users;
 use serde::{Serialize, Deserialize};
@@ -18,6 +19,13 @@ impl From<users::Model> for User {
             surname: user_db.surname.clone(),
         }
     }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, FromQueryResult)]
+pub struct LoggedUserModel {
+    pub id: Uuid,
+    pub password: String,
+    pub key: String,
 }
 
 #[cfg(test)]

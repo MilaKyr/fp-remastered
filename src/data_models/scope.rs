@@ -1,11 +1,12 @@
 use std::fmt;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
+use sea_orm::FromQueryResult;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use crate::errors::SSOError;
+use crate::errors::{DatabaseError, SSOError};
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Copy, Clone, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Copy, Clone, ToSchema, Default)]
 pub enum ScopeName {
     #[default]
     #[serde(alias = "open_id")]
@@ -79,15 +80,34 @@ pub struct Scope {
     pub optional: bool
 }
 
-impl Scope {
-    pub fn try_from(id: i32, name: String, purpose: String, optional: bool) -> Result<Scope, SSOError> {
-        let scope_name = ScopeName::from_str(&name)?;
-        Ok(Self {
-            id,
-            name: scope_name,
-            purpose,
-            optional
-        })
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, FromQueryResult)]
+pub struct ScopeQueryResult {
+    pub purpose: String,
+    pub optional: bool,
+    #[sea_orm(nested)]
+    claim: ClaimQueryResult
+}
+
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, FromQueryResult)]
+pub struct ClaimQueryResult {
+    pub id: i32,
+    pub name: String,
+}
+
+impl TryFrom<ScopeQueryResult> for Scope {
+    type Error = DatabaseError;
+
+    fn try_from(value: ScopeQueryResult) -> Result<Self, Self::Error> {
+        let scope_name = ScopeName::from_str(&value.claim.name).map_err(|_|
+        DatabaseError::NotFound("Matching scope".to_string()))?;
+        Ok(
+            Self {
+                id: value.claim.id,
+                name: scope_name,
+                purpose: value.purpose,
+                optional: value.optional,
+            }
+        )
     }
 }
 
@@ -247,16 +267,24 @@ mod tests {
 
     #[test]
     fn test_new_scope() {
+        let id = 1;
         let scope_name = "open_id".to_string();
         let purpose = "some_purpose".to_string();
-        let id = 1;
+        let scope_model = ScopeQueryResult{
+            purpose: purpose.to_string(),
+            optional: false,
+            claim: ClaimQueryResult{
+                id,
+                name: scope_name.to_string(),
+            }
+        };
         let expected = Scope {
             id,
             name: ScopeName::OpenId,
             purpose: purpose.clone(),
             optional: false,
         };
-        let scope = Scope::try_from(id, scope_name, purpose, false);
+        let scope = Scope::try_from(scope_model);
         assert!(scope.is_ok());
         assert_eq!(scope.unwrap(), expected);
     }

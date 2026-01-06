@@ -6,6 +6,15 @@ use crate::errors::ApiError;
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 
+#[utoipa::path(get,
+    path = "user/",
+    tag="User",
+    context_path = "api/",
+    params(("user_id" = Uuid, Cookie,)),
+    responses(
+        (status = 200, description = "Get user's details", body = User)
+    )
+)]
 #[get("/")]
 async fn user_detail(state: Data<AppState>, session: Session) -> actix_web::Result<impl Responder> {
     let user_id = verify_user(&session, &state).await?;
@@ -13,6 +22,17 @@ async fn user_detail(state: Data<AppState>, session: Session) -> actix_web::Resu
     Ok(Json(user))
 }
 
+#[utoipa::path(
+    patch,
+    path = "user/",
+    tag="User",
+    context_path = "api/",
+    params(("user_id" = Uuid, Cookie,)),
+    request_body = User,
+    responses(
+        (status = 200, description = "Update user's details", body = User)
+    )
+)]
 #[patch("/")]
 async fn update_user(state: Data<AppState>, session: Session, payload: Json<User>) -> actix_web::Result<impl Responder> {
     let _ = verify_user(&session, &state).await?;
@@ -20,6 +40,17 @@ async fn update_user(state: Data<AppState>, session: Session, payload: Json<User
     Ok(Json(user))
 }
 
+#[utoipa::path(
+    put,
+    path = "user/",
+    tag="User",
+    context_path = "api/",
+    request_body = User,
+    params(("user_id" = Uuid, Cookie,)),
+    responses(
+        (status = 200, description = "Update partial user's details", body = User)
+    )
+)]
 #[put("/")]
 async fn partial_update_user(state: Data<AppState>, session: Session, payload: Json<User>) -> actix_web::Result<impl Responder> {
     let _ = verify_user(&session, &state).await?;
@@ -28,9 +59,20 @@ async fn partial_update_user(state: Data<AppState>, session: Session, payload: J
 }
 
 
+#[utoipa::path(
+    delete,
+    path = "user/",
+    tag="User",
+    context_path = "api/",
+    params(("user_id" = Uuid, Cookie,)),
+    responses(
+        (status = 200, description = "Delete user")
+    )
+)]
 #[delete("/")]
 async fn delete_user(state: Data<AppState>, session: Session) -> actix_web::Result<(), ApiError> {
     let user_id = verify_user(&session, &state).await?;
     state.delete_user(user_id).await.map_err(|_| ApiError::InternalError)?;
+    session.purge();
     Ok(())
 }

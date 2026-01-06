@@ -1,6 +1,6 @@
 mod redis_db;
-mod postgres;
 mod utils;
+pub mod postgres;
 
 use std::str::FromStr;
 use jwk_kit::jwk::Jwks;
@@ -8,7 +8,8 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 pub use redis_db::SSODb;
 pub use postgres::SQLDb;
-use crate::data_models::{AcceptedScope, Client as ClientModel, Consent, NewProfile, Profile, User, PKCE};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, Scope, User, PKCE};
+use crate::database::postgres::partial_models::TokenInfoModel;
 use crate::errors::DatabaseError;
 
 #[derive(Debug, Clone)]
@@ -111,7 +112,7 @@ impl Database {
         self.sql_db.get_client_key(client).await
     }
 
-    pub async fn get_scope(&self, client: &ClientModel) -> Result<Vec<(i32, String, String, bool)>, DatabaseError> {
+    pub async fn get_scope(&self, client: &ClientModel) -> Result<Vec<Scope>, DatabaseError> {
         self.sql_db.get_scope(client).await
     }
 
@@ -123,11 +124,11 @@ impl Database {
         self.sql_db.save_tokens(consent_id, access_token, refresh_token).await
     }
 
-    pub async fn create_consent(&self, consent: &Consent) -> Result<Uuid, DatabaseError> {
-        self.sql_db.create_consent(consent).await
+    pub async fn create_consent(&self, user_id: &Uuid, consent: &Consent) -> Result<Uuid, DatabaseError> {
+        self.sql_db.create_consent(user_id, consent).await
     }
 
-    pub async fn login_user(&self, email: &String) -> Result<(Uuid, String, String), DatabaseError> {
+    pub async fn login_user(&self, email: &String) -> Result<LoggedUserModel, DatabaseError> {
         self.sql_db.login_user(email).await
     }
 
@@ -146,8 +147,8 @@ impl Database {
         self.sql_db.delete_profile(profile_id).await
     }
 
-    pub async fn get_profiles_for(&self, profile_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
-        self.sql_db.get_profiles_for(profile_id).await
+    pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
+        self.sql_db.get_profiles_for(user_id).await
     }
 
     pub async fn get_profile(&self, profile_id: &Uuid) -> Result<Profile, DatabaseError> {
@@ -162,4 +163,40 @@ impl Database {
         self.sql_db.create_profile(profile).await
     }
 
+    pub async fn get_access_history_for_user(&self, user_id: Uuid) -> Result<Vec<AccessHistoryBrief>, DatabaseError> {
+        self.sql_db.get_access_history_for_user(user_id).await
+    }
+
+    pub async fn get_access_history_for_consent(&self, consent_id: Uuid) -> Result<AccessHistory, DatabaseError> {
+        self.sql_db.get_access_history_for_consent(consent_id).await
+    }
+
+    pub async fn get_consent(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<ConsentFull, DatabaseError> {
+        self.sql_db.get_consent(user_id, consent_id).await
+    }
+
+    pub async fn revoke_consent(&self, user_id: Uuid, consent_id: Uuid) -> Result<(), DatabaseError> {
+        self.sql_db.revoke_consent(user_id, consent_id).await
+    }
+
+    pub async fn change_expiration(&self, user_id: Uuid, consent_id: Uuid, days: u32) -> Result<(), DatabaseError> {
+        self.sql_db.change_expiration(user_id, consent_id, days).await
+    }
+
+    pub async fn edit_shared_claims(&self, user_id: Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
+        self.sql_db.edit_shared_claims(user_id, consent_id, scopes).await
+    }
+
+    pub async fn get_consent_from_access_token(&self, access_token: &String) -> Result<Uuid, DatabaseError> {
+        self.sql_db.get_consent_from_access_token(access_token).await
+    }
+
+    pub async fn delete_token(&self, client: &ClientModel, token: &String) -> Result<(), DatabaseError> {
+        self.sql_db.delete_token(client, token).await
+    }
+
+    pub async fn introspect_token(&self, client: &Client, token: &String,
+                                  token_type: &Option<TokenType>) -> Result<Option<TokenInfoModel>, DatabaseError> {
+        self.sql_db.introspect_token(client, token, token_type).await
+    }
 }

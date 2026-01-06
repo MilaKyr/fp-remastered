@@ -1,10 +1,14 @@
-mod requsts;
-mod token;
-mod pkce;
-mod consent;
-mod user;
-mod profile;
-mod scope;
+pub mod requsts;
+pub mod token;
+pub mod pkce;
+pub mod consent;
+pub mod user;
+pub mod profile;
+pub mod scope;
+pub mod access_history;
+pub mod relying_party;
+pub mod user_info;
+pub mod authorise;
 
 use std::fmt::{Display, Formatter};
 use base64::Engine;
@@ -17,9 +21,13 @@ pub use token::*;
 pub use consent::*;
 pub use pkce::PKCE;
 pub use requsts::AuthRequest;
-pub use scope::{Scope, ScopeName};
-pub use user::User;
-pub use profile::{ProfileDetail, Profile, ProfileCategory, NewProfile};
+pub use access_history::*;
+pub use scope::{Scope, ScopeName, ScopeQueryResult};
+pub use user::{User, LoggedUserModel};
+pub use profile::*;
+pub use relying_party::RelyingPartyUserBrief;
+pub use user_info::*;
+pub use authorise::*;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]
 pub struct Client {

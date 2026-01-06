@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 use crate::data_models::pkce::PKCE;
 use utoipa::ToSchema;
-use crate::data_models::Client;
+use crate::data_models::{Client, TokenType};
 use crate::data_models::scope::ScopeName;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
@@ -10,6 +10,13 @@ pub enum ResponseType {
     #[serde(rename = "code")]
     #[default]
     Code,
+}
+
+#[derive(Serialize, Deserialize, Debug, ToSchema)]
+pub struct TokenInfoRequest {
+    pub(crate) token: String,
+    pub(crate) token_type: Option<TokenType>,
+    pub(crate) client: Client,
 }
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
@@ -40,8 +47,8 @@ impl AuthRequest {
         }
         false
     }
-    pub fn scope(&self) -> HashSet<String> {
-        self.scope.iter().map(|sc| sc.to_string()).collect()
+    pub fn scope(&self) -> HashSet<ScopeName> {
+        self.scope.iter().map(|sc| *sc).collect()
     }
 }
 
@@ -88,13 +95,7 @@ mod tests {
             scope: scopes.clone(),
             ..Default::default()
         };
-        let expected: HashSet<String> = vec![
-            "occupation".to_string(),
-            "email".to_string(),
-            "open_id".to_string(),
-            "date_of_birth".to_string(),
-        ].into_iter().collect();
-        assert_eq!(auth_req.scope(), expected);
+        assert_eq!(auth_req.scope().difference(&scopes.into_iter().collect()).count(), 0);
     }
 
     #[test]

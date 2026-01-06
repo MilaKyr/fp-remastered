@@ -1,13 +1,15 @@
 use std::collections::{BTreeMap, HashSet};
-use sea_orm::{ DatabaseConnection};
-use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, Scope, TokenResponse, User, PKCE};
+use sea_orm::DatabaseConnection;
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, Client, Consent, ConsentFull, ExpireAfter, IntrospectResponse, NewProfile, Profile, Scope, ScopeName, TokenResponse, TokenType, User, UserInfoResponse, PKCE};
 use crate::errors::{RequestError, SSOError, StateError};
 use uuid::Uuid;
 use jwk_kit::jwk::Jwks;
 use time::ext::NumericalDuration;
 use jsonwebtoken::{encode, Header as Header2, Algorithm, EncodingKey};
 use crate::crypto::Crypto;
+use crate::data_models::requsts::TokenInfoRequest;
 use crate::database::Database;
+use crate::routes::RegistrationCredentials;
 
 #[derive(Debug, Clone)]
 pub struct AppState {
@@ -133,14 +135,12 @@ impl AppState {
         self.db.get_client_key(client).await.map_err(|err| StateError::DatabaseError(err))
     }
 
-    pub async fn get_scope(&self, client: &Client,  requested_scopes: HashSet<String>) -> Result<Vec<Scope>, StateError> {
+    pub async fn get_scope(&self, client: &Client,  requested_scopes: HashSet<ScopeName>) -> Result<Vec<Scope>, StateError> {
         let saved = self.db.get_scope(client).await?;
         let mut scopes = vec![];
-        for (scope_id, scope_name, scope_purpose, is_optional) in saved.into_iter() {
-            if requested_scopes.contains(&scope_name) {
-                let scope = Scope::try_from(scope_id, scope_name, scope_purpose, is_optional)
-                    .map_err(|err| StateError::Request(RequestError::Sso(err)))?;
-                scopes.push(scope);
+        for saved_scope in saved.into_iter() {
+            if requested_scopes.contains(&saved_scope.name) {
+                scopes.push(saved_scope);
             }
         }
         Ok(scopes)
@@ -154,25 +154,23 @@ impl AppState {
     }
 
 
-    pub async fn create_consent(&self, consent: &Consent) -> Result<Uuid, StateError> {
-        self.db.create_consent(consent).await.map_err(|err| StateError::DatabaseError(err))
+    pub async fn create_consent(&self, user_id: &Uuid, consent: &Consent) -> Result<Uuid, StateError> {
+        self.db.create_consent(user_id, consent).await.map_err(|err| StateError::DatabaseError(err))
     }
 
     pub async fn login_user(&self, email: &String, master_password_hash: String) -> Result<(String, String), StateError> {
-        let (id, ciphertext, key) = self.db.login_user(email).await
+        let logged_user = self.db.login_user(email).await
             .map_err(|err| StateError::DatabaseError(err))?;
-        Crypto::verify_password(&ciphertext, master_password_hash.as_bytes())?;
-        Ok((id.to_string(), key))
+        Crypto::verify_password(&logged_user.password, master_password_hash.as_bytes())?;
+        Ok((logged_user.id.to_string(), logged_user.key.clone()))
     }
 
-    pub async fn register(&self, email: &String,
-                          name: &String, surname: &String,
-                          master_password_hash: String,
-                          protected_symmetric_key: String) -> Result<Uuid, StateError> {
-        let password = Crypto::hash_password(master_password_hash.as_bytes())?;
-        self.db.register_user(email, name, surname, password, protected_symmetric_key).await
+    pub async fn register(&self, registration: RegistrationCredentials) -> Result<Uuid, StateError> {
+        let password = Crypto::hash_password(registration.master_password_hash.as_bytes())?;
+        self.db.register_user(&registration.email, &registration.name,
+                              &registration.surname, password,
+                              registration.protected_symmetric_key).await
             .map_err(|err| StateError::DatabaseError(err))
-
     }
 
     pub fn create_oidc_token(profile_id: &Uuid, client_id: &String, 
@@ -223,7 +221,7 @@ impl AppState {
     pub async fn get_tokens(&self, client: &Client, auth_code: &String) -> Result<TokenResponse, StateError> {
         let consent_id  = self.db.validate_auth_code(auth_code).await.map_err(|err| StateError::DatabaseError(err))?;
         let (access_token, refresh_token) = self.create_tokens(&consent_id).await?;
-        let scopes = self.db.get_available_scopes(&consent_id, ).await?;
+        let scopes = self.db.get_available_scopes(&consent_id).await?;
         let scope_names: Vec<_> = scopes.iter().map(|sc | sc.name.clone()).collect();
         let oidc_token = self.create_id_token_if_requested(client, consent_id, scopes).await?;
         let token_response = TokenResponse::new(access_token, refresh_token, scope_names, oidc_token);
@@ -246,8 +244,8 @@ impl AppState {
         self.db.get_profiles_for(&user_id).await.map_err(|err| StateError::DatabaseError(err))
     }
 
-    pub async fn get_profile(&self, user_id: Uuid) -> Result<Profile, StateError> {
-        self.db.get_profile(&user_id).await.map_err(|err| StateError::DatabaseError(err))
+    pub async fn get_profile(&self, profile_id: Uuid) -> Result<Profile, StateError> {
+        self.db.get_profile(&profile_id).await.map_err(|err| StateError::DatabaseError(err))
     }
 
     pub async fn update_profile(&self, profile: Profile) -> Result<Profile, StateError> {
@@ -260,5 +258,67 @@ impl AppState {
     
     pub async fn create_profile(&self, profile: NewProfile) -> Result<Profile, StateError> {
         self.db.create_profile(profile).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn get_access_history_for_user(&self, user_id: Uuid) -> Result<Vec<AccessHistoryBrief>, StateError> {
+        self.db.get_access_history_for_user(user_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn get_access_history_for_consent(&self, consent_id: Uuid) -> Result<AccessHistory, StateError> {
+        self.db.get_access_history_for_consent(consent_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn get_consent(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<ConsentFull, StateError> {
+        self.db.get_consent(user_id, consent_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn revoke_consent(&self, user_id: Uuid, consent_id: Uuid) -> Result<(), StateError> {
+        self.db.revoke_consent(user_id, consent_id).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn change_expiration(&self, user_id: Uuid, consent_id: Uuid, expire_after: ExpireAfter) -> Result<(), StateError> {
+        self.db.change_expiration(user_id, consent_id, expire_after.days).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn edit_shared_claims(&self, user_id: Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), StateError> {
+        self.db.edit_shared_claims(user_id, consent_id, scopes).await.map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn get_user_info(&self, access_token: String) -> Result<UserInfoResponse, StateError> {
+        let consent_id = self.db.get_consent_from_access_token(&access_token).await?;
+        let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
+        let user_id = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
+        let scopes = self.db.get_available_scopes(&consent_id).await?;
+        let response = UserInfoResponse::new(user_id, scopes);
+        Ok(response)
+    }
+
+    pub async fn delete_token(&self, token: TokenInfoRequest) -> Result<(), StateError> {
+        if token.token_type.is_some() && token.token_type.unwrap() == TokenType::ID {
+            return Err(StateError::NotSupported("ID token type".to_string()))
+        }
+        self.db.delete_token(&token.client, &token.token).await
+            .map_err(|err| StateError::DatabaseError(err))
+    }
+
+    pub async fn introspect_token(&self, token: TokenInfoRequest) -> Result<IntrospectResponse, StateError> {
+        match self.db.introspect_token(&token.client, &token.token, &token.token_type).await? {
+            None => Ok(IntrospectResponse::inactive()),
+            Some(token_info) => {
+                let sub = Crypto::hash_user_id(token_info.consent.shared_profile.id.as_bytes(),
+                &token_info.consent.id.to_string())?;
+                Ok(IntrospectResponse::Active(ActiveIntrospectResponse {
+                    active: true,
+                    client_id: token_info.client.id.clone(),
+                    token_type: token_info.token.name.into(),
+                    exp: token_info.expire_at.clone(),
+                    iat: token_info.created_at.clone(),
+                    sub,
+                    aud: token_info.client.audience_name.clone(),
+                    iss: "http://127.0.0.1:3000".to_string(),
+                    jti: token_info.id.clone(),
+                }))
+            }
+        }
     }
 }

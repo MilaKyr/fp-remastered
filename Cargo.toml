@@ -11,7 +11,7 @@ serde_json = "1.0.140"
 thiserror = "2.0.12"
 redis = { version = "1.0.0", features = ["aio", "tokio-comp", "json"]}
 time = "0.3.41"
-sea-orm = { version = "2.0.0-rc.21", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-uuid", "mock" ] }
+sea-orm = { version = "2.0.0-rc.18", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-uuid", "mock", "schema-sync", "entity-registry" ] }
 log = "0.4.28"
 base64 = "0.22.1"
 actix-web-httpauth = "0.8.2"
@@ -24,6 +24,7 @@ jwk_kit = "0.1.1"
 jsonwebtoken = { version = "10", features = ["aws_lc_rs", "use_pem"] }
 utoipa = { version="4.2.0", features = ["actix_extras"]}
 utoipa-swagger-ui = {version="6.0.0", features=["actix-web"]}
+utoipauto = "0.2.0"
 ring = "0.17.14"
 derive_more = "2.1.0"
 argon2 = "0.5.3"

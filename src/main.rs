@@ -6,6 +6,7 @@ mod data_models;
 mod entity;
 mod crypto;
 
+use utoipauto::utoipauto;
 use std::time::Duration;
 use crate::routes::*;
 use actix_web::{cookie::Key,  web, web::scope, App, HttpServer};
@@ -14,32 +15,21 @@ use crate::state::AppState;
 use actix_session::{SessionMiddleware, storage::CookieSessionStore};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
+use crate::routes::sso::auth::authorize_client;
+use crate::routes::token::get_token;
+use crate::routes::user_info::user_info;
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
+    #[utoipauto]
     #[derive(OpenApi)]
     #[openapi(
-        paths(
-            routes::token,
-        routes::post_authorize,
-            routes::consent,
-        routes::jwks,
-        routes::register,
-        routes::login
-        ),
-        components(
-            schemas(crate::data_models::AuthRequest),
-            schemas(crate::data_models::Consent),
-            schemas(crate::data_models::TokenRequest),
-        schemas(crate::routes::RegistrationCredentials),
-        schemas(crate::routes::LoginCredentials),
-        ),
         tags(
             (name = "oidc", description = "OIDC management endpoints.")
         )
     )]
 
-    struct ApiDoc;
+    pub struct ApiDoc;
     let openapi = ApiDoc::openapi();
 
     let mut opt = ConnectOptions::new("postgres://postgres:password@127.0.0.1:5432/postgres");
@@ -55,6 +45,8 @@ async fn main() -> std::io::Result<()> {
     let secret_key = Key::generate();
 
     let db = Database::connect(opt).await.expect("Failed to login to Postgres");
+    db.get_schema_registry("noone::entity::*").sync(&db).await.expect("Failed to generate schema");
+
     let client = redis::Client::open("redis://127.0.0.1:6379/").expect("Failed to connect to Redis");
     let state = AppState::new(db, client);
 
@@ -66,14 +58,30 @@ async fn main() -> std::io::Result<()> {
             .wrap(SessionMiddleware::new(CookieSessionStore::default(), secret_key.clone()))
             .service(scope("/api")
                 .service(
-                    scope("/sso").route("/authorize", web::post().to(post_authorize))
-                        .route("/token", web::post().to(token))
-                        .route("/user_info", web::post().to(user_info))
+                    scope("/sso")
+                        .service(authorize_client)
+                        .service(get_token)
+                        .service(user_info)
+                        .service(revoke_token)
+                        .service(introspect)
                 )
-                .service(scope("/.well-known").route("/jwks", web::get().to(jwks)))
-                .service(consent)
+                .service(
+                    scope("/.well-known")
+                        .route("/jwks", web::get().to(jwks))
+                        .route("/openid-configuration", web::get().to(get_oidc_config))
+                )
+                .service(
+                    scope("/consent")
+                        .service(create_consent)
+                        .service(get_consent)
+                        .service(revoke_consent)
+                        .service(change_expiration)
+                        .service(partial_edit_shared_claims)
+                        .service(edit_shared_claims)
+                )
                 .service(login)
                 .service(register)
+                .service(logout)
                 .service(
                     scope("/user")
                         .service(user_detail)
@@ -90,7 +98,11 @@ async fn main() -> std::io::Result<()> {
                         .service(delete_profile)
                         .service(create_profile)
                 )
-
+                .service(
+                    scope("/access")
+                        .service(access_history_for_profile)
+                        .service(access_history_for_user)
+                )
 
                 )
 

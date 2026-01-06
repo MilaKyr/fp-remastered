@@ -60,6 +60,8 @@ pub enum StateError {
     TokenGenerationError,
     #[error(transparent)]
     UuidError(#[from] uuid::Error),
+    #[error("{0} not supported")]
+    NotSupported(String)
 }
 
 
@@ -108,6 +110,7 @@ impl From<StateError> for ApiError {
             StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => ApiError::Unauthorized,
             StateError::Request(RequestError::Sso(SSOError::InvalidClient)) => ApiError::Unauthorized,
             StateError::Request(_) => ApiError::BadClientData,
+            StateError::NotSupported(_) => ApiError::BadClientData
         }
     }
 }

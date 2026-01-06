@@ -1,7 +1,10 @@
+use std::fmt::{Display, Formatter};
 use serde::{Deserialize, Serialize};
+use time::PrimitiveDateTime;
 use utoipa::ToSchema;
+use uuid::Uuid;
 use crate::data_models::{Client, ScopeName};
-
+use crate::entity::sea_orm_active_enums::IssuedTokenType;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema)]
 pub struct TokenRequest {
@@ -50,16 +53,43 @@ impl TokenRequest {
 // updated_at 	number 	Time the End-User's information was last updated. Its value is a JSON number representing the number of seconds from 1970-01-01T00:00:00Z as measured in UTC until the date/time.
 
 #[derive(Serialize, Deserialize, Debug, Default, ToSchema)]
-pub enum TokenType {
+pub enum AuthTokenType {
     #[default]
     Bearer,
     MAC
 }
 
+#[derive(Serialize, Deserialize, Debug, ToSchema, Eq, PartialEq, Hash)]
+pub enum TokenType {
+    Access,
+    Refresh,
+    ID
+}
+
+impl Display for TokenType {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TokenType::Access => write!(f, "access"),
+            TokenType::Refresh => write!(f, "refresh"),
+            TokenType::ID => write!(f, "id"),
+        }
+    }
+}
+
+impl From<IssuedTokenType> for TokenType {
+    fn from(value: IssuedTokenType) -> Self {
+        match value {
+            IssuedTokenType::Access => TokenType::Access,
+            IssuedTokenType::Refresh => TokenType::Refresh,
+            IssuedTokenType::ID => TokenType::ID,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, ToSchema)]
 pub struct TokenResponse {
     access_token: String,
-    token_type: TokenType,
+    token_type: AuthTokenType,
     expires_in: std::time::Duration,
     refresh_token: String,
     id_token: Option<String>,
@@ -73,13 +103,46 @@ impl TokenResponse {
         let scopes: Vec<String> = scopes.into_iter().map(|sc| sc.to_string()).collect();
         Self {
             access_token,
-            token_type: TokenType::Bearer,
+            token_type: AuthTokenType::Bearer,
             expires_in: std::time::Duration::new(3600, 0),
             refresh_token,
             id_token,
             scope: scopes.join(",")
         }
     }
+}
+
+#[derive(Serialize, Deserialize, Debug, ToSchema)]
+#[serde(untagged)]
+pub enum IntrospectResponse {
+    Active(ActiveIntrospectResponse),
+    Inactive(InactiveIntrospectResponse)
+}
+
+impl IntrospectResponse {
+    pub fn inactive() -> Self {
+        Self::Inactive(InactiveIntrospectResponse{active: false})
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, ToSchema)]
+pub struct ActiveIntrospectResponse {
+    pub active: bool,
+    pub client_id: Uuid,
+    pub token_type: TokenType,
+    pub exp: PrimitiveDateTime,
+    pub iat: PrimitiveDateTime,
+    pub sub: String,
+    pub aud: String,
+    pub iss: String,
+    pub jti: Uuid,
+}
+
+
+
+#[derive(Serialize, Deserialize, Debug, ToSchema)]
+pub struct InactiveIntrospectResponse {
+    active: bool,
 }
 
 #[cfg(test)]
