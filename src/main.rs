@@ -18,9 +18,13 @@ use utoipa_swagger_ui::SwaggerUi;
 use crate::routes::sso::auth::authorize_client;
 use crate::routes::token::get_token;
 use crate::routes::user_info::user_info;
+use dotenv::dotenv;
+use std::env;
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
+    dotenv().ok();
+
     #[utoipauto]
     #[derive(OpenApi)]
     #[openapi(
@@ -31,8 +35,16 @@ async fn main() -> std::io::Result<()> {
 
     pub struct ApiDoc;
     let openapi = ApiDoc::openapi();
-
-    let mut opt = ConnectOptions::new("postgres://postgres:password@127.0.0.1:5432/postgres");
+    let seaorm_connection_path = format!("{}://{}:{}@{}:{}/{}", env::var("DB_NAME")
+        .expect("Failed to find DB_NAME in .env"),
+                                         env::var("DB_USER").expect("Failed to find DB user in .env"),
+                                         env::var("DB_PASSWORD").expect("Failed to find DB_PASSWORD in .env"),
+                                         env::var("DB_HOST").expect("Failed to find DB_HOST in .env"),
+                                         env::var("DB_PORT").expect("Failed to find DB_PORT in .env"),
+                                         env::var("DB_DATABASE_NAME")
+                                             .expect("Failed to find DB_DATABASE_NAME in .env"),
+        );
+    let mut opt = ConnectOptions::new(seaorm_connection_path);
     opt.max_connections(100)
         .min_connections(5)
         .connect_timeout(Duration::from_secs(8))
@@ -47,11 +59,21 @@ async fn main() -> std::io::Result<()> {
     let db = Database::connect(opt).await.expect("Failed to login to Postgres");
     db.get_schema_registry("noone::entity::*").sync(&db).await.expect("Failed to generate schema");
 
-    let client = redis::Client::open("redis://127.0.0.1:6379/").expect("Failed to connect to Redis");
+    let redis_connection_path = format!("redis://{}:{}", env::var("REDIS_HOST")
+        .expect("Failed to find REDIS_HOST in .env"),
+                                         env::var("REDIS_PORT")
+                                             .expect("Failed to find REDIS_PORT in .env")
+    );
+    let client = redis::Client::open(redis_connection_path).expect("Failed to connect to Redis");
     let state = AppState::new(db, client);
 
     // state.generate_and_save_jwks().await.expect("Failed to save jwks");
-    println!("Listening on http://127.0.0.1:{}", 3000);
+    let api_host = env::var("API_HOST").expect("Failed to find API_HOST in .env");
+    let api_port = env::var("API_PORT").expect("Failed to find API_PORT in .env")
+        .parse::<u16>().expect("API_PORT should be u16");
+    let keep_alive_sec = env::var("KEEP_ALIVE").expect("Failed to find KEEP_ALIVE in .env")
+        .parse::<u64>().expect("KEEP_ALIVE should be u64");
+    println!("Listening on http://{}:{}", api_host, api_port);
     HttpServer::new(move || {
         App::new()
             .app_data(web::Data::new(state.clone()))
@@ -110,8 +132,8 @@ async fn main() -> std::io::Result<()> {
                 SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
             )
     })
-        .keep_alive(Duration::from_secs(75))
-        .bind(("127.0.0.1", 3000))?
+        .keep_alive(Duration::from_secs(keep_alive_sec))
+        .bind((api_host, api_port))?
         .run()
         .await
 }

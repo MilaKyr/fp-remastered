@@ -8,3 +8,4 @@ curl.sh
 /data/**
 *.txt
 sso_settings/
+.env

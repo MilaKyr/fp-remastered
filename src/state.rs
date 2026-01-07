@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, HashSet};
+use std::env;
 use sea_orm::DatabaseConnection;
 use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, Client, Consent, ConsentFull, ExpireAfter, IntrospectResponse, NewProfile, Profile, Scope, ScopeName, TokenResponse, TokenType, User, UserInfoResponse, PKCE};
 use crate::errors::{RequestError, SSOError, StateError};
@@ -180,7 +181,8 @@ impl AppState {
         let now_odt = time::OffsetDateTime::now_utc();
         let expire_at = now_odt.checked_add(60.minutes()).unwrap_or(now_odt);
         let mut claims = BTreeMap::new();
-        claims.insert("iss".to_string(), "http://127.0.0.1:3000".to_string());
+        let iss = env::var("ISS_NAME").expect("Failed to find ISS_NAME in .env");
+        claims.insert("iss".to_string(), iss);
         claims.insert("aud".to_string(), client_id.to_string());
         claims.insert("sub".to_string(), user_id.to_string());
         claims.insert("exp".to_string(), expire_at.unix_timestamp().to_string());
@@ -307,6 +309,7 @@ impl AppState {
             Some(token_info) => {
                 let sub = Crypto::hash_user_id(token_info.consent.shared_profile.id.as_bytes(),
                 &token_info.consent.id.to_string())?;
+                let iss = env::var("ISS_NAME").expect("Failed to find ISS_NAME in .env");
                 Ok(IntrospectResponse::Active(ActiveIntrospectResponse {
                     active: true,
                     client_id: token_info.client.id.clone(),
@@ -315,7 +318,7 @@ impl AppState {
                     iat: token_info.created_at.clone(),
                     sub,
                     aud: token_info.client.audience_name.clone(),
-                    iss: "http://127.0.0.1:3000".to_string(),
+                    iss,
                     jti: token_info.id.clone(),
                 }))
             }
