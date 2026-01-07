@@ -2,14 +2,15 @@ mod redis_db;
 mod utils;
 pub mod postgres;
 
+use std::collections::HashMap;
 use std::str::FromStr;
 use jwk_kit::jwk::Jwks;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 pub use redis_db::SSODb;
 pub use postgres::SQLDb;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, Scope, User, PKCE};
-use crate::database::postgres::partial_models::TokenInfoModel;
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, Scope, User, PKCE, IdToken, KeyType};
+use crate::database::postgres::partial_models::{TokenClientInfo, TokenInfoModel};
 use crate::errors::DatabaseError;
 
 #[derive(Debug, Clone)]
@@ -198,5 +199,22 @@ impl Database {
     pub async fn introspect_token(&self, client: &Client, token: &String,
                                   token_type: &Option<TokenType>) -> Result<Option<TokenInfoModel>, DatabaseError> {
         self.sql_db.introspect_token(client, token, token_type).await
+    }
+
+    pub async fn get_token_client_info(&self, client_id: &Uuid) -> Result<TokenClientInfo, DatabaseError> {
+        self.sql_db.get_token_client_info(client_id).await
+    }
+
+    pub async fn save_jwks(&self, jwks: Jwks) -> Result<(), DatabaseError> {
+        self.sso_db.save_jwks(jwks).await
+    }
+
+    pub async fn save_id_token(&self, consent_id: &Uuid, token: &String, id_token: &IdToken
+    ) -> Result<(), DatabaseError> {
+        self.sql_db.save_id_token(consent_id, token, id_token).await
+    }
+
+    pub async fn get_jwks_kids(&self) -> Result<HashMap<KeyType, String>, DatabaseError> {
+        self.sso_db.get_jwks_kids().await
     }
 }

@@ -1,12 +1,15 @@
-
+use std::collections::HashMap;
+use std::str::FromStr;
 use jwk_kit::jwk::Jwks;
 use redis::aio::MultiplexedConnection;
 use redis::{AsyncCommands, ExistenceCheck, SetExpiry, SetOptions};
 use uuid::Uuid;
 pub(crate) use crate::data_models::{Client, PKCE};
-use crate::errors::DatabaseError;
+use crate::data_models::KeyType;
+use crate::errors::{DatabaseError, JwtError};
 
 const JWKS_KEY: &'static str = "jwks";
+const JWK_KID_KEY: &'static str = "jwk_kid";
 const PKCE_KEY: &'static str = "pkce";
 const OPENID_KEY: &'static str = "openid";
 const REDIRECT_URI_KEY: &'static str = "redirect_uri";
@@ -31,7 +34,7 @@ impl SSODb {
 
     pub async fn get_jwks(&self) -> Result<Jwks, DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let jwks: String =  conn.get(JWKS_KEY).await.map_err(|err| DatabaseError::RedisError(err))?;
+        let jwks: String =  conn.get(JWKS_KEY).await?;
         let jwks_obj: Jwks = serde_json::from_str(&jwks)?;
         Ok(jwks_obj)
     }
@@ -39,8 +42,26 @@ impl SSODb {
     pub async fn save_jwks(&self, jwks: Jwks) -> Result<(), DatabaseError> {
         let mut conn = self.new_connection().await?;
         let jwks_json = serde_json::to_string_pretty(&jwks)?;
-        conn.set::<_, _, ()>(JWKS_KEY, jwks_json).await.map_err(|err| DatabaseError::RedisError(err))?;
-        Ok(())
+        for jwk in jwks.keys.iter() {
+            let kid = jwk.kid.as_ref().ok_or(JwtError::MissingKid)?;
+            let key_type = KeyType::try_from(jwk)?;
+            conn.hset::<&str, &str, &str, ()>(&JWK_KID_KEY, &key_type.to_string(), kid).await?;
+        }
+        conn.set(&JWKS_KEY, jwks_json).await.map_err(|err| DatabaseError::RedisError(err))
+    }
+
+    pub async fn get_jwks_kids(&self) -> Result<HashMap<KeyType, String>, DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let res: Vec<String> = conn.hgetall(JWK_KID_KEY).await?;
+        let mut kids = HashMap::new();
+        let mut i = 0;
+        let n = res.len();
+        while i < n {
+            let key_type = KeyType::from_str(&res[i])?;
+            kids.insert(key_type, res[i+1].clone());
+            i += 2;
+        }
+        Ok(kids)
     }
 
     pub async fn save_redirect(&self, client: &Client) -> Result<(), DatabaseError> {
@@ -51,8 +72,7 @@ impl SSODb {
     pub async fn get_redirect(&self, client: &Client) -> Result<String, DatabaseError> {
         let key = self.redirect_key(client);
         let mut conn = self.new_connection().await?;
-        let uri: String = conn.get(key).await.map_err(|err| DatabaseError::RedisError(err))?;
-        Ok(uri)
+        conn.get(key).await.map_err(|err| DatabaseError::RedisError(err))
     }
 
     pub async fn save_auth_code(&self, auth_code: &String, consent_id: Uuid) -> Result<(), DatabaseError> {
@@ -66,8 +86,7 @@ impl SSODb {
 
     pub async fn get_auth_code(&self, auth_code: &String) -> Result<String, DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let consent_id: String =conn.get(auth_code).await.map_err(|err| DatabaseError::RedisError(err))?;
-        Ok(consent_id)
+        conn.get(auth_code).await.map_err(|err| DatabaseError::RedisError(err))
     }
 
     pub async fn save_nonce(&self, client: &Client, nonce: &String) -> Result<(), DatabaseError> {
@@ -77,8 +96,7 @@ impl SSODb {
 
     pub async fn get_nonce(&self, client: &Client) -> Result<Option<String>, DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let nonce: Option<String> =conn.get(client.to_string()).await.map_err(|err| DatabaseError::RedisError(err))?;
-        Ok(nonce)
+        conn.get(client.to_string()).await.map_err(|err| DatabaseError::RedisError(err))
     }
 
     fn pkce_key(&self, client: &Client) -> String {
@@ -123,6 +141,5 @@ impl SSODb {
         let redirect_key = self.redirect_key(client);
         let pkce_key = self.pkce_key(client);
         conn.del(vec![redirect_key, pkce_key, auth_code]).await.map_err(|err| DatabaseError::RedisError(err))
-
     }
 }

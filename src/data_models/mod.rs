@@ -9,6 +9,7 @@ pub mod access_history;
 pub mod relying_party;
 pub mod user_info;
 pub mod authorise;
+pub mod key_type;
 
 use std::fmt::{Display, Formatter};
 use base64::Engine;
@@ -28,6 +29,7 @@ pub use profile::*;
 pub use relying_party::RelyingPartyUserBrief;
 pub use user_info::*;
 pub use authorise::*;
+pub use key_type::KeyType;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]
 pub struct Client {

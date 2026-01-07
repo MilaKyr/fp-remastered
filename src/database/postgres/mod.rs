@@ -4,13 +4,13 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use sea_orm::{ColumnTrait, Condition, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, ActiveValue, ActiveModelTrait, QuerySelect, EntityLoaderTrait, ModelTrait, QueryOrder, JoinType, RelationTrait};
 use time::ext::NumericalDuration;
-use time::PrimitiveDateTime;
+use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
-use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, Scope, ScopeQueryResult, AccessHistoryBrief, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ScopeName, ConsentFull, TokenType};
-use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel};
+use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, Scope, ScopeQueryResult, AccessHistoryBrief, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ScopeName, ConsentFull, TokenType, IdToken};
+use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenClientInfo, TokenInfoModel};
 use crate::errors::DatabaseError;
 use crate::entity::*;
-use crate::database::utils::get_time;
+use crate::database::utils::{get_time, get_time_from};
 use crate::entity::sea_orm_active_enums::IssuedTokenType;
 
 #[derive(Debug, Clone)]
@@ -615,6 +615,39 @@ impl SQLDb {
             .into_partial_model()
             .one(&self.conn)
             .await.map_err(DatabaseError::from)
+    }
+
+    pub async fn get_token_client_info(&self, client_id: &Uuid) -> Result<TokenClientInfo, DatabaseError> {
+        relying_party::Entity::find_by_id(client_id.clone())
+            .into_partial_model()
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound(format!("Relying party {}", &client_id)))
+    }
+
+    pub async fn save_id_token(&self, consent_id: &Uuid, token: &String, id_token: &IdToken
+    ) -> Result<(), DatabaseError> {
+        let created_at = OffsetDateTime::from_unix_timestamp(id_token.iat)?;
+        let expire_at = OffsetDateTime::from_unix_timestamp(id_token.iat)?;
+        let token_type_id = token::Entity::find()
+            .filter(token::Column::Name.eq("id".to_string()))
+            .select_only()
+            .column(token::Column::Id)
+            .into_tuple::<i32>()
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Token type: ID".to_string()))?;
+        let token = issued_token::ActiveModel {
+            id: ActiveValue::NotSet,
+            consent_id: ActiveValue::Set(consent_id.clone()),
+            token_type_id: ActiveValue::Set(token_type_id),
+            associated_refresh_token_id: Default::default(),
+            token: ActiveValue::Set(token.clone()),
+            created_at: ActiveValue::Set(get_time_from(created_at)),
+            expire_at: ActiveValue::Set(get_time_from(expire_at)),
+        };
+        token.save(&self.conn).await?;
+        Ok(())
     }
 }
 

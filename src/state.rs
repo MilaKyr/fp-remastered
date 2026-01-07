@@ -1,30 +1,38 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::env;
 use sea_orm::DatabaseConnection;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, Client, Consent, ConsentFull, ExpireAfter, IntrospectResponse, NewProfile, Profile, Scope, ScopeName, TokenResponse, TokenType, User, UserInfoResponse, PKCE};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, Scope, ScopeName, TokenResponse, TokenType, User, UserInfoResponse, PKCE};
 use crate::errors::{RequestError, SSOError, StateError};
 use uuid::Uuid;
 use jwk_kit::jwk::Jwks;
-use time::ext::NumericalDuration;
-use jsonwebtoken::{encode, Header as Header2, Algorithm, EncodingKey};
 use crate::crypto::Crypto;
 use crate::data_models::requsts::TokenInfoRequest;
 use crate::database::Database;
+use crate::jwt::Jwt;
 use crate::routes::RegistrationCredentials;
 
 #[derive(Debug, Clone)]
 pub struct AppState {
     db: Database,
-    crypto: Crypto
+    crypto: Crypto,
+    jwt: Jwt,
 }
 
 impl AppState {
-    pub fn new(conn: DatabaseConnection, redis_client: redis::Client) -> Self {
+    pub fn new(conn: DatabaseConnection, redis_client: redis::Client, jwt_path: String) -> Self {
         Self {
             db: Database::new(conn, redis_client),
-            crypto: Crypto::new()
+            crypto: Crypto::new(),
+            jwt: Jwt::new(jwt_path)
         }
     }
+
+    pub async fn generate_and_save_jwks(&self) -> Result<(), StateError> {
+        let jwks = self.jwt.generate_keys()?;
+        self.db.save_jwks(jwks).await?;
+        Ok(())
+    }
+
     pub async fn validate_client(&self, client: &Client) -> Result<(), StateError> {
         self.db.validate_client(client).await.map_err(|err| StateError::DatabaseError(err))?;
         self.db.validate_redirect_url(client).await.map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidClient)))?;
@@ -54,63 +62,6 @@ impl AppState {
     pub async fn validate_redirect_uri_from_auth(&self, client: &Client) -> Result<(), StateError> {
         self.db.validate_redirect_url_auth(&client).await.map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidClient)))
     }
-
-    // pub async fn generate_and_save_jwks(&self) -> Result<(), Box<dyn StdError>> {
-    //     // Generate an RSA key pair (private and public keys) with a 2048-bit modulus
-    //     let (private_pem, public_pem) = generate_rsa_keypair_pem(2048)?;
-    //     let current_dir = current_dir()?;
-    //     write(current_dir.join(".examples/rsa/rsa-access-private.pem"), &private_pem)
-    //         .map_err(|_| JwkError::PemWriteError)?;
-    //     write(current_dir.join(".examples/rsa/rsa-access-public.pem"), &public_pem)
-    //         .map_err(|_| JwkError::PemWriteError)?;
-    //     // Extract the RSA modulus (n) and exponent (e) from the public key in PEM format
-    //     let (n_b64, e_b64) = extract_rsa_n_e(&public_pem)?;
-    //
-    //     // Build a JWK (JSON Web Key) for the RSA key using the modulus and exponent
-    //     let rsa_jwk = JwkBuilder::new("RSA")
-    //         .set_key_use("sig")
-    //         .set_algorithm("RS256")
-    //         .set_key_id("rsa-key-1")
-    //         .set_modulus(&n_b64)
-    //         .set_exponent(&e_b64)
-    //         .build()?;
-    //
-    //     // ----------------------------------
-    //     // Generate an ECDSA key pair (private and public keys) for ES256 (P-256 curve)
-    //     let (private_pem, public_pem) = generate_es256_keypair_pem()?;
-    //     // Extract the EC curve coordinates (x, y) from the public key in PEM format
-    //     let (x, y) = extract_es256_coordinates(&public_pem)?;
-    //
-    //     write(current_dir.join(".examples/ecdsa/ecdsa-access-private.pem"), &private_pem)
-    //         .map_err(|_| JwkError::PemWriteError)?;
-    //     write(current_dir.join(".examples/ecdsa/ecdsa-access-public.pem"), &public_pem)
-    //         .map_err(|_| JwkError::PemWriteError)?;
-    //     // Build a JWK for the ECDSA key using the curve type (P-256) and coordinates (x, y)
-    //     let ec_jwk = JwkBuilder::new("EC")
-    //         .set_key_use("sig")
-    //         .set_algorithm("ES256")
-    //         .set_key_id("ecdsa-key-1")
-    //         .set_curve_type("P-256")
-    //         .set_x_coordinate(&x)
-    //         .set_y_coordinate(&y)
-    //         .build()?;
-    //
-    //     // ----------------------------------
-    //     // Create a JSON Web Key Set (JWKS) containing both the RSA and ECDSA keys
-    //     let jwks = create_jwks(vec![rsa_jwk, ec_jwk]);
-    //
-    //     // Serialize the JWKS to a JSON string
-    //     let jwks_json = serde_json::to_string_pretty(&jwks)
-    //         .map_err(|_| JwkError::UnsupportedKeyType("serialization failed".into()))?;
-    //
-    //     // Print the JWKS (with RSA and ECDSA keys) in a readable format,
-    //     // or write it to `jwks.json` using `std::fs::write`.
-    //     let mut conn = self.client.get_multiplexed_async_connection().await
-    //         .map_err(|err| StateError::DatabaseError(DatabaseError::RedisError(err)))?;
-    //     redis::cmd("SET").arg(&["JWKS", &*jwks_json]).query_async::<()>(&mut conn).await
-    //         .map_err(|err| StateError::DatabaseError(DatabaseError::RedisError(err)))?;
-    //     Ok(())
-    // }
 
     pub async fn get_jwks(&self) -> Result<Jwks, StateError> {
         self.db.get_jwks().await.map_err(|err| StateError::DatabaseError(err))
@@ -174,36 +125,20 @@ impl AppState {
             .map_err(|err| StateError::DatabaseError(err))
     }
 
-    pub fn create_oidc_token(profile_id: &Uuid, client_id: &String, 
-                             scopes: Vec<AcceptedScope>, consent_id: Uuid, 
-                             nonce: Option<String>) -> Result<String, StateError> {
+    pub async fn create_oidc_token(&self, client: &Client, scopes: Vec<AcceptedScope>,
+                             consent_id: Uuid ) -> Result<String, StateError> {
+        let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
         let user_id = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
-        let now_odt = time::OffsetDateTime::now_utc();
-        let expire_at = now_odt.checked_add(60.minutes()).unwrap_or(now_odt);
-        let mut claims = BTreeMap::new();
-        let iss = env::var("ISS_NAME").expect("Failed to find ISS_NAME in .env");
-        claims.insert("iss".to_string(), iss);
-        claims.insert("aud".to_string(), client_id.to_string());
-        claims.insert("sub".to_string(), user_id.to_string());
-        claims.insert("exp".to_string(), expire_at.unix_timestamp().to_string());
-        claims.insert("iat".to_string(), time::OffsetDateTime::now_utc().unix_timestamp().to_string());
-        if let Some(nonce_value) = nonce {
-            claims.insert("nonce".to_string(), nonce_value.to_string());
-        }
-        for scope in scopes.iter() {
-             claims.insert(scope.name.to_string(), scope.value.clone());
-        }
-        let bytes = include_bytes!("../.examples/rsa/rsa-access-private.pem");
-        let key = EncodingKey::from_rsa_pem(bytes).expect("Failed to load private key");
-        match encode(&Header2::new(Algorithm::RS256), &claims, &key) {
-             Ok(token_str) => {
-                 Ok(token_str)
-             },
-             Err(err) => {
-                 println!("jwt error {:?}", err);
-                 Ok("empty".to_string())
-             }
-         }
+        let client_model = self.db.get_token_client_info(&client.id).await?;
+        let mut id_token = IdToken::new_with_scope(scopes)?;
+        id_token.sub = user_id;
+        id_token.aud = client_model.audience_name.clone();
+        id_token.nonce = self.db.get_nonce(&client).await?;
+        let kids = self.db.get_jwks_kids().await?;
+        let encoded_token = self.jwt.encode(&id_token, kids)?;
+        self.db.save_id_token(&consent_id, &encoded_token, &id_token).await?;
+        Ok(encoded_token)
+
     }
 
     pub async fn validate_pkce(&self, client: &Client, code_verifier: &String) -> Result<(), StateError> {
@@ -212,13 +147,10 @@ impl AppState {
     }
     
     pub async fn create_id_token_if_requested(&self, client: &Client, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<Option<String>, StateError> {
-        let mut oidc_token = None;
         if self.db.has_open_id(&client).await? {
-            let nonce = self.db.get_nonce(&client).await?;
-            let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
-            oidc_token = AppState::create_oidc_token(&profile_id, &client.id().to_string(), scopes, consent_id, nonce).ok();
+            return Ok(self.create_oidc_token(&client, scopes, consent_id).await.ok());
         }
-        Ok(oidc_token)
+        Ok(None)
     }
     pub async fn get_tokens(&self, client: &Client, auth_code: &String) -> Result<TokenResponse, StateError> {
         let consent_id  = self.db.validate_auth_code(auth_code).await.map_err(|err| StateError::DatabaseError(err))?;

@@ -1,3 +1,5 @@
+use std::env;
+
 use actix_web::{http::{header::ContentType, StatusCode}, HttpResponse, ResponseError};
 use thiserror::Error as ThisError;
 use derive_more::derive::Display;
@@ -34,7 +36,11 @@ pub enum DatabaseError {
     #[error(transparent)]
     UuidError(#[from] uuid::Error),
     #[error("failed to {0}")]
-    FailedQuery(String)
+    FailedQuery(String),
+    #[error(transparent)]
+    TimeRangeError(#[from] time::error::ComponentRange),
+    #[error("Failed saving jwt: {0}")]
+    JwtError(#[from] JwtError)
 }
 
 #[derive(ThisError, Debug)]
@@ -43,6 +49,20 @@ pub enum RequestError {
     Sso(#[from] SSOError),
     #[error("unauthorised")]
     Unauthorised,
+}
+
+#[derive(ThisError, Debug)]
+pub enum JwtError {
+    #[error(transparent)]
+    JwkError(#[from] jwk_kit::error::JwkError),
+    #[error("Failed to get current directory")]
+    PathError(#[from] std::io::Error),
+    #[error(transparent)]
+    JsonWebTokenError(#[from] jsonwebtoken::errors::Error),
+    #[error("Key type is unknown. Currently available RSA and ECDSA")]
+    UnknownKeyType,
+    #[error("Missing kid")]
+    MissingKid,
 }
 
 
@@ -61,7 +81,15 @@ pub enum StateError {
     #[error(transparent)]
     UuidError(#[from] uuid::Error),
     #[error("{0} not supported")]
-    NotSupported(String)
+    NotSupported(String),
+    #[error(transparent)]
+    EnvError(#[from] env::VarError),
+    #[error(transparent)]
+    ParsingError(#[from] std::num::ParseIntError),
+    #[error("Failed to construct a timestamp")]
+    TimestampError,
+    #[error(transparent)]
+    JwtError(#[from] JwtError)
 }
 
 
@@ -110,7 +138,11 @@ impl From<StateError> for ApiError {
             StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => ApiError::Unauthorized,
             StateError::Request(RequestError::Sso(SSOError::InvalidClient)) => ApiError::Unauthorized,
             StateError::Request(_) => ApiError::BadClientData,
-            StateError::NotSupported(_) => ApiError::BadClientData
+            StateError::NotSupported(_) => ApiError::BadClientData,
+            StateError::EnvError(_) => ApiError::InternalError,
+            StateError::ParsingError(_) => ApiError::InternalError,
+            StateError::TimestampError => ApiError::InternalError,
+            StateError::JwtError(_) => ApiError::InternalError,
         }
     }
 }

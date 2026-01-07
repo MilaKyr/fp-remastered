@@ -4,6 +4,7 @@ use std::str::FromStr;
 use sea_orm::FromQueryResult;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use crate::data_models::AcceptedScope;
 use crate::errors::{DatabaseError, SSOError};
 
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Copy, Clone, ToSchema, Default)]
@@ -108,6 +109,52 @@ impl TryFrom<ScopeQueryResult> for Scope {
                 optional: value.optional,
             }
         )
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Default)]
+pub struct SsoScope {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    photo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    surname: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    occupation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    date_of_birth: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    company: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    email: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    address: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    phone: Option<String>,
+}
+
+impl SsoScope {
+    pub fn new_with_scope(scopes: Vec<AcceptedScope>) -> Self {
+        let mut sso_scope = SsoScope::default();
+        for scope in scopes.into_iter() {
+            match  scope.name {
+                ScopeName::Photo => sso_scope.photo = Some(scope.value),
+                ScopeName::Title => sso_scope.title = Some(scope.value),
+                ScopeName::Name => sso_scope.name = Some(scope.value),
+                ScopeName::Surname => sso_scope.surname = Some(scope.value),
+                ScopeName::Occupation => sso_scope.occupation = Some(scope.value),
+                ScopeName::DateOfBirth => sso_scope.date_of_birth = Some(scope.value),
+                ScopeName::Company => sso_scope.company = Some(scope.value),
+                ScopeName::Email => sso_scope.email = Some(scope.value),
+                ScopeName::Address => sso_scope.address = Some(scope.value),
+                ScopeName::Phone => sso_scope.phone = Some(scope.value),
+                _ => {}
+            }
+        }
+        sso_scope
     }
 }
 

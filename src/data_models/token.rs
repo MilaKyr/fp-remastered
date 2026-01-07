@@ -1,10 +1,14 @@
+use std::env;
 use std::fmt::{Display, Formatter};
 use serde::{Deserialize, Serialize};
+use time::ext::NumericalDuration;
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
-use crate::data_models::{Client, ScopeName};
+use crate::data_models::{AcceptedScope, Client, ScopeName};
+use crate::data_models::scope::SsoScope;
 use crate::entity::sea_orm_active_enums::IssuedTokenType;
+use crate::errors::StateError;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema)]
 pub struct TokenRequest {
@@ -143,6 +147,36 @@ pub struct ActiveIntrospectResponse {
 #[derive(Serialize, Deserialize, Debug, ToSchema)]
 pub struct InactiveIntrospectResponse {
     active: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Default)]
+pub struct IdToken {
+    pub iss: String,
+    pub aud: String,
+    pub sub: String,
+    pub exp: i64,
+    pub iat: i64,
+    pub nonce: Option<String>,
+    #[serde(flatten)]
+    pub scopes: SsoScope,
+}
+
+impl IdToken {
+    pub fn new_with_scope(scopes: Vec<AcceptedScope>) -> Result<Self, StateError> {
+        let expiration_sec: i64 = env::var("ID_TOKEN_EXPIRATION_SEC")?.parse()?;
+        let now_odt = time::OffsetDateTime::now_utc();
+        let expire_at = now_odt.checked_add(expiration_sec.seconds())
+            .ok_or(StateError::TimestampError)?;
+        let iss = env::var("ISS_NAME")?;
+        let mut res = Self {
+            iss,
+            iat: now_odt.unix_timestamp(),
+            exp: expire_at.unix_timestamp(),
+            ..Default::default()
+        };
+        res.scopes = SsoScope::new_with_scope(scopes);
+        Ok(res)
+    }
 }
 
 #[cfg(test)]

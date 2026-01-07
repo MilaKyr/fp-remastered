@@ -5,6 +5,7 @@ mod state;
 mod data_models;
 mod entity;
 mod crypto;
+mod jwt;
 
 use utoipauto::utoipauto;
 use std::time::Duration;
@@ -35,6 +36,8 @@ async fn main() -> std::io::Result<()> {
 
     pub struct ApiDoc;
     let openapi = ApiDoc::openapi();
+    let jwt_path = env::var("JWT_FOLDER_NAME")
+        .expect("Failed to find JWT_FOLDER_NAME in .env");
     let seaorm_connection_path = format!("{}://{}:{}@{}:{}/{}", env::var("DB_NAME")
         .expect("Failed to find DB_NAME in .env"),
                                          env::var("DB_USER").expect("Failed to find DB user in .env"),
@@ -65,14 +68,16 @@ async fn main() -> std::io::Result<()> {
                                              .expect("Failed to find REDIS_PORT in .env")
     );
     let client = redis::Client::open(redis_connection_path).expect("Failed to connect to Redis");
-    let state = AppState::new(db, client);
+    let state = AppState::new(db, client, jwt_path);
 
     // state.generate_and_save_jwks().await.expect("Failed to save jwks");
     let api_host = env::var("API_HOST").expect("Failed to find API_HOST in .env");
     let api_port = env::var("API_PORT").expect("Failed to find API_PORT in .env")
         .parse::<u16>().expect("API_PORT should be u16");
-    let keep_alive_sec = env::var("KEEP_ALIVE").expect("Failed to find KEEP_ALIVE in .env")
-        .parse::<u64>().expect("KEEP_ALIVE should be u64");
+    let keep_alive_sec = env::var("KEEP_ALIVE_SEC")
+        .expect("Failed to find KEEP_ALIVE_SEC in .env")
+        .parse::<u64>().expect("KEEP_ALIVE_SEC should be u64");
+
     println!("Listening on http://{}:{}", api_host, api_port);
     HttpServer::new(move || {
         App::new()
