@@ -2,14 +2,15 @@ mod redis_db;
 mod utils;
 pub mod postgres;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use jwk_kit::jwk::Jwks;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 pub use redis_db::SSODb;
 pub use postgres::SQLDb;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, Scope, User, PKCE, IdToken, KeyType};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, RegisteredScope, User, PKCE, IdToken, KeyType};
+use crate::data_models::scope::ScopeType;
 use crate::database::postgres::partial_models::{TokenClientInfo, TokenInfoModel};
 use crate::errors::DatabaseError;
 
@@ -113,16 +114,17 @@ impl Database {
         self.sql_db.get_client_key(client).await
     }
 
-    pub async fn get_scope(&self, client: &ClientModel) -> Result<Vec<Scope>, DatabaseError> {
-        self.sql_db.get_scope(client).await
+    pub async fn get_registered_scopes(&self, client: &ClientModel) -> Result<Vec<RegisteredScope>, DatabaseError> {
+        self.sql_db.get_registered_scopes(client).await
     }
 
     pub async fn get_available_scopes(&self, consent_id: &Uuid) -> Result<Vec<AcceptedScope>, DatabaseError> {
         self.sql_db.get_available_scopes(consent_id).await
     }
 
-    pub async fn save_tokens(&self, consent_id: &Uuid, access_token: String, refresh_token: String) -> Result<(), DatabaseError> {
-        self.sql_db.save_tokens(consent_id, access_token, refresh_token).await
+    pub async fn save_tokens(&self, consent_id: &Uuid, access_token: String, refresh_token: String,
+                                requested_scope: &HashSet<ScopeType>) -> Result<(), DatabaseError> {
+        self.sql_db.save_tokens(consent_id, access_token, refresh_token, requested_scope).await
     }
 
     pub async fn create_consent(&self, user_id: &Uuid, consent: &Consent) -> Result<Uuid, DatabaseError> {
@@ -188,10 +190,6 @@ impl Database {
         self.sql_db.edit_shared_claims(user_id, consent_id, scopes).await
     }
 
-    pub async fn get_consent_from_access_token(&self, access_token: &String) -> Result<Uuid, DatabaseError> {
-        self.sql_db.get_consent_from_access_token(access_token).await
-    }
-
     pub async fn delete_token(&self, client: &ClientModel, token: &String) -> Result<(), DatabaseError> {
         self.sql_db.delete_token(client, token).await
     }
@@ -216,5 +214,22 @@ impl Database {
 
     pub async fn get_jwks_kids(&self) -> Result<HashMap<KeyType, String>, DatabaseError> {
         self.sso_db.get_jwks_kids().await
+    }
+
+    pub async fn check_refresh_token_exists(&self, client: &ClientModel, token: &String) -> Result<Option<Uuid>, DatabaseError> {
+        self.sql_db.check_refresh_token_exists(client, token).await
+    }
+
+    pub async fn delete_consent_tokens(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
+        self.sql_db.delete_consent_tokens(consent_id).await
+    }
+
+    pub async fn get_assigned_scope_for_token(&self, token: &String) -> Result<Vec<ScopeType>, DatabaseError> {
+        let assigned_tokens = self.sql_db.get_assigned_scope_for_token(token).await?;
+        Ok(assigned_tokens.into_iter().map(|t| t.into()).collect())
+    }
+
+    pub async fn check_access_token_exists(&self, token: &String) -> Result<Option<Uuid>, DatabaseError> {
+        self.sql_db.check_access_token_exists(token).await
     }
 }

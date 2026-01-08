@@ -9,7 +9,7 @@ pub async fn verify_user(session: &Session, state: &AppState) -> Result<Uuid, Ap
     let user_id = session_user.ok_or(ApiError::Unauthorized)?;
     let user_uuid = Uuid::from_str(&user_id).map_err(|_| ApiError::Unauthorized)?;
     let checked_user = state.check_user(&user_uuid).await;
-    if !checked_user.is_ok_and(|exists| exists == true) {
+    if !checked_user.is_ok_and(|exists| exists) {
         return Err(ApiError::Unauthorized);
     }
     Ok(user_uuid)

@@ -10,6 +10,8 @@ pub mod relying_party;
 pub mod user_info;
 pub mod authorise;
 pub mod key_type;
+pub(crate) mod traits;
+pub mod claim;
 
 use std::fmt::{Display, Formatter};
 use base64::Engine;
@@ -23,13 +25,15 @@ pub use consent::*;
 pub use pkce::PKCE;
 pub use requsts::AuthRequest;
 pub use access_history::*;
-pub use scope::{Scope, ScopeName, ScopeQueryResult};
+pub use claim::*;
+pub use scope::{RegisteredScope, ScopeQueryResult};
 pub use user::{User, LoggedUserModel};
 pub use profile::*;
 pub use relying_party::RelyingPartyUserBrief;
 pub use user_info::*;
 pub use authorise::*;
 pub use key_type::KeyType;
+pub use scope::*;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]
 pub struct Client {

@@ -4,7 +4,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
-use crate::data_models::ScopeName;
+use crate::data_models::{ClaimName, ScopeType};
 use crate::database::postgres::partial_models::{SharedProfileClaimsPartialModel, ProfileClaimsPartialModel};
 use crate::entity::{profile, profile_claim};
 use crate::errors::DatabaseError;
@@ -58,14 +58,14 @@ impl Display for ProfileCategory {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub struct ProfileDetail {
     pub id: i32,
-    pub name: ScopeName,
+    pub name: ClaimName,
     pub value: String,
 }
 
 impl TryFrom<SharedProfileClaimsPartialModel> for ProfileDetail {
     type Error = DatabaseError;
     fn try_from(value: SharedProfileClaimsPartialModel) -> Result<Self, Self::Error> {
-        let scope_name = ScopeName::from_str(&value.claim.name)
+        let scope_name = ClaimName::try_from(&value.claim.name)
             .map_err(|_| DatabaseError::NotFound("profile claim name".to_string()))?;
         Ok(Self {
             id: value.claim.id.clone(),
@@ -82,7 +82,7 @@ impl TryFrom<(&profile_claim::Model, &String)> for ProfileDetail {
         let (profile_claim_model, claim_name) = value;
         Ok(Self {
             id: profile_claim_model.claim_id,
-            name: ScopeName::from_str(claim_name).map_err(|_| DatabaseError::NotFound("profile claim name".to_string()))?,
+            name: ClaimName::from_str(claim_name).map_err(|_| DatabaseError::NotFound("profile claim name".to_string()))?,
             value: profile_claim_model.value.clone(),
         })
     }
@@ -94,7 +94,7 @@ impl TryFrom<ProfileClaimsPartialModel> for ProfileDetail {
     fn try_from(value: ProfileClaimsPartialModel) -> Result<Self, Self::Error> {
         Ok(Self {
             id: value.claim.id.clone(),
-            name: ScopeName::from_str(&value.claim.name).map_err(|_| DatabaseError::NotFound("profile claim name".to_string()))?,
+            name: ClaimName::try_from(&value.claim.name).map_err(|_| DatabaseError::NotFound("profile claim name".to_string()))?,
             value: value.value.clone(),
         })
     }
@@ -137,15 +137,15 @@ impl TryFrom<profile::ModelEx> for Profile {
         for profile_claims in value.profile_claims {
             let claim_model = profile_claims.claims.into_option()
                 .ok_or(DatabaseError::NotFound("claims".to_string()))?;
-            let claim_name = ScopeName::from_str(&claim_model.name)
-                .map_err(|_| DatabaseError::FailedQuery("claim name matching".to_string()))?;
-            profile_details.push(
-                ProfileDetail {
-                    id: profile_claims.claim_id.clone(),
-                    name: claim_name,
-                    value: profile_claims.value.clone(),
-                }
-            )
+            if let Ok(claim_name) = ClaimName::try_from(&claim_model.name) {
+                profile_details.push(
+                    ProfileDetail {
+                        id: profile_claims.claim_id.clone(),
+                        name: claim_name,
+                        value: profile_claims.value.clone(),
+                    }
+                )
+            }
         }
         Ok(Profile {
             id: value.id.clone(),
@@ -175,7 +175,7 @@ pub struct SharedProfileBrief {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, ToSchema)]
 pub struct SharedProfileWithOriginal {
     pub claim_id: i32,
-    pub name: ScopeName,
+    pub name: ScopeType,
     pub shared_value: String,
     pub original_value: Option<String>
 }

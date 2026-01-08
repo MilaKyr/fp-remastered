@@ -12,6 +12,7 @@ pub struct Model {
     pub id: Uuid,
     pub shared_profile_id: Uuid,
     pub claim_id: i32,
+    pub status_id: i32,
     #[sea_orm(column_type = "Text")]
     pub value: String,
     pub created_at: TimeDateTime,
@@ -19,12 +20,20 @@ pub struct Model {
     pub modified_at: Option<TimeDateTime>,
     #[sea_orm(
         belongs_to,
+        from = "status_id",
+        to = "id",
+        on_update = "NoAction",
+        on_delete = "Cascade"
+    )]
+    pub status: HasOne<super::consent_status::Entity>,
+    #[sea_orm(
+        belongs_to,
         from = "claim_id",
         to = "id",
         on_update = "NoAction",
         on_delete = "Cascade"
     )]
-    pub claim: HasOne<super::claims::Entity>,
+    pub claim: HasOne<super::scope::Entity>,
     #[sea_orm(
         belongs_to,
         from = "shared_profile_id",
@@ -33,6 +42,8 @@ pub struct Model {
         on_delete = "NoAction"
     )]
     pub shared_profile: HasOne<super::shared_profile::Entity>,
+    #[sea_orm(has_many)]
+    pub issued_token_claims: HasMany<super::issued_token_claim::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

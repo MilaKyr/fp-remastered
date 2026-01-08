@@ -12,12 +12,14 @@ pub enum SSOError {
     InvalidScope,
     #[error("invalid_request")]
     InvalidRequest,
+    #[error("invalid_grant")]
+    InvalidGrant,
     // #[error("access denied")]
     // AccessDenied,
     // #[error("unsupported response type")]
     // UnsupportedResponseType,
-    // #[error("unsupported_grant_type")]
-    // UnsupportedGrantType,
+    #[error("unsupported_grant_type")]
+    UnsupportedGrantType,
     #[error("unauthorized_client")]
     UnauthorizedClient,
 }

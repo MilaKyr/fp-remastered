@@ -1,10 +1,9 @@
-use std::str::FromStr;
 use serde::{Serialize, Deserialize};
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use crate::data_models::{RelyingPartyUserBrief, SharedProfileWithOriginal};
-use crate::data_models::scope::ScopeName;
+use crate::data_models::scope::ScopeType;
 use crate::entity::shared_profile_claims;
 use crate::errors::DatabaseError;
 
@@ -36,10 +35,10 @@ impl From<&crate::entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct AcceptedScope {
-    pub id: i32,
-    pub name: ScopeName,
+    pub scope_type_id: i32,
+    pub scope_type: ScopeType,
     pub value: String,
 }
 
@@ -49,11 +48,10 @@ impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
     fn try_from(value: &shared_profile_claims::ModelEx) -> Result<Self, Self::Error> {
         let claim_model = &value.claim.clone().into_option()
             .ok_or(DatabaseError::NotFound("claims for shared profile".to_string()))?;
-        let scope_name = ScopeName::from_str(&claim_model.name)
-            .map_err(|_| DatabaseError::NotFound("Claim name".to_string()))?;
+        let scope_type: ScopeType = claim_model.name.clone().into();
         Ok(AcceptedScope {
-                id: value.claim_id.clone(),
-                name: scope_name,
+                scope_type_id: value.claim_id.clone(),
+                scope_type,
                 value: value.value.clone(),
         })
     }

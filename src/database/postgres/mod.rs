@@ -1,12 +1,12 @@
 pub mod partial_models;
 
-use std::collections::HashMap;
-use std::str::FromStr;
+use std::collections::{HashMap, HashSet};
 use sea_orm::{ColumnTrait, Condition, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, ActiveValue, ActiveModelTrait, QuerySelect, EntityLoaderTrait, ModelTrait, QueryOrder, JoinType, RelationTrait};
 use time::ext::NumericalDuration;
 use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
-use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, Scope, ScopeQueryResult, AccessHistoryBrief, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ScopeName, ConsentFull, TokenType, IdToken};
+use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, RegisteredScope, ScopeQueryResult, AccessHistoryBrief, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ConsentFull, TokenType, IdToken};
+use crate::data_models::scope::ScopeType;
 use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenClientInfo, TokenInfoModel};
 use crate::errors::DatabaseError;
 use crate::entity::*;
@@ -84,20 +84,20 @@ impl SQLDb {
         Ok(model.public_key)
     }
 
-    pub async fn get_scope(&self, client: &Client) -> Result<Vec<Scope>, DatabaseError> {
+    pub async fn get_registered_scopes(&self, client: &Client) -> Result<Vec<RegisteredScope>, DatabaseError> {
         let scopes_res: Vec<_> = rp_claims::Entity::find()
             .filter(rp_claims::Column::RpId.eq(client.id().clone()))
-            .left_join(claims::Entity)
+            .left_join(scope::Entity)
             .select_only()
             .columns([rp_claims::Column::Purpose, rp_claims::Column::Optional])
-            .columns([claims::Column::Id, claims::Column::Name])
+            .columns([scope::Column::Id, scope::Column::Name])
             .into_model::<ScopeQueryResult>()
             .all(&self.conn)
             .await?;
         let mut scopes = vec![];
         for res in scopes_res.into_iter() {
             scopes.push(
-                Scope::try_from(res)?
+                RegisteredScope::try_from(res)?
             )
         }
         Ok(scopes)
@@ -108,7 +108,7 @@ impl SQLDb {
         let shared_profile_claims = shared_profile_claims::Entity::load()
             .with(shared_profile::Entity)
             .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
-            .with(claims::Entity)
+            .with(scope::Entity)
             .all(&self.conn)
             .await?;
         for shared_profile_claims_model in shared_profile_claims.iter() {
@@ -119,11 +119,14 @@ impl SQLDb {
         Ok(accepted_scopes)
     }
 
-    pub async fn save_tokens(&self, consent_id: &Uuid, access_token: String, refresh_token: String) -> Result<(), DatabaseError> {
+    pub async fn save_tokens(&self, consent_id: &Uuid, access_token: String, refresh_token: String,
+                             requested_scope: &HashSet<ScopeType>) -> Result<(), DatabaseError> {
+        let requested_scope: Vec<String> =
+            requested_scope.into_iter().map(|sc| sc.to_string()).collect();
         let time = get_time();
         let refresh_expire_at = time.checked_add(30.days()).unwrap();
-        let refresh_token_type = token::Entity::find().filter(
-            token::Column::Name.eq(IssuedTokenType::Refresh)
+        let refresh_token_type = token_type::Entity::find().filter(
+            token_type::Column::Name.eq(IssuedTokenType::Refresh)
         )
             .one(&self.conn)
             .await?
@@ -139,8 +142,8 @@ impl SQLDb {
         };
         let refresh_model_row = issued_token::Entity::insert(model).exec_with_returning(&self.conn).await?;
         let access_expire_at = time.checked_add(5.minutes()).unwrap();
-        let access_token_type = token::Entity::find().filter(
-            token::Column::Name.eq(IssuedTokenType::Access)
+        let access_token_type = token_type::Entity::find().filter(
+            token_type::Column::Name.eq(IssuedTokenType::Access)
         )
             .one(&self.conn)
             .await?
@@ -155,6 +158,23 @@ impl SQLDb {
             expire_at: ActiveValue::Set(access_expire_at),
         };
         access_model.save(&self.conn).await?;
+        // save scopes associated with refresh_token
+        let scope_models = shared_profile_claims::Entity::find()
+            .left_join(scope::Entity)
+            .filter(scope::Column::Name.is_in(&requested_scope))
+            .all(&self.conn)
+            .await?;
+        let mut issued_token_claims_models = vec![];
+        for scope_model in scope_models.into_iter() {
+            issued_token_claims_models.push(
+                issued_token_claim::ActiveModel {
+                    id: ActiveValue::NotSet,
+                    issued_token_id: ActiveValue::Set(refresh_model_row.id.clone()),
+                    shared_profile_claim_id: ActiveValue::Set(scope_model.id.clone()),
+                }
+            )
+        }
+        issued_token_claim::Entity::insert_many(issued_token_claims_models).exec(&self.conn).await?;
         Ok(())
     }
 
@@ -168,7 +188,7 @@ impl SQLDb {
             id: ActiveValue::NotSet,
             rp_id: ActiveValue::Set(consent.rp_id),
             user_id: ActiveValue::Set(user_id.clone()),
-            status_id: ActiveValue::Set(accepted.id),
+            status_id: ActiveValue::Set(accepted.id.clone()),
             expired: ActiveValue::Set(false),
             expire_at: ActiveValue::Set(expire_at),
             created_at: ActiveValue::Set(time),
@@ -185,7 +205,8 @@ impl SQLDb {
             let scope_active = shared_profile_claims::ActiveModel {
                 id: ActiveValue::NotSet,
                 shared_profile_id: ActiveValue::Set(shared_profile_model.id.clone()),
-                claim_id: ActiveValue::Set(sc.id.clone()),
+                claim_id: ActiveValue::Set(sc.scope_type_id.clone()),
+                status_id: ActiveValue::Set(accepted.id.clone()),
                 value: ActiveValue::Set(sc.value.clone()),
                 created_at: ActiveValue::Set(time),
                 modified_at: Default::default(),
@@ -256,7 +277,7 @@ impl SQLDb {
     pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
         let profiles = profile::Entity::load()
             .filter(profile::Column::UserId.eq(user_id.clone()))
-            .with((profile_claim::Entity, claims::Entity))
+            .with((profile_claim::Entity, scope::Entity))
             .with(category::Entity)
             .all(&self.conn)
             .await?;
@@ -272,7 +293,7 @@ impl SQLDb {
         let profile_model = profile::Entity::load()
             .filter_by_id(profile_id.clone())
             .with(category::Entity)
-            .with((profile_claim::Entity, claims::Entity))
+            .with((profile_claim::Entity, scope::Entity))
             .one(&self.conn).await?
             .ok_or(DatabaseError::NotFound(format!("Profile {}", profile_id.to_string())))?;
         Profile::try_from(profile_model)
@@ -367,26 +388,26 @@ impl SQLDb {
                 .ok_or(DatabaseError::NotFound(format!("Consent status for consent {}", consent.id.to_string())))?;
             let mut shared_profile = SharedProfileBrief::default();
             let username_claim = shared_profile_claims::Entity::find()
-                .left_join(claims::Entity)
+                .left_join(scope::Entity)
                 .left_join(shared_profile::Entity)
                 .filter(shared_profile::Column::ConsentId.eq(consent.id.clone()))
-                .filter(claims::Column::Name.like("%name%".to_string()))
+                .filter(scope::Column::Name.like("%name%".to_string()))
                 .one(&self.conn)
                 .await?;
             shared_profile.username = username_claim.and_then(|name| Some(name.value.to_string()));
             let email_claim = shared_profile_claims::Entity::find()
-                .left_join(claims::Entity)
+                .left_join(scope::Entity)
                 .left_join(shared_profile::Entity)
                 .filter(shared_profile::Column::ConsentId.eq(consent.id.clone()))
-                .filter(claims::Column::Name.eq("email".to_string()))
+                .filter(scope::Column::Name.eq("email".to_string()))
                 .one(&self.conn)
                 .await?;
             shared_profile.email = email_claim.and_then(|email| Some(email.value.to_string()));
             let photo_claim = shared_profile_claims::Entity::find()
-                .left_join(claims::Entity)
+                .left_join(scope::Entity)
                 .left_join(shared_profile::Entity)
                 .filter(shared_profile::Column::ConsentId.eq(consent.id.clone()))
-                .filter(claims::Column::Name.eq("photo".to_string()))
+                .filter(scope::Column::Name.eq("photo".to_string()))
                 .one(&self.conn)
                 .await?;
             shared_profile.photo = photo_claim.and_then(|photo| Some(photo.value.to_string()));
@@ -434,17 +455,16 @@ impl SQLDb {
     ) -> Result<Vec<SharedProfileWithOriginal>, DatabaseError> {
         let shared_profile_claim_models = shared_profile_claims::Entity::find()
             .filter(shared_profile_claims::Column::SharedProfileId.eq(shared_profile_id.clone()))
-            .left_join(claims::Entity)
+            .left_join(scope::Entity)
             .select_only()
             .column(shared_profile_claims::Column::Value)
-            .columns([claims::Column::Id, claims::Column::Name])
+            .columns([scope::Column::Id, scope::Column::Name])
             .into_partial_model::<SharedProfileClaimsPartialModel>()
             .all(&self.conn)
             .await?;
         let mut shared_claims = vec![];
         for shared_profile_claim_model in shared_profile_claim_models.into_iter() {
-            let scope_name = ScopeName::from_str(&shared_profile_claim_model.claim.name)
-                .map_err(|_| DatabaseError::NotFound(format!("Scope name for {}", shared_profile_claim_model.claim.name)))?;
+            let scope_name: ScopeType = shared_profile_claim_model.claim.name.clone().into();
             let mut original_value = None;
             if let Some(original_profile) = &original_profile_id {
                 original_value = profile_claim::Entity::find()
@@ -536,11 +556,11 @@ impl SQLDb {
             return Err(DatabaseError::NotFound(format!("Consent id {}", consent_id.to_string())));
         }
         let shared_profile_claims = shared_profile_claims::Entity::find()
-            .left_join(shared_profile::Entity)
+            .right_join(shared_profile::Entity)
             .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
             .all(&self.conn)
             .await?;
-        let scopes_hm: HashMap<i32, AcceptedScope> = scopes.into_iter().map(|sc| (sc.id.clone(), sc)).collect();
+        let scopes_hm: HashMap<i32, AcceptedScope> = scopes.into_iter().map(|sc| (sc.scope_type_id.clone(), sc)).collect();
         for shared_profile_claim in shared_profile_claims.into_iter() {
             match scopes_hm.get(&shared_profile_claim.claim_id) {
                 Some(accepted_scope) => {
@@ -556,10 +576,10 @@ impl SQLDb {
 
     pub async fn get_consent_from_access_token(&self, access_token: &String) -> Result<Uuid, DatabaseError> {
         issued_token::Entity::find()
-            .left_join(token::Entity)
+            .left_join(token_type::Entity)
             .filter(Condition::all()
                 .add(issued_token::Column::Token.eq(access_token.clone()))
-                .add(token::Column::Name.eq(IssuedTokenType::Access))
+                .add(token_type::Column::Name.eq(IssuedTokenType::Access))
             )
             .select_only()
             .column(issued_token::Column::ConsentId)
@@ -575,7 +595,7 @@ impl SQLDb {
             .filter(issued_token::Column::Token.eq(token.clone()))
             .left_join(consent::Entity)
             .filter(consent::Column::RpId.eq(client.id.clone()))
-            .find_also_related(token::Entity)
+            .find_also_related(token_type::Entity)
             .one(&self.conn)
             .await?;
         if let Some((token_model, Some(token_type_m))) = model {
@@ -604,8 +624,8 @@ impl SQLDb {
             .filter(issued_token::Column::Token.eq(token.clone()))
             .filter(issued_token::Column::ExpireAt.gt(get_time()));
         if let Some(token_type) = token_type {
-            statement = statement.left_join(token::Entity)
-                .filter(token::Column::Name.eq(token_type.to_string()))
+            statement = statement.left_join(token_type::Entity)
+                .filter(token_type::Column::Name.eq(token_type.to_string()))
         }
         statement
             .left_join(consent::Entity)
@@ -629,10 +649,10 @@ impl SQLDb {
     ) -> Result<(), DatabaseError> {
         let created_at = OffsetDateTime::from_unix_timestamp(id_token.iat)?;
         let expire_at = OffsetDateTime::from_unix_timestamp(id_token.iat)?;
-        let token_type_id = token::Entity::find()
-            .filter(token::Column::Name.eq("id".to_string()))
+        let token_type_id = token_type::Entity::find()
+            .filter(token_type::Column::Name.eq("id".to_string()))
             .select_only()
-            .column(token::Column::Id)
+            .column(token_type::Column::Id)
             .into_tuple::<i32>()
             .one(&self.conn)
             .await?
@@ -649,13 +669,67 @@ impl SQLDb {
         token.save(&self.conn).await?;
         Ok(())
     }
+
+    pub async fn check_refresh_token_exists(&self, client: &Client, token: &String) -> Result<Option<Uuid>, DatabaseError> {
+        let model = issued_token::Entity::find()
+            .filter(issued_token::Column::Token.eq(token.clone()))
+            .left_join(consent::Entity)
+            .filter(consent::Column::RpId.eq(client.id.clone()))
+            .left_join(token_type::Entity)
+            .filter(token_type::Column::Name.eq(IssuedTokenType::Refresh))
+            .one(&self.conn)
+            .await?;
+        if let Some(token_model) = model {
+            return Ok(Some(token_model.consent_id.clone()))
+        }
+        Ok(None)
+    }
+
+    pub async fn check_access_token_exists(&self, token: &String) -> Result<Option<Uuid>, DatabaseError> {
+        let model = issued_token::Entity::find()
+            .filter(issued_token::Column::Token.eq(token.clone()))
+            .left_join(token_type::Entity)
+            .filter(token_type::Column::Name.eq(IssuedTokenType::Access))
+            .one(&self.conn)
+            .await
+            .map_err(DatabaseError::from)?;
+        if let Some(token_model) = model {
+            return Ok(Some(token_model.consent_id.clone()))
+        }
+        Ok(None)
+
+    }
+
+    pub async fn delete_consent_tokens(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
+        let _ = issued_token::Entity::delete_many()
+            .filter(issued_token::Column::ConsentId.eq(consent_id.clone()))
+            .exec(&self.conn)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get_assigned_scope_for_token(&self, token: &String) -> Result<Vec<crate::entity::sea_orm_active_enums::ScopeType>, DatabaseError> {
+        issued_token_claim::Entity::find()
+            .left_join(issued_token::Entity)
+            .left_join(shared_profile_claims::Entity)
+            .join(JoinType::LeftJoin, shared_profile_claims::Relation::Scope.def())
+            .filter(issued_token::Column::Token.eq(token.clone()))
+            .select_only()
+            .column(scope::Column::Name)
+            .into_tuple::<crate::entity::sea_orm_active_enums::ScopeType>()
+            .all(&self.conn)
+            .await
+            .map_err(DatabaseError::from)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult};
+    use crate::data_models::ClaimName;
     use crate::database::SQLDb;
+    use crate::entity;
     use crate::entity::sea_orm_active_enums::{OidcAuthMethod, TokenType};
     use crate::entity::users;
 
@@ -1012,7 +1086,7 @@ mod tests {
         let conn = MockDatabase::new(DatabaseBackend::Postgres)
             .into_connection();
         let sql_db = SQLDb::new(conn);
-        assert!(sql_db.get_scope(&client).await.is_err());
+        assert!(sql_db.get_registered_scopes(&client).await.is_err());
         Ok(())
     }
 
@@ -1023,25 +1097,26 @@ mod tests {
                 vec![shared_profile_claims::Model {
                     id: Uuid::default(),
                     shared_profile_id: Uuid::default(),
+                    status_id: 1,
                     claim_id: 2,
                     value: "12345678".to_string(),
                     created_at: get_time(),
                     modified_at: Some(get_time()),
                 }]])
             .append_query_results([
-                vec![claims::Model {
+                vec![scope::Model {
                     id: 2,
-                    name: "phone".to_string()
+                    name: entity::sea_orm_active_enums::ScopeType::OpenId
                 },
-                     claims::Model {
+                     scope::Model {
                          id: 4,
-                         name: "email".to_string()
+                         name: entity::sea_orm_active_enums::ScopeType::ProfileEmail
                      }],
             ]).into_connection();
         let sql_db = SQLDb::new(conn);
         let expected = vec![AcceptedScope{
-            id: 2,
-            name: ScopeName::Phone,
+            scope_type_id: 2,
+            scope_type: ScopeType::Profile(ClaimName::Phone),
             value: "12345678".to_string(),
         }];
         let res = sql_db.get_available_scopes(&Uuid::default()).await;
@@ -1087,7 +1162,7 @@ mod tests {
             ])
             .into_connection();
         let sql_db = SQLDb::new(conn);
-        assert!(sql_db.save_tokens(&Uuid::default(), access_token, refresh_token).await.is_ok());
+        assert!(sql_db.save_tokens(&Uuid::default(), access_token, refresh_token, &HashSet::new()).await.is_ok());
         Ok(())
     }
 

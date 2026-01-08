@@ -1,9 +1,11 @@
 use std::collections::HashSet;
+use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use crate::data_models::pkce::PKCE;
 use utoipa::ToSchema;
 use crate::data_models::{Client, TokenType};
-use crate::data_models::scope::ScopeName;
+use crate::data_models::ScopeType;
+use crate::data_models::traits::ScopeRequest;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub enum ResponseType {
@@ -23,7 +25,7 @@ pub struct TokenInfoRequest {
 pub struct AuthRequest {
     response_type: ResponseType,
     pub(crate) client: Client,
-    scope: Vec<ScopeName>,
+    scope: Option<String>,
     pkce: PKCE,
     pub state: Option<String>,
     pub nonce: Option<String>,
@@ -40,21 +42,31 @@ impl AuthRequest {
     }
 
     pub fn is_openid(&self) -> bool {
-        for sc in self.scope.iter() {
-            if sc == &ScopeName::OpenId {
-                return true
+        match &self.scope {
+            None => false,
+            Some(scope) => scope.contains("openid"),
+        }
+    }
+}
+
+impl ScopeRequest for AuthRequest {
+    fn scope(&self) -> HashSet<ScopeType> {
+        let mut scopes = HashSet::new();
+        if let Some(req_scope) = &self.scope {
+            for sc in req_scope.split_ascii_whitespace() {
+                if let Ok(scope_name) = ScopeType::from_str(sc) {
+                    scopes.insert(scope_name);
+                }
             }
         }
-        false
-    }
-    pub fn scope(&self) -> HashSet<ScopeName> {
-        self.scope.iter().map(|sc| *sc).collect()
+        scopes
     }
 }
 
 
 #[cfg(test)]
 mod tests {
+    use crate::data_models::ClaimName;
     use super::*;
 
     #[test]
@@ -73,7 +85,7 @@ mod tests {
     #[test]
     fn test_auth_request_is_openid() {
         let auth_req = AuthRequest {
-            scope: vec![ScopeName::Occupation, ScopeName::Email, ScopeName::OpenId],
+            scope: Some("email occupation open_id".to_string()),
             ..Default::default()
         };
         assert!(auth_req.is_openid());
@@ -82,7 +94,7 @@ mod tests {
     #[test]
     fn test_auth_request_is_not_openid() {
         let auth_req = AuthRequest {
-            scope: vec![ScopeName::Occupation, ScopeName::Email],
+            scope: Some("email occupation".to_string()),
             ..Default::default()
         };
         assert!(!auth_req.is_openid());
@@ -90,9 +102,10 @@ mod tests {
 
     #[test]
     fn test_auth_request_scope() {
-        let scopes = vec![ScopeName::Occupation, ScopeName::Email, ScopeName::OpenId, ScopeName::DateOfBirth];
+        let scopes = vec![ScopeType::Profile(ClaimName::Occupation),
+                          ScopeType::Profile(ClaimName::Email), ScopeType::OpenId, ScopeType::Profile(ClaimName::DateOfBirth)];
         let auth_req = AuthRequest {
-            scope: scopes.clone(),
+            scope: Some("occupation email open_id date_of_birth".to_string()),
             ..Default::default()
         };
         assert_eq!(auth_req.scope().difference(&scopes.into_iter().collect()).count(), 0);

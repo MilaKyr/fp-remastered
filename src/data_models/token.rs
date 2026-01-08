@@ -1,29 +1,37 @@
+use std::collections::HashSet;
 use std::env;
 use std::fmt::{Display, Formatter};
+use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use time::ext::NumericalDuration;
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
-use crate::data_models::{AcceptedScope, Client, ScopeName};
-use crate::data_models::scope::SsoScope;
+use crate::data_models::{AcceptedScope, Client};
+use crate::data_models::scope::{ScopeType, SsoClaims};
+use crate::data_models::traits::ScopeRequest;
 use crate::entity::sea_orm_active_enums::IssuedTokenType;
-use crate::errors::StateError;
+use crate::errors::{SSOError, StateError};
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub struct TokenRequest {
-    grant_type: GrantType,
+    pub grant_type: GrantType,
     code: String,
     code_verifier: String, // PKCE
     refresh_token: Option<String>,
     pub client: Client,
+    scope: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema, Default)]
 pub enum GrantType {
+    #[default]
+    #[serde(alias = "authorization_code")]
     AuthorizationCode,
+    #[serde(alias = "refresh_token")]
     RefreshToken
 }
+
 
 impl TokenRequest {
     pub fn code_verifier(&self) -> &String {
@@ -32,6 +40,27 @@ impl TokenRequest {
 
     pub fn code(&self) -> &String {
         &self.code
+    }
+
+    pub fn refresh_token(&self) -> Result<String, SSOError> {
+        if self.grant_type == GrantType::RefreshToken {
+            return Ok(self.refresh_token.clone().unwrap())
+        }
+        Err(SSOError::UnsupportedGrantType)
+    }
+}
+
+impl ScopeRequest for TokenRequest {
+    fn scope(&self) -> HashSet<ScopeType> {
+        let mut scopes = HashSet::new();
+        if let Some(req_scope) = &self.scope {
+            for sc in req_scope.split_ascii_whitespace() {
+                if let Ok(scope_name) = ScopeType::from_str(sc) {
+                    scopes.insert(scope_name);
+                }
+            }
+        }
+        scopes
     }
 }
 
@@ -90,6 +119,16 @@ impl From<IssuedTokenType> for TokenType {
     }
 }
 
+impl From<&IssuedTokenType> for TokenType {
+    fn from(value: &IssuedTokenType) -> Self {
+        match value {
+            IssuedTokenType::Access => TokenType::Access,
+            IssuedTokenType::Refresh => TokenType::Refresh,
+            IssuedTokenType::ID => TokenType::ID,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, ToSchema)]
 pub struct TokenResponse {
     access_token: String,
@@ -102,8 +141,10 @@ pub struct TokenResponse {
 
 
 impl TokenResponse {
-    pub(crate) fn new(access_token: String, refresh_token: String, scopes: Vec<ScopeName>,
-    id_token: Option<String>) -> Self {
+    pub(crate) fn new(access_token: String,
+                      refresh_token: String,
+                      scopes: Vec<ScopeType>,
+                      id_token: Option<String>) -> Self {
         let scopes: Vec<String> = scopes.into_iter().map(|sc| sc.to_string()).collect();
         Self {
             access_token,
@@ -111,7 +152,7 @@ impl TokenResponse {
             expires_in: std::time::Duration::new(3600, 0),
             refresh_token,
             id_token,
-            scope: scopes.join(",")
+            scope: scopes.join(" ")
         }
     }
 }
@@ -140,6 +181,7 @@ pub struct ActiveIntrospectResponse {
     pub aud: String,
     pub iss: String,
     pub jti: Uuid,
+    pub scope: String,
 }
 
 
@@ -158,7 +200,7 @@ pub struct IdToken {
     pub iat: i64,
     pub nonce: Option<String>,
     #[serde(flatten)]
-    pub scopes: SsoScope,
+    pub scopes: SsoClaims,
 }
 
 impl IdToken {
@@ -174,18 +216,21 @@ impl IdToken {
             exp: expire_at.unix_timestamp(),
             ..Default::default()
         };
-        res.scopes = SsoScope::new_with_scope(scopes);
+        res.scopes = SsoClaims::new_with_scope(scopes);
         Ok(res)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::data_models::ClaimName;
     use super::*;
 
     #[test]
     fn test_token_response() {
-        let scopes: Vec<ScopeName> = vec![ScopeName::Address, ScopeName::Company, ScopeName::Name];
+        let scopes: Vec<ScopeType> = vec![ScopeType::Profile(ClaimName::Address),
+                                          ScopeType::Profile(ClaimName::Company),
+                                          ScopeType::Profile(ClaimName::Name)];
         let resp = TokenResponse::new("access_token_test".to_string(),
         "refresh_token".to_string(), scopes, None);
         assert_eq!(resp.scope, "address,company,name".to_string());
@@ -195,11 +240,9 @@ mod tests {
     fn test_token_req_code_verifier() {
         let code_verifier = "code_verifier".to_string();
         let request = TokenRequest {
-            grant_type: GrantType::AuthorizationCode,
             code: "code".to_string(),
             code_verifier: code_verifier.clone(),
-            refresh_token: None,
-            client: Default::default(),
+            ..Default::default()
         };
         assert_eq!(request.code_verifier(), &code_verifier);
     }
@@ -208,11 +251,9 @@ mod tests {
     fn test_token_req_code() {
         let code = "code".to_string();
         let request = TokenRequest {
-            grant_type: GrantType::AuthorizationCode,
             code: code.clone(),
             code_verifier: "code_verifier".to_string(),
-            refresh_token: None,
-            client: Default::default(),
+            ..Default::default()
         };
         assert_eq!(request.code(), &code);
     }

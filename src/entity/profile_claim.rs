@@ -22,7 +22,7 @@ pub struct Model {
         on_update = "NoAction",
         on_delete = "Cascade"
     )]
-    pub claims: HasOne<super::claims::Entity>,
+    pub claims: HasOne<super::scope::Entity>,
     #[sea_orm(
         belongs_to,
         from = "profile_id",

@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 use std::env;
 use sea_orm::DatabaseConnection;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, Scope, ScopeName, TokenResponse, TokenType, User, UserInfoResponse, PKCE};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, RegisteredScope, TokenResponse, TokenType, User, UserInfoResponse, PKCE};
 use crate::errors::{RequestError, SSOError, StateError};
 use uuid::Uuid;
 use jwk_kit::jwk::Jwks;
 use crate::crypto::Crypto;
 use crate::data_models::requsts::TokenInfoRequest;
+use crate::data_models::scope::ScopeType;
 use crate::database::Database;
 use crate::jwt::Jwt;
 use crate::routes::RegistrationCredentials;
@@ -86,22 +87,11 @@ impl AppState {
     pub async fn get_client_key(&self, client: &Client) -> Result<String, StateError> {
         self.db.get_client_key(client).await.map_err(|err| StateError::DatabaseError(err))
     }
-
-    pub async fn get_scope(&self, client: &Client,  requested_scopes: HashSet<ScopeName>) -> Result<Vec<Scope>, StateError> {
-        let saved = self.db.get_scope(client).await?;
-        let mut scopes = vec![];
-        for saved_scope in saved.into_iter() {
-            if requested_scopes.contains(&saved_scope.name) {
-                scopes.push(saved_scope);
-            }
-        }
-        Ok(scopes)
-    }
     
-    pub async fn create_tokens(&self, consent_id: &Uuid) -> Result<(String, String), StateError> {
+    pub async fn create_tokens(&self, consent_id: &Uuid, requested_scopes: &HashSet<ScopeType>) -> Result<(String, String), StateError> {
         let access_token = self.crypto.generate_token().ok_or(StateError::TokenGenerationError)?;
         let refresh_token = self.crypto.generate_token().ok_or(StateError::TokenGenerationError)?;
-        self.db.save_tokens(consent_id, access_token.clone(), refresh_token.clone()).await.map_err(|err| StateError::DatabaseError(err))?;
+        self.db.save_tokens(consent_id, access_token.clone(), refresh_token.clone(), requested_scopes).await.map_err(|err| StateError::DatabaseError(err))?;
         Ok((access_token, refresh_token))
     }
 
@@ -152,13 +142,13 @@ impl AppState {
         }
         Ok(None)
     }
-    pub async fn get_tokens(&self, client: &Client, auth_code: &String) -> Result<TokenResponse, StateError> {
+    pub async fn get_tokens(&self, client: &Client, auth_code: &String, requested_scopes: &HashSet<ScopeType>) -> Result<TokenResponse, StateError> {
         let consent_id  = self.db.validate_auth_code(auth_code).await.map_err(|err| StateError::DatabaseError(err))?;
-        let (access_token, refresh_token) = self.create_tokens(&consent_id).await?;
-        let scopes = self.db.get_available_scopes(&consent_id).await?;
-        let scope_names: Vec<_> = scopes.iter().map(|sc | sc.name.clone()).collect();
+        let (access_token, refresh_token) = self.create_tokens(&consent_id, requested_scopes).await?;
+        let scopes = self.match_scopes(&consent_id, requested_scopes).await?;
+        let scope_types: Vec<_> = scopes.iter().map(|sc | sc.scope_type.clone()).collect();
         let oidc_token = self.create_id_token_if_requested(client, consent_id, scopes).await?;
-        let token_response = TokenResponse::new(access_token, refresh_token, scope_names, oidc_token);
+        let token_response = TokenResponse::new(access_token, refresh_token, scope_types, oidc_token);
         Ok(token_response)
     }
     
@@ -219,10 +209,12 @@ impl AppState {
     }
 
     pub async fn get_user_info(&self, access_token: String) -> Result<UserInfoResponse, StateError> {
-        let consent_id = self.db.get_consent_from_access_token(&access_token).await?;
+        let consent_id = self.db.check_access_token_exists(&access_token).await?
+            .ok_or(RequestError::Sso(SSOError::InvalidGrant))?;
         let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
         let user_id = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
-        let scopes = self.db.get_available_scopes(&consent_id).await?;
+        let assigned_scope = self.db.get_assigned_scope_for_token(&access_token).await?;
+        let scopes = self.match_scopes(&consent_id, &assigned_scope.into_iter().collect()).await?;
         let response = UserInfoResponse::new(user_id, scopes);
         Ok(response)
     }
@@ -242,12 +234,15 @@ impl AppState {
                 let sub = Crypto::hash_user_id(token_info.consent.shared_profile.id.as_bytes(),
                 &token_info.consent.id.to_string())?;
                 let iss = env::var("ISS_NAME").expect("Failed to find ISS_NAME in .env");
+                let assigned_scopes = self.db.get_assigned_scope_for_token(&token.token).await?;
+                let assigned_scope_s: Vec<_> = assigned_scopes.into_iter().map(|s| s.to_string()).collect();
                 Ok(IntrospectResponse::Active(ActiveIntrospectResponse {
                     active: true,
                     client_id: token_info.client.id.clone(),
                     token_type: token_info.token.name.into(),
                     exp: token_info.expire_at.clone(),
                     iat: token_info.created_at.clone(),
+                    scope: assigned_scope_s.join(" "),
                     sub,
                     aud: token_info.client.audience_name.clone(),
                     iss,
@@ -255,5 +250,46 @@ impl AppState {
                 }))
             }
         }
+    }
+
+    pub async fn validate_token(&self, client: &Client, token: String) -> Result<Uuid, StateError> {
+        match self.db.check_refresh_token_exists(client, &token).await? {
+            Some(consent_id) => Ok(consent_id),
+            None => Err(StateError::Request(RequestError::Sso(SSOError::InvalidGrant)))
+        }
+    }
+
+    pub async fn match_scopes(&self, consent_id: &Uuid, requested_scopes: &HashSet<ScopeType>) -> Result<Vec<AcceptedScope>, StateError> {
+        let accepted_scopes = self.db.get_available_scopes(&consent_id).await?;
+        let requested_scope_empty = requested_scopes.is_empty();
+        let mut allowed_scopes = vec![];
+        for scope in accepted_scopes.into_iter() {
+            // if requested scope is empty, them check only registered
+            if requested_scope_empty || requested_scopes.contains(&scope.scope_type)  {
+                allowed_scopes.push(scope);
+            }
+        }
+        Ok(allowed_scopes)
+    }
+
+    pub async fn match_requested_with_registered(&self, client: &Client, requested_scopes: HashSet<ScopeType>) -> Result<Vec<RegisteredScope>, StateError> {
+        let registered = self.db.get_registered_scopes(client).await?;
+        let mut scopes = vec![];
+        for saved_scope in registered.into_iter() {
+            if requested_scopes.contains(&saved_scope.scope_type) {
+                scopes.push(saved_scope);
+            }
+        }
+        Ok(scopes)
+    }
+
+    pub async fn renew_tokens(&self, client: &Client, consent_id: Uuid, requested_scopes: &HashSet<ScopeType>) -> Result<TokenResponse, StateError> {
+        self.db.delete_consent_tokens(&consent_id).await?;
+        let (access_token, refresh_token) = self.create_tokens(&consent_id, requested_scopes).await?;
+        let scopes = self.match_scopes(&consent_id, requested_scopes).await?;
+        let scope_types: Vec<_> = scopes.iter().map(|sc | sc.scope_type.clone()).collect();
+        let oidc_token = self.create_id_token_if_requested(client, consent_id, scopes).await?;
+        let token_response = TokenResponse::new(access_token, refresh_token, scope_types, oidc_token);
+        Ok(token_response)
     }
 }

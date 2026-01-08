@@ -2,7 +2,7 @@ use sea_orm::DerivePartialModel;
 use sea_orm::prelude::TimeDateTime;
 use uuid::Uuid;
 use crate::entity::*;
-use crate::entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType};
+use crate::entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, ScopeType};
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "profile_claim::Entity")]
@@ -22,10 +22,10 @@ pub struct SharedProfileClaimsPartialModel {
 
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "claims::Entity")]
+#[sea_orm(entity = "scope::Entity")]
 pub struct ClaimPartialModel {
     pub id: i32,
-    pub name: String,
+    pub name: ScopeType,
 }
 
 
@@ -64,7 +64,7 @@ pub struct ConsentPartialModel {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "token::Entity")]
+#[sea_orm(entity = "token_type::Entity")]
 pub struct TokenModel {
     pub id: i32,
     pub name: IssuedTokenType

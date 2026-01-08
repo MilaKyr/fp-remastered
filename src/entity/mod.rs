@@ -3,7 +3,7 @@
 pub mod access_history;
 pub mod auth;
 pub mod category;
-pub mod claims;
+pub mod scope;
 pub mod consent;
 pub mod consent_status;
 pub mod jwks;
@@ -23,5 +23,6 @@ pub mod users;
 pub mod verification_status;
 pub mod profile_claim;
 pub mod shared_profile;
-pub mod token;
+pub mod token_type;
 pub mod issued_token;
+pub mod issued_token_claim;

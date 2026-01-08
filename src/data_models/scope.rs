@@ -5,78 +5,68 @@ use sea_orm::FromQueryResult;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use crate::data_models::AcceptedScope;
+use crate::data_models::claim::ClaimName;
+use crate::entity;
 use crate::errors::{DatabaseError, SSOError};
 
-#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Copy, Clone, ToSchema, Default)]
-pub enum ScopeName {
-    #[default]
-    #[serde(alias = "open_id")]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Hash)]
+pub enum ScopeType {
     OpenId,
-    #[serde(alias = "photo")]
-    Photo,
-    #[serde(alias = "title")]
-    Title,
-    #[serde(alias = "name")]
-    Name,
-    #[serde(alias = "surname")]
-    Surname,
-    #[serde(alias = "occupation")]
-    Occupation,
-    #[serde(alias = "date_of_birth")]
-    DateOfBirth,
-    #[serde(alias = "company")]
-    Company,
-    #[serde(alias = "email")]
-    Email,
-    #[serde(alias = "address")]
-    Address,
-    #[serde(alias = "phone")]
-    Phone
+    Profile(ClaimName),
+    OfflineAccess,
 }
 
-impl Display for ScopeName {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            ScopeName::OpenId => write!(f, "open_id"),
-            ScopeName::Photo  => write!(f, "photo"),
-            ScopeName::Title => write!(f, "title"),
-            ScopeName::Name  => write!(f, "name"),
-            ScopeName::Surname => write!(f, "surname"),
-            ScopeName::Email => write!(f, "email"),
-            ScopeName::Phone => write!(f, "phone"),
-            ScopeName::Occupation => write!(f, "occupation"),
-            ScopeName::Company => write!(f, "company"),
-            ScopeName::DateOfBirth => write!(f, "date_of_birth"),
-            ScopeName::Address => write!(f, "address"),
-        }
-    }
-}
-
-impl FromStr for ScopeName {
+impl FromStr for ScopeType {
     type Err = SSOError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "open_id" => Ok(ScopeName::OpenId),
-            "photo" => Ok(ScopeName::Photo),
-            "title" => Ok(ScopeName::Title),
-            "name" => Ok(ScopeName::Name),
-            "surname" => Ok(ScopeName::Surname),
-            "email" => Ok(ScopeName::Email),
-            "phone" => Ok(ScopeName::Phone),
-            "occupation" => Ok(ScopeName::Occupation),
-            "company" => Ok(ScopeName::Company),
-            "date_of_birth" => Ok(ScopeName::DateOfBirth),
-            "address" => Ok(ScopeName::Address),
-            _ => Err(SSOError::InvalidScope)
+            "open_id" => Ok(ScopeType::OpenId),
+            "offline_access" => Ok(ScopeType::OfflineAccess),
+            _ => ClaimName::from_str(s).map(ScopeType::Profile),
         }
     }
 }
 
+impl Display for ScopeType {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            ScopeType::OpenId => write!(f, "open_id"),
+            ScopeType::Profile(claim) => write!(f, "{}", claim.to_string()),
+            ScopeType::OfflineAccess => write!(f, "offline_access"),
+        }
+    }
+}
+
+
+impl From<&entity::sea_orm_active_enums::ScopeType> for ScopeType {
+    fn from(value: &entity::sea_orm_active_enums::ScopeType) -> Self {
+        match value {
+            entity::sea_orm_active_enums::ScopeType::OpenId => ScopeType::OpenId,
+            entity::sea_orm_active_enums::ScopeType::OfflineAccess => ScopeType::OfflineAccess,
+            entity::sea_orm_active_enums::ScopeType::ProfileName => ScopeType::Profile(ClaimName::Name),
+            entity::sea_orm_active_enums::ScopeType::ProfileTitle => ScopeType::Profile(ClaimName::Title),
+            entity::sea_orm_active_enums::ScopeType::ProfilePhoto => ScopeType::Profile(ClaimName::Photo),
+            entity::sea_orm_active_enums::ScopeType::ProfileSurname => ScopeType::Profile(ClaimName::Surname),
+            entity::sea_orm_active_enums::ScopeType::ProfileOccupation => ScopeType::Profile(ClaimName::Occupation),
+            entity::sea_orm_active_enums::ScopeType::ProfileDateOfBirth => ScopeType::Profile(ClaimName::DateOfBirth),
+            entity::sea_orm_active_enums::ScopeType::ProfileCompany => ScopeType::Profile(ClaimName::Company),
+            entity::sea_orm_active_enums::ScopeType::ProfileEmail => ScopeType::Profile(ClaimName::Email),
+            entity::sea_orm_active_enums::ScopeType::ProfileAddress => ScopeType::Profile(ClaimName::Address),
+            entity::sea_orm_active_enums::ScopeType::ProfilePhone => ScopeType::Profile(ClaimName::Phone),
+        }
+    }
+}
+
+impl From<entity::sea_orm_active_enums::ScopeType> for ScopeType {
+    fn from(value: entity::sea_orm_active_enums::ScopeType) -> Self {
+        ScopeType::from(&value)
+    }
+}
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema)]
-pub struct Scope {
-    pub id: i32,
-    pub name: ScopeName,
+pub struct RegisteredScope {
+    pub scope_type_id: i32,
+    pub scope_type: ScopeType,
     pub purpose: String,
     pub optional: bool
 }
@@ -95,16 +85,16 @@ pub struct ClaimQueryResult {
     pub name: String,
 }
 
-impl TryFrom<ScopeQueryResult> for Scope {
+impl TryFrom<ScopeQueryResult> for RegisteredScope {
     type Error = DatabaseError;
 
     fn try_from(value: ScopeQueryResult) -> Result<Self, Self::Error> {
-        let scope_name = ScopeName::from_str(&value.claim.name).map_err(|_|
+        let scope_type = ScopeType::from_str(&value.claim.name).map_err(|_|
         DatabaseError::NotFound("Matching scope".to_string()))?;
         Ok(
             Self {
-                id: value.claim.id,
-                name: scope_name,
+                scope_type_id: value.claim.id,
+                scope_type,
                 purpose: value.purpose,
                 optional: value.optional,
             }
@@ -113,7 +103,7 @@ impl TryFrom<ScopeQueryResult> for Scope {
 }
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Default)]
-pub struct SsoScope {
+pub struct SsoClaims {
     #[serde(skip_serializing_if = "Option::is_none")]
     photo: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -136,21 +126,21 @@ pub struct SsoScope {
     phone: Option<String>,
 }
 
-impl SsoScope {
+impl SsoClaims {
     pub fn new_with_scope(scopes: Vec<AcceptedScope>) -> Self {
-        let mut sso_scope = SsoScope::default();
+        let mut sso_scope = SsoClaims::default();
         for scope in scopes.into_iter() {
-            match  scope.name {
-                ScopeName::Photo => sso_scope.photo = Some(scope.value),
-                ScopeName::Title => sso_scope.title = Some(scope.value),
-                ScopeName::Name => sso_scope.name = Some(scope.value),
-                ScopeName::Surname => sso_scope.surname = Some(scope.value),
-                ScopeName::Occupation => sso_scope.occupation = Some(scope.value),
-                ScopeName::DateOfBirth => sso_scope.date_of_birth = Some(scope.value),
-                ScopeName::Company => sso_scope.company = Some(scope.value),
-                ScopeName::Email => sso_scope.email = Some(scope.value),
-                ScopeName::Address => sso_scope.address = Some(scope.value),
-                ScopeName::Phone => sso_scope.phone = Some(scope.value),
+            match  scope.scope_type {
+                ScopeType::Profile(ClaimName::Photo) => sso_scope.photo = Some(scope.value),
+                ScopeType::Profile(ClaimName::Title) => sso_scope.title = Some(scope.value),
+                ScopeType::Profile(ClaimName::Name) => sso_scope.name = Some(scope.value),
+                ScopeType::Profile(ClaimName::Surname) => sso_scope.surname = Some(scope.value),
+                ScopeType::Profile(ClaimName::Occupation) => sso_scope.occupation = Some(scope.value),
+                ScopeType::Profile(ClaimName::DateOfBirth) => sso_scope.date_of_birth = Some(scope.value),
+                ScopeType::Profile(ClaimName::Company) => sso_scope.company = Some(scope.value),
+                ScopeType::Profile(ClaimName::Email) => sso_scope.email = Some(scope.value),
+                ScopeType::Profile(ClaimName::Address) => sso_scope.address = Some(scope.value),
+                ScopeType::Profile(ClaimName::Phone) => sso_scope.phone = Some(scope.value),
                 _ => {}
             }
         }
@@ -164,151 +154,144 @@ mod tests {
 
     #[test]
     fn test_scope_name_open_id_to_str() {
-        assert_eq!(ScopeName::OpenId.to_string(), "open_id");
+        assert_eq!(ScopeType::OpenId.to_string(), "open_id");
     }
 
     #[test]
     fn test_scope_name_photo_to_str() {
-        assert_eq!(ScopeName::Photo.to_string(), "photo");
+        assert_eq!(ClaimName::Photo.to_string(), "photo");
     }
 
     #[test]
     fn test_scope_name_title_to_str() {
-        assert_eq!(ScopeName::Title.to_string(), "title");
+        assert_eq!(ClaimName::Title.to_string(), "title");
     }
 
     #[test]
     fn test_scope_name_name_to_str() {
-        assert_eq!(ScopeName::Name.to_string(), "name");
+        assert_eq!(ClaimName::Name.to_string(), "name");
     }
 
     #[test]
     fn test_scope_name_surname_to_str() {
-        assert_eq!(ScopeName::Surname.to_string(), "surname");
+        assert_eq!(ClaimName::Surname.to_string(), "surname");
     }
 
     #[test]
     fn test_scope_name_occupation_to_str() {
-        assert_eq!(ScopeName::Occupation.to_string(), "occupation");
+        assert_eq!(ClaimName::Occupation.to_string(), "occupation");
     }
 
     #[test]
     fn test_scope_name_date_of_birth_to_str() {
-        assert_eq!(ScopeName::DateOfBirth.to_string(), "date_of_birth");
+        assert_eq!(ClaimName::DateOfBirth.to_string(), "date_of_birth");
     }
 
     #[test]
     fn test_scope_name_company_to_str() {
-        assert_eq!(ScopeName::Company.to_string(), "company");
+        assert_eq!(ClaimName::Company.to_string(), "company");
     }
 
     #[test]
     fn test_scope_name_email_to_str() {
-        assert_eq!(ScopeName::Email.to_string(), "email");
+        assert_eq!(ClaimName::Email.to_string(), "email");
     }
 
     #[test]
     fn test_scope_name_address_to_str() {
-        assert_eq!(ScopeName::Address.to_string(), "address");
+        assert_eq!(ClaimName::Address.to_string(), "address");
     }
 
     #[test]
     fn test_scope_name_phone_number_to_str() {
-        assert_eq!(ScopeName::Phone.to_string(), "phone");
+        assert_eq!(ClaimName::Phone.to_string(), "phone");
     }
 
-    #[test]
-    fn test_scope_name_open_id_from_str() {
-        let s = "open_id";
-        let scope = ScopeName::from_str(s);
-        assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::OpenId);
-    }
 
     #[test]
     fn test_scope_name_photo_from_str() {
         let s = "photo";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Photo);
+        assert_eq!(scope.unwrap(), ClaimName::Photo);
     }
 
     #[test]
     fn test_scope_name_title_from_str() {
         let s = "title";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Title);
+        assert_eq!(scope.unwrap(), ClaimName::Title);
     }
 
     #[test]
     fn test_scope_name_name_from_str() {
         let s = "name";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Name);
+        assert_eq!(scope.unwrap(), ClaimName::Name);
     }
 
     #[test]
     fn test_scope_name_surname_from_str() {
         let s = "surname";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Surname);
+        assert_eq!(scope.unwrap(), ClaimName::Surname);
     }
 
     #[test]
     fn test_scope_name_occupation_from_str() {
         let s = "occupation";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Occupation);
+        assert_eq!(scope.unwrap(), ClaimName::Occupation);
     }
 
     #[test]
     fn test_scope_name_date_of_birth_from_str() {
         let s = "date_of_birth";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::DateOfBirth);
+        assert_eq!(scope.unwrap(), ClaimName::DateOfBirth);
     }
 
     #[test]
     fn test_scope_name_company_from_str() {
         let s = "company";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Company);
+        assert_eq!(scope.unwrap(), ClaimName::Company);
     }
 
     #[test]
     fn test_scope_name_email_from_str() {
         let s = "email";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Email);
+        assert_eq!(scope.unwrap(), ClaimName::Email);
     }
 
     #[test]
     fn test_scope_name_address_from_str() {
         let s = "address";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Address);
+        assert_eq!(scope.unwrap(), ClaimName::Address);
     }
 
     #[test]
     fn test_scope_name_phone_number_from_str() {
         let s = "phone";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_ok());
-        assert_eq!(scope.unwrap(), ScopeName::Phone);
+        assert_eq!(scope.unwrap(), ClaimName::Phone);
     }
 
     #[test]
     fn test_scope_name_fails() {
         let s = "unknown";
-        let scope = ScopeName::from_str(s);
+        let scope = ClaimName::from_str(s);
         assert!(scope.is_err());
     }
 
@@ -325,13 +308,13 @@ mod tests {
                 name: scope_name.to_string(),
             }
         };
-        let expected = Scope {
-            id,
-            name: ScopeName::OpenId,
+        let expected = RegisteredScope {
+            scope_type_id: id,
             purpose: purpose.clone(),
             optional: false,
+            scope_type: ScopeType::OpenId,
         };
-        let scope = Scope::try_from(scope_model);
+        let scope = RegisteredScope::try_from(scope_model);
         assert!(scope.is_ok());
         assert_eq!(scope.unwrap(), expected);
     }
@@ -339,8 +322,9 @@ mod tests {
     #[test]
     fn test_deserialize_scope() {
         let scopes_str = "[\"occupation\",\"email\",\"open_id\"]";
-        let scopes = vec![ScopeName::Occupation, ScopeName::Email, ScopeName::OpenId];
-        let res = serde_json::from_str::<Vec<ScopeName>>(&scopes_str);
+        let scopes = vec![ScopeType::Profile(ClaimName::Occupation),
+                          ScopeType::Profile(ClaimName::Email), ScopeType::OpenId];
+        let res = serde_json::from_str::<Vec<ScopeType>>(&scopes_str);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), scopes);
     }

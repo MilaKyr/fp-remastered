@@ -4,7 +4,7 @@ use crate::entity::sea_orm_active_enums::IssuedTokenType;
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
-#[sea_orm(table_name = "token")]
+#[sea_orm(table_name = "token_type")]
 pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i32,

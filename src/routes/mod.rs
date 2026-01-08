@@ -15,11 +15,8 @@ pub use auth::*;
 
 
 use actix_web::{post, HttpResponse, Responder};
-use actix_web::web::Data;
-use actix_web_httpauth::extractors::basic::BasicAuth;
 use serde::{Serialize, Deserialize};
 use utoipa::ToSchema;
-use crate::state::AppState;
 
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -43,17 +40,7 @@ pub async fn echo(req_body: String) -> impl Responder {
 }
 
 
-#[utoipa::path(get, path="/api/.well-known/jwks",
-    responses(
-        (status = 200, description = "JSON Web Token Keys")
-    )
-)]
-pub async fn jwks(_auth: BasicAuth, data: Data<AppState>) -> impl Responder {
-    match data.get_jwks().await {
-        Ok(jwks) => HttpResponse::Ok().json(jwks),
-        Err(e) => {println!("{e}"); HttpResponse::InternalServerError().finish()}
-    }
-}
+
 
 
 

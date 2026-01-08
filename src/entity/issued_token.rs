@@ -31,7 +31,9 @@ pub struct Model {
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    pub token_type: HasOne<super::token::Entity>,
+    pub token_type: HasOne<super::token_type::Entity>,
+    #[sea_orm(has_many)]
+    pub issued_token_claims: HasMany<super::issued_token_claim::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}
