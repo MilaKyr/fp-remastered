@@ -30,7 +30,7 @@ pub struct AuthRequest {
     pub state: Option<String>,
     pub nonce: Option<String>,
     response_mode: Option<String>,
-    max_age: Option<u32>,
+    pub max_age: Option<u64>,
     id_token_hint: Option<String>,
     acr_values: Option<Vec<String>>,
 }

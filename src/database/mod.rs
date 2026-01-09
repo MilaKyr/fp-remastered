@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use jwk_kit::jwk::Jwks;
 use sea_orm::DatabaseConnection;
+use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
 pub use redis_db::SSODb;
 pub use postgres::SQLDb;
@@ -34,6 +35,15 @@ impl Database {
 
     pub async fn update_user(&self, user: User) -> Result<User, DatabaseError> {
         self.sql_db.update_user(user).await
+    }
+
+    pub async fn set_last_auth(&self, user_id: &Uuid, time: OffsetDateTime) -> Result<(), DatabaseError> {
+        let primitive = PrimitiveDateTime::new(time.date(), time.time());
+        self.sql_db.set_last_auth(user_id, primitive).await
+    }
+
+    pub async fn get_last_auth(&self, user_id: &Uuid) -> Result<PrimitiveDateTime, DatabaseError> {
+        self.sql_db.get_last_auth(user_id).await
     }
 
     pub async fn delete_user(&self, user_id: Uuid) -> Result<(), DatabaseError> {

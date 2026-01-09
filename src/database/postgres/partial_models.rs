@@ -1,5 +1,6 @@
 use sea_orm::DerivePartialModel;
 use sea_orm::prelude::TimeDateTime;
+use time::PrimitiveDateTime;
 use uuid::Uuid;
 use crate::entity::*;
 use crate::entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, ScopeType};
@@ -89,5 +90,20 @@ pub struct TokenInfoModel {
     pub created_at: TimeDateTime,
     #[sea_orm(nested)]
     pub consent: TokenConsentInfo,
+}
 
+#[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "auth::Entity")]
+pub struct LastAccessAuth {
+    pub last_authenticated: PrimitiveDateTime
+}
+
+#[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "users::Entity")]
+pub struct UserPartialModel {
+    pub id: Uuid,
+    pub name: String,
+    pub surname: String,
+    #[sea_orm(nested)]
+    pub auth: LastAccessAuth
 }

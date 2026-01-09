@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 use std::env;
 use sea_orm::DatabaseConnection;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, RegisteredScope, TokenResponse, TokenType, User, UserInfoResponse, PKCE};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, AuthRequest, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, RegisteredScope, TokenResponse, TokenType, User, UserInfoResponse};
 use crate::errors::{RequestError, SSOError, StateError};
 use uuid::Uuid;
 use jwk_kit::jwk::Jwks;
+use time::OffsetDateTime;
 use crate::crypto::Crypto;
 use crate::data_models::requsts::TokenInfoRequest;
 use crate::data_models::scope::ScopeType;
@@ -38,14 +39,10 @@ impl AppState {
         self.db.validate_redirect_url(client).await.map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidClient)))
     }
     
-    pub async fn save_auth_request(&self, 
-                                   client: &Client, 
-                                   pkce: PKCE, 
-                                   nonce: Option<String>,
-                                   oidc_scope: HashSet<ScopeType>,
-                                   is_open_id: bool ) -> Result<(), StateError> {
-        let value = serde_json::to_string(&pkce).map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidRequest)))?;
-        self.db.save_auth_request(client, value, nonce, oidc_scope, is_open_id).await.map_err(StateError::from)
+    pub async fn save_auth_request(&self, auth_request: &AuthRequest,) -> Result<(), StateError> {
+        let value = serde_json::to_string(&auth_request.pkce()).map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidRequest)))?;
+        self.db.save_auth_request(&auth_request.client, value, auth_request.nonce.clone(),
+                                  auth_request.oidc_scope(), auth_request.is_openid()).await.map_err(StateError::from)
     }
     
     pub async fn check_user(&self, user_id: &Uuid) -> Result<bool, StateError> {
@@ -82,6 +79,8 @@ impl AppState {
         let logged_user = self.db.login_user(email).await
             .map_err(|err| StateError::DatabaseError(err))?;
         Crypto::verify_password(&logged_user.password, master_password_hash.as_bytes())?;
+        let now = OffsetDateTime::now_utc();
+        self.db.set_last_auth(&logged_user.id, now).await?;
         Ok((logged_user.id.to_string(), logged_user.key.clone()))
     }
 
@@ -96,12 +95,15 @@ impl AppState {
     pub async fn create_oidc_token(&self, client: &Client, scopes: &Vec<AcceptedScope>,
                              consent_id: Uuid ) -> Result<String, StateError> {
         let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
+        let user = self.db.get_profile(&profile_id).await?;
         let user_id = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
         let scope_types: HashSet<_> = scopes.iter().map(|sc| sc.scope_type).collect();
         let mut id_token = IdToken::new_with_scope(scopes)?;
+        let last_auth = self.db.get_last_auth(&user.user_id).await?;
         id_token.sub = user_id;
         id_token.aud = client.id.to_string();
         id_token.nonce = self.db.get_nonce(&client).await?;
+        id_token.auth_time = last_auth.assume_utc().unix_timestamp();
         let kids = self.db.get_jwks_kids().await?;
         let encoded_token = self.jwt.encode(&id_token, kids)?;
         self.db.save_id_token(&consent_id, &encoded_token, &id_token, &scope_types).await?;

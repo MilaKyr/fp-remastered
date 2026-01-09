@@ -96,6 +96,8 @@ pub enum ScopeType {
     ProfileAddress,
     #[sea_orm(string_value = "profile_phone")]
     ProfilePhone,
+    #[sea_orm(string_value = "auth_time")]
+    AuthTime
 }
 
 impl From<crate::data_models::ScopeType> for ScopeType {
@@ -113,6 +115,7 @@ impl From<crate::data_models::ScopeType> for ScopeType {
             crate::data_models::ScopeType::Profile(ClaimName::Phone) => ScopeType::ProfilePhone,
             crate::data_models::ScopeType::Profile(ClaimName::Email) => ScopeType::ProfileEmail,
             crate::data_models::ScopeType::Profile(ClaimName::Address) => ScopeType::ProfileAddress,
+            crate::data_models::ScopeType::AuthTime => ScopeType::AuthTime,
         }
     }
 }

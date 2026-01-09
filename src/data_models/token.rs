@@ -190,6 +190,7 @@ pub struct IdToken {
     pub exp: i64,
     pub iat: i64,
     pub nonce: Option<String>,
+    pub auth_time: i64,
     #[serde(flatten)]
     pub scopes: SsoClaims,
 }

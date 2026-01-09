@@ -14,6 +14,7 @@ pub enum ScopeType {
     OpenId,
     Profile(ClaimName),
     OfflineAccess,
+    AuthTime,
 }
 
 
@@ -35,6 +36,7 @@ impl Display for ScopeType {
             ScopeType::OpenId => write!(f, "open_id"),
             ScopeType::Profile(claim) => write!(f, "{}", claim.to_string()),
             ScopeType::OfflineAccess => write!(f, "offline_access"),
+            ScopeType::AuthTime => write!(f, "auth_time"),
         }
     }
 }
@@ -55,6 +57,7 @@ impl From<&entity::sea_orm_active_enums::ScopeType> for ScopeType {
             entity::sea_orm_active_enums::ScopeType::ProfileEmail => ScopeType::Profile(ClaimName::Email),
             entity::sea_orm_active_enums::ScopeType::ProfileAddress => ScopeType::Profile(ClaimName::Address),
             entity::sea_orm_active_enums::ScopeType::ProfilePhone => ScopeType::Profile(ClaimName::Phone),
+            entity::sea_orm_active_enums::ScopeType::AuthTime => ScopeType::AuthTime,
         }
     }
 }

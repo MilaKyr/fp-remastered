@@ -7,7 +7,7 @@ use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
 use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, RegisteredScope, ScopeQueryResult, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ConsentFull, TokenType, IdToken};
 use crate::data_models::scope::ScopeType;
-use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel};
+use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel, UserPartialModel};
 use crate::errors::DatabaseError;
 use crate::entity::*;
 use crate::database::utils::{get_time, get_time_from};
@@ -23,31 +23,58 @@ impl SQLDb {
         Self { conn }
     }
 
-    async fn _get_user(&self, user_id: &Uuid) -> Result<users::Model, DatabaseError> {
-        users::Entity::find_by_id(user_id.clone()).one(&self.conn).await?
+    async fn _get_user(&self, user_id: &Uuid) -> Result<UserPartialModel, DatabaseError> {
+        users::Entity::find_by_id(user_id.clone())
+            .left_join(auth::Entity)
+            .select_only()
+            .columns([users::Column::Id, users::Column::Name, users::Column::Surname])
+            .column(auth::Column::LastAuthenticated)
+            .into_partial_model()
+            .one(&self.conn).await?
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))
     }
 
 
     pub async fn get_user(&self, user_id: &Uuid) -> Result<User, DatabaseError> {
-        let user_model = self._get_user(user_id).await?;
+        let user_model = users::Entity::find_by_id(user_id.clone())
+            .left_join(auth::Entity)
+            .select_only()
+            .columns([users::Column::Id, users::Column::Name, users::Column::Surname])
+            .column(auth::Column::LastAuthenticated)
+            .into_partial_model::<UserPartialModel>()
+            .one(&self.conn).await?
+            .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))?;
         Ok(user_model.into())
     }
 
+    async fn get_user_(&self, user_id: &Uuid) -> Result<users::Model, DatabaseError> {
+        users::Entity::find_by_id(user_id.clone())
+            .one(&self.conn).await?
+            .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))
+    }
+
     pub async fn delete_user(&self, user_id: Uuid) -> Result<(), DatabaseError> {
-        let user_model = self._get_user(&user_id).await?;
+        let user_model = self.get_user_(&user_id).await?;
         user_model.cascade_delete(&self.conn).await?;
         Ok(())
     }
 
     pub async fn update_user(&self, user: User) -> Result<User, DatabaseError> {
-        let user_model = self._get_user(&user.id).await?;
+        let user_model = self.get_user_(&user.id).await?;
         let mut active_user: users::ActiveModel = user_model.into();
         active_user.name = ActiveValue::Set(user.name.clone());
         active_user.surname = ActiveValue::Set(user.surname.clone());
         active_user.modified_at = ActiveValue::Set(Some(get_time()));
         let updated_user_model: users::Model = active_user.update(&self.conn).await?;
-        Ok(updated_user_model.into())
+        let last_authenticated = auth::Entity::find()
+            .left_join(users::Entity)
+            .filter(users::Column::Id.eq(user.id))
+            .select_only()
+            .column(auth::Column::LastAuthenticated)
+            .into_tuple()
+            .one(&self.conn).await?
+            .ok_or(DatabaseError::NotFound(format!("{}", user.id.to_string())))?;
+        Ok(User::new(updated_user_model, last_authenticated))
     }
 
     pub async fn check_client_exists(&self, client: &Client) -> Result<bool, DatabaseError> {
@@ -230,12 +257,40 @@ impl SQLDb {
             .await?.ok_or(DatabaseError::NotFound("User".to_string()))
     }
 
+    pub async fn set_last_auth(&self, user_id: &Uuid, time: PrimitiveDateTime) -> Result<(), DatabaseError> {
+        let auth_row = auth::Entity::find()
+            .left_join(users::Entity)
+            .filter(users::Column::Id.eq(user_id.clone()))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("User".to_string()))?;
+        let mut auth_active: auth::ActiveModel = auth_row.into();
+        auth_active.last_authenticated = ActiveValue::Set(time);
+        auth_active.save(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn get_last_auth(&self, user_id: &Uuid) -> Result<PrimitiveDateTime, DatabaseError> {
+        auth::Entity::find()
+            .left_join(users::Entity)
+            .filter(users::Column::Id.eq(user_id.clone()))
+            .select_only()
+            .column(auth::Column::LastAuthenticated)
+            .into_tuple::<PrimitiveDateTime>()
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Last auth for user".to_string()))
+    }
+
     pub async fn register_user(&self, email: &String, name: &String, surname: &String, password: String, protected_symmetric_key: String) -> Result<Uuid, DatabaseError> {
+        let now = get_time();
         let auth_active_model = auth::ActiveModel {
             id: ActiveValue::NotSet,
             email: ActiveValue::Set(email.clone()),
             password: ActiveValue::Set(password.clone()),
             key: ActiveValue::Set(protected_symmetric_key.clone()),
+            registered: ActiveValue::Set(now.clone()),
+            last_authenticated: ActiveValue::Set(now.clone()),
         };
         let auth_model = auth::Entity::insert(auth_active_model).exec_with_returning(&self.conn).await?;
         let user_active_model = users::ActiveModel {
@@ -819,6 +874,7 @@ mod tests {
             id: Default::default(),
             name: "New Name".to_string(),
             surname: "New Surname".to_string(),
+            last_authenticated: PrimitiveDateTime::MIN,
         };
         let conn = MockDatabase::new(DatabaseBackend::Postgres)
             .append_query_results([
@@ -1183,6 +1239,8 @@ mod tests {
                     email: email.clone(),
                     password: user_password.clone(),
                     key: user_key.clone(),
+                    registered: get_time(),
+                    last_authenticated: get_time()
                 }]
             ])
             .append_query_results([

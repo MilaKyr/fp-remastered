@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
+use time::PrimitiveDateTime;
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
@@ -17,6 +18,8 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     #[sea_orm(unique)]
     pub key: String,
+    pub registered: PrimitiveDateTime,
+    pub last_authenticated: PrimitiveDateTime,
     #[sea_orm(has_many)]
     pub users: HasMany<super::users::Entity>,
 }

@@ -58,6 +58,6 @@ pub async fn introspect(payload: Json<TokenInfoRequest>, data: Data<AppState>) -
     )
 )]
 pub async fn jwks(_auth: BasicAuth, data: Data<AppState>) -> Result<impl Responder, ApiError> {
-    let jwks =  data.get_jwks().await?;
+    let jwks = data.get_jwks().await?;
     Ok(Json(jwks))
 }

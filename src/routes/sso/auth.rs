@@ -17,11 +17,12 @@ use crate::errors::ApiError;
 )]
 #[post("/authorise")]
 pub async fn authorize_client(payload: Json<AuthRequest>, data: Data<AppState>) -> Result<impl Responder, ApiError> {
-    data.validate_client(&payload.client).await?;
-    data.save_auth_request(&payload.client, payload.pkce(), payload.nonce.clone(), payload.oidc_scope(), payload.is_openid()).await?;
-    let scopes = data.match_requested_with_registered(&payload.client, payload.full_scope()).await?;
-    let rp_public_key = data.get_client_key(&payload.client).await?;
-    Ok(Json(AuthResponse::new(payload.client.id().clone(), rp_public_key, scopes) ))
+    let auth_req = payload.into_inner();
+    data.validate_client(&auth_req.client).await?;
+    data.save_auth_request(&auth_req).await?;
+    let scopes = data.match_requested_with_registered(&auth_req.client, auth_req.full_scope()).await?;
+    let rp_public_key = data.get_client_key(&auth_req.client).await?;
+    Ok(Json(AuthResponse::new(auth_req.client.id().clone(), rp_public_key, scopes) ))
 }
 
 
