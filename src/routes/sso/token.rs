@@ -4,8 +4,6 @@ use actix_web::web::{Json, Data};
 use crate::data_models::{GrantType, TokenRequest};
 use crate::errors::{ApiError, RequestError, StateError};
 use crate::state::AppState;
-use crate::data_models::traits::ScopeRequest;
-
 
 #[utoipa::path(
     post,
@@ -34,8 +32,8 @@ pub async fn get_token(payload: Json<TokenRequest>, data: Data<AppState>) -> Res
         },
         GrantType::RefreshToken => {
             let token = token_req.refresh_token().map_err(|err| StateError::Request(RequestError::Sso(err)))?;
-            let consent_id = data.validate_token(&token_req.client, token).await?;
-            let response = data.renew_tokens(&token_req.client, consent_id, &token_req.scope()).await?;
+            let consent_id = data.validate_token(&token_req.client, &token).await?;
+            let response = data.renew_tokens(consent_id, &token_req.scope()).await?;
             Ok(HttpResponse::Ok()
                 .append_header(CacheControl(vec![CacheDirective::NoStore]))
                 .append_header((PRAGMA, "no_store"))

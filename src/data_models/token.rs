@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 use std::env;
 use std::fmt::{Display, Formatter};
-use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use time::ext::NumericalDuration;
 use time::PrimitiveDateTime;
@@ -9,7 +8,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use crate::data_models::{AcceptedScope, Client};
 use crate::data_models::scope::{ScopeType, SsoClaims};
-use crate::data_models::traits::ScopeRequest;
+use crate::data_models::utils::{transform_scopes, unify_scopes};
 use crate::entity::sea_orm_active_enums::IssuedTokenType;
 use crate::errors::{SSOError, StateError};
 
@@ -48,21 +47,12 @@ impl TokenRequest {
         }
         Err(SSOError::UnsupportedGrantType)
     }
-}
 
-impl ScopeRequest for TokenRequest {
-    fn scope(&self) -> HashSet<ScopeType> {
-        let mut scopes = HashSet::new();
-        if let Some(req_scope) = &self.scope {
-            for sc in req_scope.split_ascii_whitespace() {
-                if let Ok(scope_name) = ScopeType::from_str(sc) {
-                    scopes.insert(scope_name);
-                }
-            }
-        }
-        scopes
+    pub fn scope(&self) -> HashSet<ScopeType> {
+        transform_scopes(&self.scope)
     }
 }
+
 
 // sub 	string 	Subject - Identifier for the End-User at the Issuer.
 // name 	string 	End-User's full name in displayable form including all name parts, possibly including titles and suffixes, ordered according to the End-User's locale and preferences.
@@ -143,16 +133,17 @@ pub struct TokenResponse {
 impl TokenResponse {
     pub(crate) fn new(access_token: String,
                       refresh_token: String,
-                      scopes: Vec<ScopeType>,
+                      scopes: Vec<AcceptedScope>,
+                      oidc_scopes: Vec<AcceptedScope>,
                       id_token: Option<String>) -> Self {
-        let scopes: Vec<String> = scopes.into_iter().map(|sc| sc.to_string()).collect();
+        let final_scope: Vec<_> = unify_scopes(scopes, oidc_scopes);
         Self {
             access_token,
             token_type: AuthTokenType::Bearer,
             expires_in: std::time::Duration::new(3600, 0),
             refresh_token,
             id_token,
-            scope: scopes.join(" ")
+            scope: final_scope.join(" ")
         }
     }
 }
@@ -204,7 +195,7 @@ pub struct IdToken {
 }
 
 impl IdToken {
-    pub fn new_with_scope(scopes: Vec<AcceptedScope>) -> Result<Self, StateError> {
+    pub fn new_with_scope(scopes: &Vec<AcceptedScope>) -> Result<Self, StateError> {
         let expiration_sec: i64 = env::var("ID_TOKEN_EXPIRATION_SEC")?.parse()?;
         let now_odt = time::OffsetDateTime::now_utc();
         let expire_at = now_odt.checked_add(expiration_sec.seconds())
@@ -228,11 +219,20 @@ mod tests {
 
     #[test]
     fn test_token_response() {
-        let scopes: Vec<ScopeType> = vec![ScopeType::Profile(ClaimName::Address),
-                                          ScopeType::Profile(ClaimName::Company),
-                                          ScopeType::Profile(ClaimName::Name)];
+        let scopes: Vec<AcceptedScope> = vec![AcceptedScope {
+            scope_type: ScopeType::Profile(ClaimName::Address),
+            ..Default::default()
+        },
+            AcceptedScope {
+            scope_type: ScopeType::Profile(ClaimName::Company),
+            ..Default::default()
+        },
+            AcceptedScope {
+            scope_type: ScopeType::Profile(ClaimName::Name),
+            ..Default::default()
+        }];
         let resp = TokenResponse::new("access_token_test".to_string(),
-        "refresh_token".to_string(), scopes, None);
+        "refresh_token".to_string(), scopes, vec![], None);
         assert_eq!(resp.scope, "address,company,name".to_string());
     }
 

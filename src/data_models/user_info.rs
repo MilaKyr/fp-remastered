@@ -12,7 +12,7 @@ pub struct UserInfoResponse {
 
 
 impl UserInfoResponse {
-    pub fn new(sub: String, scopes: Vec<AcceptedScope>) -> Self {
+    pub fn new(sub: String, scopes: &Vec<AcceptedScope>) -> Self {
         let mut res = UserInfoResponse::default();
         res.sub = sub;
         res.scopes = SsoClaims::new_with_scope(scopes);

@@ -10,8 +10,8 @@ pub mod relying_party;
 pub mod user_info;
 pub mod authorise;
 pub mod key_type;
-pub(crate) mod traits;
 pub mod claim;
+mod utils;
 
 use std::fmt::{Display, Formatter};
 use base64::Engine;

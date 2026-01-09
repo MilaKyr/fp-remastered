@@ -57,9 +57,7 @@ pub async fn introspect(payload: Json<TokenInfoRequest>, data: Data<AppState>) -
         (status = 200, description = "JSON Web Token Keys")
     )
 )]
-pub async fn jwks(_auth: BasicAuth, data: Data<AppState>) -> impl Responder {
-    match data.get_jwks().await {
-        Ok(jwks) => HttpResponse::Ok().json(jwks),
-        Err(e) => {println!("{e}"); HttpResponse::InternalServerError().finish()}
-    }
+pub async fn jwks(_auth: BasicAuth, data: Data<AppState>) -> Result<impl Responder, ApiError> {
+    let jwks =  data.get_jwks().await?;
+    Ok(Json(jwks))
 }

@@ -9,12 +9,13 @@ use crate::data_models::claim::ClaimName;
 use crate::entity;
 use crate::errors::{DatabaseError, SSOError};
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Hash)]
+#[derive(Serialize, Deserialize, Copy, Debug, Eq, PartialEq, Clone, ToSchema, Hash)]
 pub enum ScopeType {
     OpenId,
     Profile(ClaimName),
     OfflineAccess,
 }
+
 
 impl FromStr for ScopeType {
     type Err = SSOError;
@@ -127,20 +128,21 @@ pub struct SsoClaims {
 }
 
 impl SsoClaims {
-    pub fn new_with_scope(scopes: Vec<AcceptedScope>) -> Self {
+    pub fn new_with_scope(scopes: &Vec<AcceptedScope>) -> Self {
         let mut sso_scope = SsoClaims::default();
         for scope in scopes.into_iter() {
-            match  scope.scope_type {
-                ScopeType::Profile(ClaimName::Photo) => sso_scope.photo = Some(scope.value),
-                ScopeType::Profile(ClaimName::Title) => sso_scope.title = Some(scope.value),
-                ScopeType::Profile(ClaimName::Name) => sso_scope.name = Some(scope.value),
-                ScopeType::Profile(ClaimName::Surname) => sso_scope.surname = Some(scope.value),
-                ScopeType::Profile(ClaimName::Occupation) => sso_scope.occupation = Some(scope.value),
-                ScopeType::Profile(ClaimName::DateOfBirth) => sso_scope.date_of_birth = Some(scope.value),
-                ScopeType::Profile(ClaimName::Company) => sso_scope.company = Some(scope.value),
-                ScopeType::Profile(ClaimName::Email) => sso_scope.email = Some(scope.value),
-                ScopeType::Profile(ClaimName::Address) => sso_scope.address = Some(scope.value),
-                ScopeType::Profile(ClaimName::Phone) => sso_scope.phone = Some(scope.value),
+            let value = Some(scope.value.clone());
+            match scope.scope_type {
+                ScopeType::Profile(ClaimName::Photo) => sso_scope.photo = value,
+                ScopeType::Profile(ClaimName::Title) => sso_scope.title = value,
+                ScopeType::Profile(ClaimName::Name) => sso_scope.name = value,
+                ScopeType::Profile(ClaimName::Surname) => sso_scope.surname = value,
+                ScopeType::Profile(ClaimName::Occupation) => sso_scope.occupation = value,
+                ScopeType::Profile(ClaimName::DateOfBirth) => sso_scope.date_of_birth = value,
+                ScopeType::Profile(ClaimName::Company) => sso_scope.company = value,
+                ScopeType::Profile(ClaimName::Email) => sso_scope.email = value,
+                ScopeType::Profile(ClaimName::Address) => sso_scope.address = value,
+                ScopeType::Profile(ClaimName::Phone) => sso_scope.phone = value,
                 _ => {}
             }
         }

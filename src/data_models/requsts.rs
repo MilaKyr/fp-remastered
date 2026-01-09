@@ -1,11 +1,10 @@
 use std::collections::HashSet;
-use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use crate::data_models::pkce::PKCE;
 use utoipa::ToSchema;
 use crate::data_models::{Client, TokenType};
 use crate::data_models::ScopeType;
-use crate::data_models::traits::ScopeRequest;
+use crate::data_models::utils::transform_scopes;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub enum ResponseType {
@@ -25,6 +24,7 @@ pub struct TokenInfoRequest {
 pub struct AuthRequest {
     response_type: ResponseType,
     pub(crate) client: Client,
+    id_scope: Option<String>,
     scope: Option<String>,
     pkce: PKCE,
     pub state: Option<String>,
@@ -47,21 +47,20 @@ impl AuthRequest {
             Some(scope) => scope.contains("openid"),
         }
     }
-}
 
-impl ScopeRequest for AuthRequest {
-    fn scope(&self) -> HashSet<ScopeType> {
-        let mut scopes = HashSet::new();
-        if let Some(req_scope) = &self.scope {
-            for sc in req_scope.split_ascii_whitespace() {
-                if let Ok(scope_name) = ScopeType::from_str(sc) {
-                    scopes.insert(scope_name);
-                }
-            }
-        }
-        scopes
+    pub fn oidc_scope(&self) -> HashSet<ScopeType> {
+        transform_scopes(&self.id_scope)
+    }
+
+    pub fn scope(&self) -> HashSet<ScopeType> {
+        transform_scopes(&self.scope)
+    }
+
+    pub fn full_scope(&self) -> HashSet<ScopeType> {
+        self.scope().union(&self.oidc_scope()).copied().collect()
     }
 }
+
 
 
 #[cfg(test)]
