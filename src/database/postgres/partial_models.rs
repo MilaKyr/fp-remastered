@@ -71,16 +71,10 @@ pub struct TokenModel {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "relying_party::Entity")]
-pub struct TokenClientInfo {
-    pub id: Uuid,
-    pub audience_name: String,
-}
-
-#[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "consent::Entity")]
 pub struct TokenConsentInfo {
     pub id: Uuid,
+    pub rp_id: Uuid,
     #[sea_orm(nested)]
     pub shared_profile: SharedProfilePartialModel,
 }
@@ -93,8 +87,6 @@ pub struct TokenInfoModel {
     pub token: TokenModel,
     pub expire_at: TimeDateTime,
     pub created_at: TimeDateTime,
-    #[sea_orm(nested)]
-    pub client: TokenClientInfo,
     #[sea_orm(nested)]
     pub consent: TokenConsentInfo,
 

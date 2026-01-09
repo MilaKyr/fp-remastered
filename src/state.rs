@@ -97,11 +97,10 @@ impl AppState {
                              consent_id: Uuid ) -> Result<String, StateError> {
         let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
         let user_id = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
-        let client_model = self.db.get_token_client_info(&client.id).await?;
         let scope_types: HashSet<_> = scopes.iter().map(|sc| sc.scope_type).collect();
         let mut id_token = IdToken::new_with_scope(scopes)?;
         id_token.sub = user_id;
-        id_token.aud = client_model.audience_name.clone();
+        id_token.aud = client.id.to_string();
         id_token.nonce = self.db.get_nonce(&client).await?;
         let kids = self.db.get_jwks_kids().await?;
         let encoded_token = self.jwt.encode(&id_token, kids)?;
@@ -218,13 +217,13 @@ impl AppState {
                 let assigned_scope_s: Vec<_> = assigned_scopes.into_iter().map(|s| s.to_string()).collect();
                 Ok(IntrospectResponse::Active(ActiveIntrospectResponse {
                     active: true,
-                    client_id: token_info.client.id.clone(),
+                    client_id: token_info.consent.rp_id.clone(),
                     token_type: token_info.token.name.into(),
                     exp: token_info.expire_at.clone(),
                     iat: token_info.created_at.clone(),
                     scope: assigned_scope_s.join(" "),
                     sub,
-                    aud: token_info.client.audience_name.clone(),
+                    aud: token_info.consent.rp_id.to_string(),
                     iss,
                     jti: token_info.id.clone(),
                 }))

@@ -11,7 +11,7 @@ pub use redis_db::SSODb;
 pub use postgres::SQLDb;
 use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, RegisteredScope, User, PKCE, IdToken, KeyType, RelyingPartyUserBrief, ConsentStatus};
 use crate::data_models::scope::ScopeType;
-use crate::database::postgres::partial_models::{TokenClientInfo, TokenInfoModel};
+use crate::database::postgres::partial_models::TokenInfoModel;
 use crate::errors::DatabaseError;
 
 #[derive(Debug, Clone)]
@@ -262,9 +262,5 @@ impl Database {
         self.sql_db.get_access_history_for_consent(consent_id).await
     }
 
-
-    pub async fn get_token_client_info(&self, client_id: &Uuid) -> Result<TokenClientInfo, DatabaseError> {
-        self.sql_db.get_token_client_info(client_id).await
-    }
 
 }

@@ -19,8 +19,6 @@ pub struct Model {
     #[sea_orm(column_type = "Text")]
     pub secret: String,
     #[sea_orm(column_type = "Text")]
-    pub audience_name: String,
-    #[sea_orm(column_type = "Text")]
     pub public_key: String,
     pub auth_method: OidcAuthMethod,
     pub token_type: TokenType,

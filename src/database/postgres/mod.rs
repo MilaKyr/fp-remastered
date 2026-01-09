@@ -7,7 +7,7 @@ use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
 use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, RegisteredScope, ScopeQueryResult, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ConsentFull, TokenType, IdToken};
 use crate::data_models::scope::ScopeType;
-use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenClientInfo, TokenInfoModel};
+use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel};
 use crate::errors::DatabaseError;
 use crate::entity::*;
 use crate::database::utils::{get_time, get_time_from};
@@ -614,19 +614,10 @@ impl SQLDb {
         statement
             .left_join(consent::Entity)
             .filter(consent::Column::RpId.eq(client.id.clone()))
-            .join(JoinType::LeftJoin, consent::Relation::RelyingParty.def())
             .join(JoinType::LeftJoin, consent::Relation::SharedProfile.def())
             .into_partial_model()
             .one(&self.conn)
             .await.map_err(DatabaseError::from)
-    }
-
-    pub async fn get_token_client_info(&self, client_id: &Uuid) -> Result<TokenClientInfo, DatabaseError> {
-        relying_party::Entity::find_by_id(client_id.clone())
-            .into_partial_model()
-            .one(&self.conn)
-            .await?
-            .ok_or(DatabaseError::NotFound(format!("Relying party {}", &client_id)))
     }
 
     pub async fn save_id_token(&self, consent_id: &Uuid, token: &String, id_token: &IdToken,
