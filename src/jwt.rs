@@ -2,16 +2,61 @@ use std::collections::HashMap;
 use std::env::current_dir;
 use std::fs::write;
 use std::path::PathBuf;
-use jsonwebtoken::{encode, Header};
+use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, TokenData, Validation};
 use jwk_kit::jwk::{create_jwks, Jwk, Jwks};
 use rand::{rng, Rng};
+use time::{Duration, UtcDateTime};
+use uuid::Uuid;
 use crate::data_models::{IdToken, KeyType};
 use crate::errors::JwtError;
+use std::env;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone)]
 pub struct Jwt {
     path: String,
 }
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct CookieToken {
+    sub: Uuid,
+    exp: i64
+}
+
+impl CookieToken {
+    pub fn user_id(&self) -> &Uuid {
+        &self.sub
+    }
+}
+
+pub fn generate_user_jwt(user_id: Uuid) -> Result<String, JwtError> {
+    let expiration = UtcDateTime::now()
+        .checked_add(Duration::seconds(3600))
+        .expect("Failed to generate expiration time")
+        .unix_timestamp();
+    let secret = env::var("USER_JWT_SECRET").expect("Failed to find USER_JWT_SECRET in .env");
+    let token = CookieToken {
+        sub: user_id,
+        exp: expiration
+    };
+
+    let encoded = encode(&Header::default(), &token, &EncodingKey::from_secret((&secret).as_ref()))?;
+    Ok(encoded)
+}
+
+pub fn is_valid(cookie: &CookieToken) -> bool {
+    cookie.exp > UtcDateTime::now().unix_timestamp()
+}
+pub fn decode_token(token: &str) -> Result<TokenData<CookieToken>, JwtError> {
+    let secret = env::var("USER_JWT_SECRET").expect("Failed to find USER_JWT_SECRET in .env");
+    let decoded = decode::<CookieToken>(
+        token,
+        &DecodingKey::from_secret((&secret).as_ref()),
+        &Validation::new(Algorithm::HS256))?;
+    Ok(decoded)
+}
+
+
 
 impl Jwt {
 

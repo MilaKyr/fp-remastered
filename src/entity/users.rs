@@ -13,10 +13,12 @@ pub struct Model {
     pub auth_id: Uuid,
     #[sea_orm(column_type = "VarBinary(StringLen::None)", nullable)]
     pub photo: Option<Vec<u8>>,
-    #[sea_orm(column_type = "Text")]
-    pub name: String,
-    #[sea_orm(column_type = "Text")]
-    pub surname: String,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub username: Option<String>,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub name: Option<String>,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub surname: Option<String>,
     pub created_at: TimeDateTime,
     #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,

@@ -1,11 +1,12 @@
 pub mod partial_models;
 
 use std::collections::{HashMap, HashSet};
+use std::str::FromStr;
 use sea_orm::{ColumnTrait, Condition, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, ActiveValue, ActiveModelTrait, QuerySelect, EntityLoaderTrait, ModelTrait, QueryOrder, JoinType, RelationTrait, TransactionTrait};
 use time::ext::NumericalDuration;
 use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
-use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, RegisteredScope, ScopeQueryResult, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ConsentFull, TokenType, IdToken};
+use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, RegisteredScope, ScopeQueryResult, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ConsentFull, TokenType, IdToken, ProfileCategory};
 use crate::data_models::scope::ScopeType;
 use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel, UserPartialModel};
 use crate::errors::DatabaseError;
@@ -27,8 +28,8 @@ impl SQLDb {
         users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
             .select_only()
-            .columns([users::Column::Id, users::Column::Name, users::Column::Surname])
-            .column(auth::Column::LastAuthenticated)
+            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Surname])
+            .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model()
             .one(&self.conn).await?
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))
@@ -39,8 +40,8 @@ impl SQLDb {
         let user_model = users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
             .select_only()
-            .columns([users::Column::Id, users::Column::Name, users::Column::Surname])
-            .column(auth::Column::LastAuthenticated)
+            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Surname])
+            .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model::<UserPartialModel>()
             .one(&self.conn).await?
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))?;
@@ -66,15 +67,15 @@ impl SQLDb {
         active_user.surname = ActiveValue::Set(user.surname.clone());
         active_user.modified_at = ActiveValue::Set(Some(get_time()));
         let updated_user_model: users::Model = active_user.update(&self.conn).await?;
-        let last_authenticated = auth::Entity::find()
+        let (last_authenticated, email) = auth::Entity::find()
             .left_join(users::Entity)
             .filter(users::Column::Id.eq(user.id))
             .select_only()
-            .column(auth::Column::LastAuthenticated)
-            .into_tuple()
+            .columns([auth::Column::LastAuthenticated, auth::Column::Email])
+            .into_tuple::<(PrimitiveDateTime, String)>()
             .one(&self.conn).await?
             .ok_or(DatabaseError::NotFound(format!("{}", user.id.to_string())))?;
-        Ok(User::new(updated_user_model, last_authenticated))
+        Ok(User::new(updated_user_model, last_authenticated, email))
     }
 
     pub async fn check_client_exists(&self, client: &Client) -> Result<bool, DatabaseError> {
@@ -282,27 +283,41 @@ impl SQLDb {
             .ok_or(DatabaseError::NotFound("Last auth for user".to_string()))
     }
 
-    pub async fn register_user(&self, email: &String, name: &String, surname: &String, password: String, protected_symmetric_key: String) -> Result<Uuid, DatabaseError> {
+    pub async fn check_email_exists(&self, email: &String) -> Result<bool, DatabaseError> {
+        auth::Entity::find()
+            .filter(auth::Column::Email.eq(email.clone()))
+            .exists(&self.conn)
+            .await
+            .map_err(DatabaseError::from)
+    }
+
+    pub async fn register_user(&self, email: &String, password: String, protected_symmetric_key: String) -> Result<Uuid, DatabaseError> {
         let now = get_time();
+        let auth_id = Uuid::new_v4();
         let auth_active_model = auth::ActiveModel {
-            id: ActiveValue::NotSet,
+            id: ActiveValue::Set(auth_id.clone()),
             email: ActiveValue::Set(email.clone()),
             password: ActiveValue::Set(password.clone()),
             key: ActiveValue::Set(protected_symmetric_key.clone()),
             registered: ActiveValue::Set(now.clone()),
             last_authenticated: ActiveValue::Set(now.clone()),
         };
-        let auth_model = auth::Entity::insert(auth_active_model).exec_with_returning(&self.conn).await?;
+        auth_active_model.insert(&self.conn).await.map_err(|err| {
+            println!("err :{err:?}");
+            err
+        })?;
+        let user_id = Uuid::new_v4();
         let user_active_model = users::ActiveModel {
-            id: ActiveValue::NotSet,
-            auth_id: ActiveValue::Set(auth_model.id.clone()),
-            name: ActiveValue::Set(name.clone()),
-            surname: ActiveValue::Set(surname.clone()),
-            created_at: ActiveValue::Set(get_time()),
+            id: ActiveValue::Set(user_id.clone()),
+            auth_id: ActiveValue::Set(auth_id.clone()),
+            created_at: ActiveValue::Set(now),
             ..Default::default()
         };
-        let user_model = users::Entity::insert(user_active_model).exec_with_returning(&self.conn).await?;
-        Ok(user_model.id)
+        user_active_model.insert(&self.conn).await.map_err(|err| {
+            println!("err :{err:?}");
+            err
+        })?;
+        Ok(user_id)
     }
 
     pub async fn get_profile_id_from_consent(&self, consent_id: &Uuid) -> Result<Uuid, DatabaseError> {
@@ -344,6 +359,20 @@ impl SQLDb {
             user_profiles.push(profile);
         }
         Ok(user_profiles)
+    }
+
+    pub async fn get_profile_categories_for(&self, user_id: &Uuid) -> Result<Vec<ProfileCategory>, DatabaseError> {
+        let profiles = profile::Entity::find()
+            .filter(profile::Column::UserId.eq(user_id.clone()))
+            .left_join(category::Entity)
+            .select_only()
+            .column(category::Column::Name)
+            .into_tuple::<String>()
+            .all(&self.conn)
+            .await?;
+        Ok(profiles.into_iter().map(|p|
+            // can be safely unwrapped
+            ProfileCategory::from_str(&p).unwrap()).collect())
     }
 
     pub async fn get_profile(&self, profile_id: &Uuid) -> Result<Profile, DatabaseError> {

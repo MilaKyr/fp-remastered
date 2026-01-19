@@ -94,7 +94,8 @@ pub struct TokenInfoModel {
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "auth::Entity")]
-pub struct LastAccessAuth {
+pub struct Auth {
+    pub email: String,
     pub last_authenticated: PrimitiveDateTime
 }
 
@@ -102,8 +103,9 @@ pub struct LastAccessAuth {
 #[sea_orm(entity = "users::Entity")]
 pub struct UserPartialModel {
     pub id: Uuid,
-    pub name: String,
-    pub surname: String,
+    pub username: Option<String>,
+    pub name: Option<String>,
+    pub surname: Option<String>,
     #[sea_orm(nested)]
-    pub auth: LastAccessAuth
+    pub auth: Auth
 }

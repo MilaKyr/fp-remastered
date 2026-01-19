@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::env;
 use sea_orm::DatabaseConnection;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, AuthRequest, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, RegisteredScope, TokenResponse, TokenType, User, UserInfoResponse};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, AuthRequest, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, ProfileCategory, RegisteredScope, TokenResponse, TokenType, User, UserInfoResponse};
 use crate::errors::{RequestError, SSOError, StateError};
 use uuid::Uuid;
 use jwk_kit::jwk::Jwks;
@@ -11,7 +11,7 @@ use crate::data_models::requsts::TokenInfoRequest;
 use crate::data_models::scope::ScopeType;
 use crate::database::Database;
 use crate::jwt::Jwt;
-use crate::routes::RegistrationCredentials;
+use crate::routes::{LoginCredentials, RegistrationCredentials};
 
 #[derive(Debug, Clone)]
 pub struct AppState {
@@ -75,20 +75,21 @@ impl AppState {
         self.db.create_consent(user_id, consent).await.map_err(StateError::from)
     }
 
-    pub async fn login_user(&self, email: &String, master_password_hash: String) -> Result<(String, String), StateError> {
-        let logged_user = self.db.login_user(email).await
+    pub async fn login_user(&self, credentials: &LoginCredentials) -> Result<(Uuid, String), StateError> {
+        let logged_user = self.db.login_user(&credentials.email).await
             .map_err(|err| StateError::DatabaseError(err))?;
-        Crypto::verify_password(&logged_user.password, master_password_hash.as_bytes())?;
+        Crypto::verify_password(&logged_user.password, credentials.master_password_hash.as_bytes())?;
         let now = OffsetDateTime::now_utc();
         self.db.set_last_auth(&logged_user.id, now).await?;
-        Ok((logged_user.id.to_string(), logged_user.key.clone()))
+        Ok((logged_user.id.clone(), logged_user.key.clone()))
     }
 
     pub async fn register(&self, registration: RegistrationCredentials) -> Result<Uuid, StateError> {
+        if self.db.check_email_exists(&registration.email).await? {
+            return Err(StateError::Request(RequestError::UserAlreadyRegistered));
+        }
         let password = Crypto::hash_password(registration.master_password_hash.as_bytes())?;
-        self.db.register_user(&registration.email, &registration.name,
-                              &registration.surname, password,
-                              registration.protected_symmetric_key).await
+        self.db.register_user(&registration.email, password, registration.protected_symmetric_key).await
             .map_err(StateError::from)
     }
 
@@ -135,8 +136,8 @@ impl AppState {
         Ok(TokenResponse::new(access_token, refresh_token, granted_scope, granted_oidc_scope, oidc_token))
     }
     
-    pub async fn get_user(&self, user_id: Uuid) -> Result<User, StateError> {
-        self.db.get_user(&user_id).await.map_err(StateError::from)
+    pub async fn get_user(&self, user_id: &Uuid) -> Result<User, StateError> {
+        self.db.get_user(user_id).await.map_err(StateError::from)
     }
     
     pub async fn update_user(&self, user: User) -> Result<User, StateError> {
@@ -272,5 +273,17 @@ impl AppState {
         let scope_types = scopes.iter().map(|asc| asc.scope_type).collect::<HashSet<ScopeType>>();
         self.db.save_oauth_tokens(&consent_id, access_token.clone(), refresh_token.clone(), &scope_types).await?;
         Ok(TokenResponse::new(access_token, refresh_token, scopes, vec![], None))
+    }
+
+    pub async fn get_categories_for(&self, user_id: &Uuid,) -> Result<Vec<ProfileCategory>, StateError> {
+
+        let mut result = ProfileCategory::predefined();
+        let user_specific =  self.db.get_profile_categories_for(user_id).await?;
+        for user_cat in user_specific.into_iter() {
+            if let ProfileCategory::Other(_) = &user_cat {
+                result.push(user_cat);
+            }
+        }
+        Ok(result)
     }
 }

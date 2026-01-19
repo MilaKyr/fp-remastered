@@ -1,7 +1,10 @@
 use actix_session::Session;
 use actix_web::{get, post, HttpResponse, Responder};
+use actix_web::cookie::{Cookie, SameSite};
 use actix_web::web::{Data, Json};
-use crate::errors::ApiError;
+use time::Duration;
+use crate::errors::{ApiError, StateError};
+use crate::jwt::generate_user_jwt;
 use crate::routes::{LoginCredentials, RegistrationCredentials};
 use crate::state::AppState;
 
@@ -16,10 +19,21 @@ use crate::state::AppState;
     )
 )]
 #[post("/login")]
-pub async fn login(payload: Json<LoginCredentials>, state: Data<AppState>, session: Session) -> Result<impl Responder, ApiError> {
-    let (user_id, key) = state.login_user(&payload.email, payload.master_password_hash.clone()).await?;
-    session.insert("user", user_id).expect("Failed to create session");
-    Ok(Json(key))
+pub async fn login(payload: Json<LoginCredentials>, state: Data<AppState>,) -> Result<HttpResponse, ApiError> {
+    let (user_id, key) = state.login_user(&payload.into_inner()).await?;
+    let jwt = generate_user_jwt(user_id).map_err(|err|  <StateError as Into<ApiError>>::into(StateError::JwtError(err)))?;
+    let cookie = Cookie::build("token", jwt)
+        .path("/")
+        .max_age(Duration::days(1))
+        .http_only(true)
+        .secure(true)
+        .same_site(SameSite::None)
+        .finish();
+    Ok(
+        HttpResponse::Ok()
+            .cookie(cookie)
+            .json(key)
+    )
 }
 
 

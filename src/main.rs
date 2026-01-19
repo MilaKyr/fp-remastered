@@ -21,6 +21,63 @@ use crate::routes::token::get_token;
 use crate::routes::user_info::user_info;
 use dotenv::dotenv;
 use std::env;
+use actix_cors::Cors;
+
+fn init(cfg: &mut web::ServiceConfig) {
+    cfg.service(
+        scope("/api")
+            .service(
+                scope("/sso")
+                    .service(authorize_client)
+                    .service(get_token)
+                    .service(user_info)
+                    .service(revoke_token)
+                    .service(introspect)
+            )
+            .service(
+                scope("/.well-known")
+                    .route("/jwks", web::get().to(jwks))
+                    .route("/openid-configuration", web::get().to(get_oidc_config))
+            )
+            .service(
+                scope("/consent")
+                    .service(create_consent)
+                    .service(get_consent)
+                    .service(revoke_consent)
+                    .service(change_expiration)
+                    .service(partial_edit_shared_claims)
+                    .service(edit_shared_claims)
+            )
+            .service(login)
+            .service(register)
+            .service(logout)
+            .service(
+                scope("/config")
+                    .service(profile_categories)
+            )
+            .service(
+                scope("/user")
+                    .service(user_detail)
+                    .service(update_user)
+                    .service(partial_update_user)
+                    .service(delete_user)
+            )
+            .service(
+                scope("/profile")
+                    .service(profile_detail)
+                    .service(profiles_for)
+                    .service(update_profile)
+                    .service(partial_update_profile)
+                    .service(delete_profile)
+                    .service(create_profile)
+            )
+            .service(
+                scope("/access")
+                    .service(access_history_for_profile)
+                    .service(access_history_for_user)
+            )
+    );
+}
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
@@ -47,6 +104,7 @@ async fn main() -> std::io::Result<()> {
                                          env::var("DB_DATABASE_NAME")
                                              .expect("Failed to find DB_DATABASE_NAME in .env"),
         );
+   println!("seaorm_connection_path {seaorm_connection_path:?}");
     let mut opt = ConnectOptions::new(seaorm_connection_path);
     opt.max_connections(100)
         .min_connections(5)
@@ -82,60 +140,16 @@ async fn main() -> std::io::Result<()> {
     HttpServer::new(move || {
         App::new()
             .app_data(web::Data::new(state.clone()))
-            .wrap(SessionMiddleware::new(CookieSessionStore::default(), secret_key.clone()))
-            .service(scope("/api")
-                .service(
-                    scope("/sso")
-                        .service(authorize_client)
-                        .service(get_token)
-                        .service(user_info)
-                        .service(revoke_token)
-                        .service(introspect)
-                )
-                .service(
-                    scope("/.well-known")
-                        .route("/jwks", web::get().to(jwks))
-                        .route("/openid-configuration", web::get().to(get_oidc_config))
-                )
-                .service(
-                    scope("/consent")
-                        .service(create_consent)
-                        .service(get_consent)
-                        .service(revoke_consent)
-                        .service(change_expiration)
-                        .service(partial_edit_shared_claims)
-                        .service(edit_shared_claims)
-                )
-                .service(login)
-                .service(register)
-                .service(logout)
-                .service(
-                    scope("/user")
-                        .service(user_detail)
-                        .service(update_user)
-                        .service(partial_update_user)
-                        .service(delete_user)
-                )
-                .service(
-                    scope("/profile")
-                        .service(profile_detail)
-                        .service(profiles_for)
-                        .service(update_profile)
-                        .service(partial_update_profile)
-                        .service(delete_profile)
-                        .service(create_profile)
-                )
-                .service(
-                    scope("/access")
-                        .service(access_history_for_profile)
-                        .service(access_history_for_user)
-                )
-
-                )
-
+            .configure(init)
             .service(
                 SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
             )
+            .wrap(Cors::default()
+                .allow_any_method()
+                .allow_any_header()
+                .allow_any_origin()
+                .supports_credentials())
+            .wrap(SessionMiddleware::new(CookieSessionStore::default(), secret_key.clone()))
     })
         .keep_alive(Duration::from_secs(keep_alive_sec))
         .bind((api_host, api_port))?

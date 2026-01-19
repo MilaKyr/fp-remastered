@@ -10,7 +10,7 @@ use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
 pub use redis_db::SSODb;
 pub use postgres::SQLDb;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, RegisteredScope, User, PKCE, IdToken, KeyType, RelyingPartyUserBrief, ConsentStatus};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, RegisteredScope, User, PKCE, IdToken, KeyType, RelyingPartyUserBrief, ConsentStatus, ProfileCategory};
 use crate::data_models::scope::ScopeType;
 use crate::database::postgres::partial_models::TokenInfoModel;
 use crate::errors::DatabaseError;
@@ -217,11 +217,13 @@ impl Database {
         self.sql_db.login_user(email).await
     }
 
-    pub async fn register_user(&self, email: &String,
-                          name: &String, surname: &String,
-                               password: String,
-                          protected_symmetric_key: String) -> Result<Uuid, DatabaseError> {
-        self.sql_db.register_user(email, name, surname, password, protected_symmetric_key).await
+    pub async fn check_email_exists(&self, email: &String) -> Result<bool, DatabaseError> {
+        self.sql_db.check_email_exists(email).await
+    }
+
+    pub async fn register_user(&self, email: &String, password: String, protected_symmetric_key: String) -> Result<Uuid, DatabaseError> {
+        println!("database register_user");
+        self.sql_db.register_user(email, password, protected_symmetric_key).await
     }
 
     pub async fn delete_profile(&self, profile_id: Uuid) -> Result<(), DatabaseError> {
@@ -244,6 +246,9 @@ impl Database {
         self.sql_db.create_profile(profile).await
     }
 
+    pub async fn get_profile_categories_for(&self, user_id: &Uuid) -> Result<Vec<ProfileCategory>, DatabaseError> {
+        self.sql_db.get_profile_categories_for(user_id).await
+    }
     pub async fn get_access_history_for_user(&self, user_id: Uuid) -> Result<Vec<AccessHistoryBrief>, DatabaseError> {
         let consents = self.sql_db.get_consents(&user_id).await?;
         let mut access_histories = vec![];

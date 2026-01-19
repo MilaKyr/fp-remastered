@@ -51,6 +51,8 @@ pub enum RequestError {
     Sso(#[from] SSOError),
     #[error("unauthorised")]
     Unauthorised,
+    #[error("user already exists")]
+    UserAlreadyRegistered,
 }
 
 #[derive(ThisError, Debug)]
@@ -91,7 +93,8 @@ pub enum StateError {
     #[error("Failed to construct a timestamp")]
     TimestampError,
     #[error(transparent)]
-    JwtError(#[from] JwtError)
+    JwtError(#[from] JwtError),
+
 }
 
 
@@ -108,7 +111,10 @@ pub enum ApiError {
     Unauthorized,
 
     #[display("session expired")]
-    SessionExpired
+    SessionExpired,
+
+    #[display("already registered")]
+    UserAlreadyRegistered,
 }
 impl ResponseError for ApiError {
     fn status_code(&self) -> StatusCode {
@@ -117,6 +123,7 @@ impl ResponseError for ApiError {
             ApiError::BadClientData => StatusCode::BAD_REQUEST,
             ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
             ApiError::SessionExpired => StatusCode::UNAUTHORIZED,
+            ApiError::UserAlreadyRegistered => StatusCode::CONFLICT,
         }
     }
 
@@ -137,6 +144,7 @@ impl From<StateError> for ApiError {
             StateError::PasswordHashError(_) => ApiError::InternalError,
             StateError::UuidError(_) => ApiError::BadClientData,
             StateError::Request(RequestError::Unauthorised) => ApiError::Unauthorized,
+            StateError::Request(RequestError::UserAlreadyRegistered) => ApiError::UserAlreadyRegistered,
             StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => ApiError::Unauthorized,
             StateError::Request(RequestError::Sso(SSOError::InvalidClient)) => ApiError::Unauthorized,
             StateError::Request(_) => ApiError::BadClientData,

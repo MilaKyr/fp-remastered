@@ -8,8 +8,10 @@ use crate::data_models::{ClaimName, ScopeType};
 use crate::database::postgres::partial_models::{SharedProfileClaimsPartialModel, ProfileClaimsPartialModel};
 use crate::entity::{profile, profile_claim};
 use crate::errors::DatabaseError;
+use strum::IntoEnumIterator;
+use strum_macros::EnumIter;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, EnumIter, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub enum ProfileCategory {
     #[default]
     General,
@@ -22,6 +24,18 @@ pub enum ProfileCategory {
     Other(String),
 }
 
+impl ProfileCategory {
+    pub fn predefined() -> Vec<Self> {
+        let mut all = vec![];
+        for cat in ProfileCategory::iter() {
+            if let ProfileCategory::Other(_) = cat  {
+                continue;
+            }
+            all.push(cat);
+        }
+        all
+    }
+}
 
 impl FromStr for ProfileCategory {
     type Err = ();

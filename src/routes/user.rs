@@ -1,8 +1,10 @@
+
 use actix_session::Session;
-use actix_web::{delete, get, patch, put, web::{Data}, Responder};
+use actix_web::{delete, get, patch, put, web::{Data}, HttpRequest, Responder};
 use actix_web::web::Json;
 use crate::data_models::User;
 use crate::errors::ApiError;
+use crate::jwt::{decode_token, is_valid};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 
@@ -16,10 +18,14 @@ use crate::state::AppState;
     )
 )]
 #[get("/")]
-async fn user_detail(state: Data<AppState>, session: Session) -> actix_web::Result<impl Responder> {
-    let user_id = verify_user(&session, &state).await?;
-    let user = state.get_user(user_id).await.map_err(|_| ApiError::Unauthorized)?;
-    Ok(Json(user))
+async fn user_detail(req: HttpRequest, state: Data<AppState>) -> actix_web::Result<impl Responder> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        let user = state.get_user(user_token.claims.user_id()).await.map_err(|_| ApiError::Unauthorized)?;
+        return Ok(Json(user));
+    }
+    Err(ApiError::Unauthorized.into())
 }
 
 #[utoipa::path(

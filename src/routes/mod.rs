@@ -5,6 +5,7 @@ pub mod profile;
 pub mod access_history;
 pub mod consent;
 pub mod auth;
+pub mod config;
 
 pub use sso::*;
 pub use user::*;
@@ -12,6 +13,7 @@ pub use profile::*;
 pub use access_history::*;
 pub use consent::*;
 pub use auth::*;
+pub use config::*;
 
 
 use actix_web::{post, HttpResponse, Responder};
@@ -21,15 +23,13 @@ use utoipa::ToSchema;
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct LoginCredentials {
-    email: String,
-    master_password_hash: String,
+    pub email: String,
+    pub master_password_hash: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct RegistrationCredentials {
     pub email: String,
-    pub name: String,
-    pub surname: String,
     pub master_password_hash: String,
     pub protected_symmetric_key: String
 }

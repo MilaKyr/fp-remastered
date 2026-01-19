@@ -1,9 +1,10 @@
 use actix_session::Session;
-use actix_web::{delete, get, patch, post, put, web::{Data}, Responder};
+use actix_web::{delete, get, patch, post, put, web::{Data}, HttpRequest, Responder};
 use actix_web::web::{Json, Path};
 use uuid::Uuid;
 use crate::data_models::{NewProfile, Profile};
 use crate::errors::ApiError;
+use crate::jwt::{decode_token, is_valid};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 
@@ -19,10 +20,15 @@ use crate::state::AppState;
     )
 )]
 #[get("/{profile_id}")]
-async fn profile_detail(profile_id: Path<Uuid>, state: Data<AppState>, session: Session) -> actix_web::Result<impl Responder> {
-    let _ = verify_user(&session, &state).await?;
-    let user = state.get_profile(profile_id.into_inner()).await.map_err(|_| ApiError::InternalError)?;
-    Ok(Json(user))
+async fn profile_detail(profile_id: Path<Uuid>, state: Data<AppState>, req: HttpRequest) -> actix_web::Result<impl Responder, ApiError> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        let user = state.get_profile(profile_id.into_inner()).await.map_err(|_| ApiError::InternalError)?;
+        return Ok(Json(user));
+    }
+    Err(ApiError::Unauthorized.into())
+
 }
 
 

@@ -26,3 +26,4 @@ pub mod shared_profile;
 pub mod token_type;
 pub mod issued_token;
 pub mod issued_token_claim;
+mod user_auth_tokens;

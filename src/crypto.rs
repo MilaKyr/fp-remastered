@@ -31,8 +31,11 @@ impl Crypto {
 
     pub fn hash_password(master_password_hash: &[u8]) -> Result<String, StateError> {
         let salt = Self::generate_salt();
+        println!("generated salt");
         let argon2 = Argon2::default();
+        println!("argon2");
         let output = argon2.hash_password(master_password_hash, &salt).map_err(|err| StateError::PasswordHashError(err))?;
+        println!("hashed output ");
         Ok(output.to_string())
     }
 
