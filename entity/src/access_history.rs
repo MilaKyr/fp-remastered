@@ -3,23 +3,21 @@ use serde::{Deserialize, Serialize};
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
-#[sea_orm(table_name = "user_auth_tokens")]
+#[sea_orm(table_name = "access_history")]
 pub struct Model {
-    #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(primary_key)]
     #[serde(skip_deserializing)]
-    pub id: Uuid,
-    pub selector: Uuid,
-    pub token: String,
-    pub user_id: Uuid,
-    pub expire_at: TimeDateTime,
+    pub id: i32,
+    pub consent_id: Uuid,
+    pub datetime: TimeDateTime,
     #[sea_orm(
         belongs_to,
-        from = "user_id",
+        from = "consent_id",
         to = "id",
         on_update = "NoAction",
-        on_delete = "Cascade"
+        on_delete = "NoAction"
     )]
-    pub user: HasOne<super::users::Entity>,
+    pub consent: HasOne<crate::consent::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

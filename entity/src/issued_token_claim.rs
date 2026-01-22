@@ -17,7 +17,7 @@ pub struct Model {
         on_update = "NoAction",
         on_delete = "Cascade"
     )]
-    pub issued_token: HasOne<super::issued_token::Entity>,
+    pub issued_token: HasOne<crate::issued_token::Entity>,
     #[sea_orm(
         belongs_to,
         from = "shared_profile_claim_id",
@@ -25,7 +25,7 @@ pub struct Model {
         on_update = "NoAction",
         on_delete = "Cascade"
     )]
-    pub shared_profile_claim: HasOne<super::shared_profile_claims::Entity>,
+    pub shared_profile_claim: HasOne<crate::shared_profile_claims::Entity>,
 
 }
 

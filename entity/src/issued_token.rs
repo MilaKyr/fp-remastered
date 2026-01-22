@@ -23,7 +23,7 @@ pub struct Model {
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    pub consent: HasOne<super::consent::Entity>,
+    pub consent: HasOne<crate::consent::Entity>,
     #[sea_orm(
         belongs_to,
         from = "token_type_id",
@@ -31,9 +31,9 @@ pub struct Model {
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    pub token_type: HasOne<super::token_type::Entity>,
+    pub token_type: HasOne<crate::token_type::Entity>,
     #[sea_orm(has_many)]
-    pub issued_token_claims: HasMany<super::issued_token_claim::Entity>,
+    pub issued_token_claims: HasMany<crate::issued_token_claim::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

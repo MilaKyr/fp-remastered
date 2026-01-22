@@ -3,7 +3,6 @@
 use derive_more::Display;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
-use crate::data_models::ClaimName;
 
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "oidc_auth_method")]
@@ -59,17 +58,8 @@ pub enum IssuedTokenType {
     ID,
 }
 
-impl From<crate::data_models::TokenType> for IssuedTokenType {
-    fn from(value: crate::data_models::TokenType) -> Self {
-        match value {
-            crate::data_models::TokenType::Access => IssuedTokenType::Access,
-            crate::data_models::TokenType::Refresh => IssuedTokenType::Refresh,
-            crate::data_models::TokenType::ID => IssuedTokenType::ID,
-        }
-    }
-}
 
-#[derive(Debug, Clone, Copy, DeriveColumn, PartialEq, Eq, Display, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, DeriveColumn, PartialEq, Eq, Hash, Display, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "scope_type_t")]
 pub enum ScopeType {
     #[sea_orm(string_value = "open_id")]
@@ -96,26 +86,11 @@ pub enum ScopeType {
     ProfileAddress,
     #[sea_orm(string_value = "profile_phone")]
     ProfilePhone,
+    #[sea_orm(string_value = "profile_username")]
+    ProfileUsername,
+    #[sea_orm(string_value = "profile_gender")]
+    ProfileGender,
     #[sea_orm(string_value = "auth_time")]
     AuthTime
 }
 
-impl From<crate::data_models::ScopeType> for ScopeType {
-    fn from(value: crate::data_models::ScopeType) -> Self {
-        match value {
-            crate::data_models::ScopeType::OpenId => ScopeType::OpenId,
-            crate::data_models::ScopeType::OfflineAccess => ScopeType::OfflineAccess,
-            crate::data_models::ScopeType::Profile(ClaimName::Photo) => ScopeType::ProfilePhoto,
-            crate::data_models::ScopeType::Profile(ClaimName::Name) => ScopeType::ProfileName,
-            crate::data_models::ScopeType::Profile(ClaimName::Surname) => ScopeType::ProfileSurname,
-            crate::data_models::ScopeType::Profile(ClaimName::Title) => ScopeType::ProfileTitle,
-            crate::data_models::ScopeType::Profile(ClaimName::Occupation) => ScopeType::ProfileOccupation,
-            crate::data_models::ScopeType::Profile(ClaimName::Company) => ScopeType::ProfileCompany,
-            crate::data_models::ScopeType::Profile(ClaimName::DateOfBirth) => ScopeType::ProfileDateOfBirth,
-            crate::data_models::ScopeType::Profile(ClaimName::Phone) => ScopeType::ProfilePhone,
-            crate::data_models::ScopeType::Profile(ClaimName::Email) => ScopeType::ProfileEmail,
-            crate::data_models::ScopeType::Profile(ClaimName::Address) => ScopeType::ProfileAddress,
-            crate::data_models::ScopeType::AuthTime => ScopeType::AuthTime,
-        }
-    }
-}
