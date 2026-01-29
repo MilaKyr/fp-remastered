@@ -55,7 +55,7 @@ pub async fn get_consent(consent_id: Path<Uuid>, state: Data<AppState>, session:
         (status = 200, description = "Get consents", body = Vec<ConsentItem>)
     )
 )]
-#[get("/consents")]
+#[get("/")]
 pub async fn get_consents_for(state: Data<AppState>, req: HttpRequest,) -> actix_web::Result<impl Responder, ApiError> {
     let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
     let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
@@ -122,5 +122,26 @@ pub async fn partial_edit_shared_claims(consent_id: Path<Uuid>, payload: Json<Ve
     let user_id = verify_user(&session, &state).await?;
     state.update_shared_claims(&user_id, consent_id.into_inner(), payload.into_inner()).await.map_err(|err| Into::<ApiError>::into(err))?;
     Ok(HttpResponse::Ok().finish())
+}
+
+#[utoipa::path(
+    delete,
+    path = "consents",
+    tag="Consent",
+    context_path = "api/",
+    params(("user_id" = Uuid, Cookie,)),
+    responses(
+        (status = 200, description = "Purge all consents")
+    )
+)]
+#[delete("/")]
+pub async fn delete_all_consents_for(state: Data<AppState>, req: HttpRequest,) -> actix_web::Result<(), ApiError> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        state.delete_consents(user_token.claims.user_id()).await.map_err(|err| Into::<ApiError>::into(err))?;
+        return Ok(())
+    }
+    Err(ApiError::Unauthorized.into())
 }
 

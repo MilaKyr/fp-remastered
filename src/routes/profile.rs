@@ -33,7 +33,7 @@ async fn profile_detail(profile_id: Path<Uuid>, state: Data<AppState>, req: Http
 
 #[utoipa::path(
     get,
-    path = "profile/",
+    path = "profiles",
     tag="Profile",
     context_path = "api/",
     params(("user_id" = Uuid, Cookie,)),
@@ -136,6 +136,27 @@ async fn delete_profile(profile_id: Path<Uuid>, state: Data<AppState>, req: Http
     let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
     if is_valid(&user_token.claims) {
         state.delete_profile(profile_id.into_inner()).await.map_err(|_| ApiError::InternalError)?;
+        return Ok(());
+    }
+    Err(ApiError::Unauthorized.into())
+}
+
+#[utoipa::path(
+    delete,
+    path = "profiles",
+    tag="Profile",
+    context_path = "api/",
+    params(("user_id" = Uuid, Cookie, description = "User ID")),
+    responses(
+        (status = 204, description = "Delete all profile")
+    )
+)]
+#[delete("/")]
+async fn delete_profiles(state: Data<AppState>, req: HttpRequest) -> actix_web::Result<(), ApiError> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        state.delete_profiles(user_token.claims.user_id()).await.map_err(|_| ApiError::InternalError)?;
         return Ok(());
     }
     Err(ApiError::Unauthorized.into())

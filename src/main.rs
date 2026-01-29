@@ -39,7 +39,11 @@ fn init(cfg: &mut web::ServiceConfig) {
                     .route("/jwks", web::get().to(jwks))
                     .route("/openid-configuration", web::get().to(get_oidc_config))
             )
-            .service(get_consents_for)
+            .service(
+                scope("/consents")
+                    .service(get_consents_for)
+                    .service(delete_all_consents_for)
+            )
             .service(
                 scope("/consent")
                     .service(create_consent)
@@ -69,12 +73,16 @@ fn init(cfg: &mut web::ServiceConfig) {
             .service(
                 scope("/profile")
                     .service(profile_detail)
-                    .service(profiles_for)
                     .service(update_profile)
                     .service(delete_profile)
                     .service(create_profile)
             )
             .service(who_am_i)
+            .service(
+                scope("/profiles")
+                    .service(delete_profiles)
+                    .service(profiles_for)
+            )
             .service(
                 scope("/access")
                     .service(access_history_for_profile)

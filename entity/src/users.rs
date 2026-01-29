@@ -15,8 +15,6 @@ pub struct Model {
     pub username: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub name: Option<String>,
-    #[sea_orm(column_type = "Text", nullable)]
-    pub surname: Option<String>,
     pub created_at: TimeDateTime,
     #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,

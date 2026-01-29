@@ -144,7 +144,7 @@ impl AppState {
         self.db.update_user(user).await.map_err(StateError::from)
     }
     
-    pub async fn delete_user(&self, user_id: Uuid) -> Result<(), StateError> {
+    pub async fn delete_user(&self, user_id: &Uuid) -> Result<(), StateError> {
         self.db.delete_user(user_id).await.map_err(StateError::from)
     }
 
@@ -165,6 +165,10 @@ impl AppState {
     }
     pub async fn delete_profile(&self, user_id: Uuid) -> Result<(), StateError> {
         self.db.delete_profile(user_id).await.map_err(StateError::from)
+    }
+
+    pub async fn delete_profiles(&self, user_id: &Uuid) -> Result<(), StateError> {
+        self.db.delete_all_profiles_for(user_id).await.map_err(StateError::from)
     }
     
     pub async fn create_profile(&self, user_id: &Uuid, profile: UploadProfile) -> Result<(), StateError> {
@@ -205,6 +209,10 @@ impl AppState {
 
     pub async fn delete_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scope_ids: &Vec<i32>) -> Result<(), StateError> {
         self.db.delete_shared_claims(user_id, consent_id, scope_ids).await.map_err(StateError::from)
+    }
+
+    pub async fn delete_consents(&self, user_id: &Uuid) -> Result<(), StateError> {
+        self.db.delete_consents_for(user_id).await.map_err(StateError::from)
     }
 
     pub async fn add_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scopes: Vec<AcceptedScope>) -> Result<(), StateError> {

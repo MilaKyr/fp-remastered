@@ -76,9 +76,12 @@ async fn partial_update_user(state: Data<AppState>, session: Session, payload: J
     )
 )]
 #[delete("/")]
-async fn delete_user(state: Data<AppState>, session: Session) -> actix_web::Result<(), ApiError> {
-    let user_id = verify_user(&session, &state).await?;
-    state.delete_user(user_id).await.map_err(|_| ApiError::InternalError)?;
-    session.purge();
-    Ok(())
+async fn delete_user(state: Data<AppState>, req: HttpRequest) -> actix_web::Result<(), ApiError> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        state.delete_user(user_token.claims.user_id()).await.map_err(|_| ApiError::InternalError)?;
+        return Ok(());
+    }
+    Err(ApiError::Unauthorized.into())
 }

@@ -30,7 +30,7 @@ impl SQLDb {
         users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
             .select_only()
-            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Surname])
+            .columns([users::Column::Id, users::Column::Username, users::Column::Name])
             .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model()
             .one(&self.conn).await?
@@ -42,7 +42,7 @@ impl SQLDb {
         let user_model = users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
             .select_only()
-            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Surname, users::Column::Photo])
+            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Photo])
             .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model::<UserPartialModel>()
             .one(&self.conn).await?
@@ -56,8 +56,8 @@ impl SQLDb {
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))
     }
 
-    pub async fn delete_user(&self, user_id: Uuid) -> Result<(), DatabaseError> {
-        let user_model = self.get_user_(&user_id).await?;
+    pub async fn delete_user(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+        let user_model = self.get_user_(user_id).await?;
         user_model.cascade_delete(&self.conn).await?;
         Ok(())
     }
@@ -66,7 +66,6 @@ impl SQLDb {
         let user_model = self.get_user_(&user.id).await?;
         let mut active_user: users::ActiveModel = user_model.into();
         active_user.name = ActiveValue::Set(user.name.clone());
-        active_user.surname = ActiveValue::Set(user.surname.clone());
         active_user.modified_at = ActiveValue::Set(Some(get_time()));
         let updated_user_model: users::Model = active_user.update(&self.conn).await?;
         let (last_authenticated, email) = auth::Entity::find()
@@ -348,6 +347,14 @@ impl SQLDb {
         Ok(())
     }
 
+    pub async fn delete_all_profiles_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+        let _ = profile::Entity::delete_many()
+            .filter(profile::Column::UserId.eq(user_id.clone()))
+            .exec(&self.conn)
+            .await?;
+        Ok(())
+    }
+
     pub async fn get_consent_info(&self, profile_id: Uuid) -> Result<Vec<(Uuid, String)>, DatabaseError> {
         let consents = shared_profile::Entity::find()
             .filter(shared_profile::Column::ProfileId.eq(Some(profile_id)))
@@ -523,6 +530,14 @@ impl SQLDb {
             .all(&self.conn)
             .await
             .map_err(DatabaseError::from)
+    }
+
+    pub async fn delete_consents_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+        let _ = consent::Entity::delete_many()
+            .filter(consent::Column::UserId.eq(user_id.to_string()))
+            .exec(&self.conn)
+            .await?;
+        Ok(())
     }
 
     pub async fn get_last_access(&self, consent_id: &Uuid) -> Result<Option<PrimitiveDateTime>, DatabaseError> {

@@ -46,7 +46,7 @@ impl Database {
         self.sql_db.get_last_auth(user_id).await
     }
 
-    pub async fn delete_user(&self, user_id: Uuid) -> Result<(), DatabaseError> {
+    pub async fn delete_user(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.delete_user(user_id).await
     }
 
@@ -205,6 +205,10 @@ impl Database {
         self.sql_db.revoke_consent(user_id, consent_id).await
     }
 
+    pub async fn delete_consents_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+        self.sql_db.delete_consents_for(user_id).await
+    }
+
     pub async fn update_expiration(&self, user_id: Uuid, consent_id: Uuid, days: u32) -> Result<(), DatabaseError> {
         self.sql_db.update_expiration(user_id, consent_id, days).await
     }
@@ -230,6 +234,10 @@ impl Database {
 
     pub async fn login_user(&self, email: &String) -> Result<LoggedUserModel, DatabaseError> {
         self.sql_db.login_user(email).await
+    }
+
+    pub async fn delete_all_profiles_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+        self.sql_db.delete_all_profiles_for(user_id).await
     }
 
     pub async fn check_email_exists(&self, email: &String) -> Result<bool, DatabaseError> {

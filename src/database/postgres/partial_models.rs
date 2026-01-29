@@ -105,7 +105,6 @@ pub struct UserPartialModel {
     pub id: Uuid,
     pub username: Option<String>,
     pub name: Option<String>,
-    pub surname: Option<String>,
     pub photo: Option<String>,
     #[sea_orm(nested)]
     pub auth: Auth

@@ -12,7 +12,6 @@ pub struct User {
     pub email: String,
     pub username: Option<String>,
     pub name: Option<String>,
-    pub surname: Option<String>,
     pub photo: Option<String>,
     pub last_authenticated: PrimitiveDateTime,
 }
@@ -23,7 +22,6 @@ impl From<UserPartialModel> for User {
             id: user_db.id.clone(),
             username: user_db.username.clone(),
             name: user_db.name.clone(),
-            surname: user_db.surname.clone(),
             email: user_db.auth.email.clone(),
             photo: user_db.photo.clone(),
             last_authenticated: user_db.auth.last_authenticated.clone(),
@@ -38,7 +36,6 @@ impl User {
             id: user_model.id.clone(),
             username: user_model.username.clone(),
             name: user_model.name.clone(),
-            surname: user_model.surname.clone(),
             photo: user_model.photo.clone(),
             email,
             last_authenticated,
