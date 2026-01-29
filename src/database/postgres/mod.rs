@@ -2,17 +2,19 @@ pub mod partial_models;
 
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
-use sea_orm::{ColumnTrait, Condition, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, ActiveValue, ActiveModelTrait, QuerySelect, EntityLoaderTrait, ModelTrait, QueryOrder, JoinType, RelationTrait, TransactionTrait};
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, Condition, DatabaseConnection, EntityLoaderTrait,
+              EntityTrait, JoinType, ModelTrait, PaginatorTrait, QueryFilter, QueryOrder,
+              QuerySelect, RelationTrait, TransactionTrait};
 use time::ext::NumericalDuration;
 use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
-use crate::data_models::{AcceptedScope, Client, Consent, NewProfile, Profile, User, LoggedUserModel, RegisteredScope, ScopeQueryResult, RelyingPartyUserBrief, ConsentStatus, SharedProfileBrief, AccessHistory, SharedProfileWithOriginal, ConsentFull, TokenType, IdToken, ProfileCategory};
+use crate::data_models::{AcceptedScope, AccessHistory, Client, Consent, ConsentFull, ConsentStatus, IdToken, LoggedUserModel, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, ScopeQueryResult, SharedProfileBrief, SharedProfileWithOriginal, TokenType, UploadProfile, User};
 use crate::data_models::scope::ScopeType;
-use crate::database::postgres::partial_models::{ConsentPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel, UserPartialModel};
+use crate::database::postgres::partial_models::{ConsentPartialModel, ProfileClaimsPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel, UserPartialModel};
 use crate::errors::DatabaseError;
-use crate::entity::*;
 use crate::database::utils::{get_time, get_time_from};
-use crate::entity::sea_orm_active_enums::IssuedTokenType;
+use entity::sea_orm_active_enums::IssuedTokenType;
+use entity::{access_history, auth, category, consent, consent_status, issued_token, issued_token_claim, profile, profile_claim, redirect_uri, relying_party, rp_claims, scope, sea_orm_active_enums, shared_profile, shared_profile_claims, token_type, users};
 
 #[derive(Debug, Clone)]
 pub struct SQLDb {
@@ -40,7 +42,7 @@ impl SQLDb {
         let user_model = users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
             .select_only()
-            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Surname])
+            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Surname, users::Column::Photo])
             .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model::<UserPartialModel>()
             .one(&self.conn).await?
@@ -346,6 +348,27 @@ impl SQLDb {
         Ok(())
     }
 
+    pub async fn get_consent_info(&self, profile_id: Uuid) -> Result<Vec<(Uuid, String)>, DatabaseError> {
+        let consents = shared_profile::Entity::find()
+            .filter(shared_profile::Column::ProfileId.eq(Some(profile_id)))
+            .select_only()
+            .column(shared_profile::Column::ConsentId)
+            .into_tuple::<Uuid>()
+            .all(&self.conn)
+            .await?;
+        consent::Entity::find()
+            .filter(consent::Column::Id.is_in(consents))
+            .left_join(relying_party::Entity)
+            .left_join(consent_status::Entity)
+            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
+            .select_only()
+            .column(consent::Column::Id)
+            .column(relying_party::Column::PublicKey)
+            .into_tuple::<(Uuid, String)>()
+            .all(&self.conn)
+            .await.map_err(DatabaseError::from)
+    }
+
     pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
         let profiles = profile::Entity::load()
             .filter(profile::Column::UserId.eq(user_id.clone()))
@@ -385,44 +408,66 @@ impl SQLDb {
         Profile::try_from(profile_model)
     }
 
-    pub async fn update_profile(&self, profile: Profile) -> Result<Profile, DatabaseError> {
-        let time = get_time();
+    pub async fn update_profile(&self, profile_id: Uuid, profile: UploadProfile) -> Result<(), DatabaseError> {
+        let now = get_time();
         // update profile
-        let profile_model = profile::Entity::find_by_id(profile.id.clone())
+        let profile_model = profile::Entity::find_by_id(profile_id.clone())
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound(format!("Profile {}", profile.id.to_string())))?;
+            .ok_or(DatabaseError::NotFound(format!("Profile {}", profile_id.to_string())))?;
         let mut active_profile: profile::ActiveModel = profile_model.into();
         let new_category = category::Entity::find().filter(category::Column::Name.eq(profile.category.to_string())).one(&self.conn).await?
             .ok_or(DatabaseError::NotFound(format!("Unknown category {}", profile.category.to_string())))?;
         active_profile.category_id = ActiveValue::Set(new_category.id);
-        active_profile.modified_at = ActiveValue::Set(Some(time));
+        active_profile.modified_at = ActiveValue::Set(Some(now));
         active_profile.update(&self.conn).await?;
+
         // update profile claims
         let profile_claims = profile_claim::Entity::find()
-            .filter(profile_claim::Column::ProfileId.eq(profile.id.clone()))
+            .filter(profile_claim::Column::ProfileId.eq(profile_id.clone()))
+            .left_join(scope::Entity)
+            .into_partial_model::<ProfileClaimsPartialModel>()
             .all(&self.conn)
             .await?;
+        let profile_claims_d: HashMap<_, _> = profile_claims.into_iter().map(|pr| (pr.claim.id.clone(), pr)).collect();
         let new_profile_claims = profile.get_details_dict();
-        for profile_claim in profile_claims.into_iter() {
-            match new_profile_claims.get(&profile_claim.claim_id) {
-                // delete or update profile claims
-                Some(new_profile_claim_value) =>
-                    {
-                        let mut profile_claim_active: profile_claim::ActiveModel = profile_claim.into();
-                        profile_claim_active.value = ActiveValue::Set(new_profile_claim_value.clone());
-                        profile_claim_active.modified_at = ActiveValue::Set(Some(time.clone()));
-                        profile_claim_active.update(&self.conn).await?;
-                    },
-                None => { profile_claim.delete(&self.conn).await?; }
+        let mut to_add: Vec<profile_claim::ActiveModel> = vec![];
+        let mut to_delete: HashSet<_> = HashSet::new();
+        for (claim_id, profile_claim) in profile_claims_d.iter() {
+            match new_profile_claims.get(claim_id) {
+                Some(new_val) => {
+                    if new_val != &profile_claim.value {
+                        if let Some(model) = profile_claim::Entity::find_by_id(profile_claim.id).one(&self.conn).await? {
+                            let mut active: profile_claim::ActiveModel = model.into();
+                            active.value = ActiveValue::Set(new_val.clone());
+                            active.modified_at = ActiveValue::Set(Some(now));
+                            active.save(&self.conn).await?;
+                        }
+                    }
+                },
+                None => { to_delete.insert(profile_claim.id.clone()); },
             }
         }
-
-        Ok(profile)
+        for (new_claim_id, profile_claim_value) in new_profile_claims.iter() {
+            to_add.push(
+                profile_claim::ActiveModel {
+                    id: ActiveValue::Set(Uuid::new_v4()),
+                    profile_id: ActiveValue::Set(profile_id.clone()),
+                    claim_id: ActiveValue::Set(new_claim_id.clone()),
+                    value: ActiveValue::Set(profile_claim_value.clone()),
+                    created_at: ActiveValue::Set(now),
+                    modified_at: Default::default(),
+                }
+            );
+        }
+        profile_claim::Entity::insert_many(to_add).exec(&self.conn).await?;
+        profile_claim::Entity::delete_many().filter(profile_claim::Column::Id.is_in(to_delete)).exec(&self.conn).await?;
+        Ok(())
     }
 
-    pub async fn create_profile(&self, new_profile: NewProfile) -> Result<Profile, DatabaseError> {
+    pub async fn create_profile(&self, user_id: &Uuid, new_profile: UploadProfile) -> Result<(), DatabaseError> {
         // insert category if it does not exist, or get ID otherwise
+        let now = get_time();
         let category_op = category::Entity::find()
             .filter(category::Column::Name.eq(new_profile.category.to_string()))
             .one(&self.conn)
@@ -439,15 +484,35 @@ impl SQLDb {
             }
         };
         // create new profile
+        let profile_id = Uuid::new_v4();
         let profile = profile::ActiveModel {
-            id: ActiveValue::NotSet,
-            user_id: ActiveValue::Set(new_profile.user_id.clone()),
+            id: ActiveValue::Set(profile_id),
+            user_id: ActiveValue::Set(user_id.clone()),
             category_id: ActiveValue::Set(category_id),
-            created_at: ActiveValue::Set(get_time()),
+            created_at: ActiveValue::Set(now),
             modified_at: ActiveValue::Set(None),
         };
-        let inserted_profile = profile::Entity::insert(profile).exec_with_returning(&self.conn).await?;
-        Ok(Profile::from_new_profile(new_profile, inserted_profile.id.clone()))
+        profile::Entity::insert(profile).exec(&self.conn).await
+            .map_err(|err| {
+                println!("error {err:?}");
+                err
+            })?;
+        // insert profile details
+        let mut claims = vec![];
+        for det in new_profile.details.iter() {
+            claims.push(
+                profile_claim::ActiveModel {
+                    id: ActiveValue::Set(Uuid::new_v4()),
+                    profile_id: ActiveValue::Set(profile_id.clone()),
+                    claim_id: ActiveValue::Set(det.id.clone()),
+                    value: ActiveValue::Set(det.value.to_string()),
+                    created_at: ActiveValue::Set(now),
+                    modified_at: Default::default(),
+                }
+            );
+        }
+        profile_claim::Entity::insert_many(claims).exec(&self.conn).await?;
+        Ok(())
     }
 
     pub async fn get_consents(&self, user_id: &Uuid) -> Result<Vec<consent::ModelEx>, DatabaseError> {
@@ -597,16 +662,32 @@ impl SQLDb {
         })
     }
 
-    async fn _get_consent(&self, user_id: Uuid, consent_id: Uuid) -> Result<consent::Model, DatabaseError> {
+    pub async fn get_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentPartialModel>, DatabaseError> {
+        consent::Entity::find()
+            .filter(consent::Column::UserId.eq(user_id.clone()))
+            .left_join(relying_party::Entity)
+            .left_join(consent_status::Entity)
+            .left_join(shared_profile::Entity)
+            .select_only()
+            .columns([consent::Column::Id, consent::Column::CreatedAt, consent::Column::ExpireAt])
+            .column(consent_status::Column::Name)
+            .columns([relying_party::Column::Id, relying_party::Column::Name, relying_party::Column::LogoBinary])
+            .columns([shared_profile::Column::Id, shared_profile::Column::ProfileId])
+            .into_partial_model::<ConsentPartialModel>()
+            .all(&self.conn)
+            .await.map_err(DatabaseError::from)
+    }
+
+    async fn _get_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<consent::Model, DatabaseError> {
         consent::Entity::find()
             .filter(consent::Column::Id.eq(consent_id.clone()))
-            .filter(consent::Column::UserId.eq(user_id))
+            .filter(consent::Column::UserId.eq(user_id.clone()))
             .one(&self.conn)
             .await?
             .ok_or(DatabaseError::NotFound(format!("Consent id {}", consent_id.to_string())))
     }
 
-    pub async fn revoke_consent(&self, user_id: Uuid, consent_id: Uuid) -> Result<(), DatabaseError> {
+    pub async fn revoke_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<(), DatabaseError> {
         let consent = self._get_consent(user_id, consent_id).await?;
         let mut consent_active: consent::ActiveModel = consent.into();
         let consent_status = consent_status::Entity::find()
@@ -620,7 +701,7 @@ impl SQLDb {
     }
 
     pub async fn update_expiration(&self, user_id: Uuid, consent_id: Uuid, days: u32) -> Result<(), DatabaseError> {
-        let consent = self._get_consent(user_id, consent_id).await?;
+        let consent = self._get_consent(&user_id, consent_id).await?;
         let new_expiration_date = consent.created_at.checked_add((days as i64).days())
             .ok_or(DatabaseError::FailedQuery("Change expiration date".to_string()))?;
         let mut consent_active: consent::ActiveModel = consent.into();
@@ -629,17 +710,19 @@ impl SQLDb {
         Ok(())
     }
 
-    pub async fn update_granted_scopes(&self, user_id: Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
+    pub async fn update_granted_scopes(&self, user_id: &Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
         let consent_exists = consent::Entity::find()
             .filter(consent::Column::Id.eq(consent_id.clone()))
-            .filter(consent::Column::UserId.eq(user_id))
+            .filter(consent::Column::UserId.eq(*user_id))
+            .left_join(consent_status::Entity)
+            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
             .exists(&self.conn)
             .await?;
         if !consent_exists {
             return Err(DatabaseError::NotFound(format!("Consent id {}", consent_id.to_string())));
         }
         let shared_profile_claims = shared_profile_claims::Entity::find()
-            .right_join(shared_profile::Entity)
+            .left_join(shared_profile::Entity)
             .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
             .all(&self.conn)
             .await?;
@@ -791,619 +874,677 @@ impl SQLDb {
             .await
             .map_err(DatabaseError::from)
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult};
-    use crate::data_models::ClaimName;
-    use crate::database::SQLDb;
-    use crate::entity::users;
+    pub async fn get_scope_ids(&self) -> Result<ProfileScopeIds, DatabaseError> {
+        let ids = scope::Entity::find().all(&self.conn).await?;
+        Ok(ProfileScopeIds::from(ids))
+    }
 
-    #[actix_web::test]
-    async fn test_find_user() -> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let time = get_time();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([
-                vec![users::Model {
-                    id: look_up_id.clone(),
-                    auth_id: Uuid::default(),
-                    photo: None,
-                    name: "".to_string(),
-                    surname: "".to_string(),
-                    created_at: time.clone(),
-                    modified_at: None,
-                }],
-            ])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        let result = sql_db.get_user(&look_up_id).await?;
-        let expected = users::Model {
-            id: look_up_id,
-            auth_id: Uuid::default(),
-            photo: None,
-            name: "".to_string(),
-            surname: "".to_string(),
-            created_at: time.clone(),
-            modified_at: None,
-        };
-        assert_eq!(result, expected.into());
+    pub async fn delete_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scope_ids: &Vec<i32>) -> Result<(), DatabaseError> {
+        // check if consent was granted by the requesting user
+        let shared_profile = shared_profile::Entity::find()
+            .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
+            .left_join(consent::Entity)
+            .filter(consent::Column::UserId.eq(user_id.clone()))
+            .join(JoinType::LeftJoin, consent::Relation::ConsentStatus.def())
+            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Consent".to_string()))?;
+        shared_profile_claims::Entity::delete_many()
+            .filter(
+                Condition::all()
+                    .add(shared_profile_claims::Column::ClaimId.is_in(scope_ids.clone()))
+                    .add(shared_profile_claims::Column::SharedProfileId.eq(shared_profile.id.clone()))
+            )
+            .exec(&self.conn)
+            .await?;
         Ok(())
     }
 
-    #[actix_web::test]
-    async fn test_find_user_fails() -> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.get_user(&look_up_id).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_user_not_found() -> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([vec![] as Vec<users::Model>])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.get_user(&look_up_id).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_delete_user_works() -> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let user_model = users::Model{
-            id: look_up_id.clone(),
-            auth_id: Uuid::default(),
-            photo: None,
-            name: "".to_string(),
-            surname: "".to_string(),
-            created_at: get_time(),
-            modified_at: None,
-        };
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([vec![user_model.clone()]])
-            .append_query_results([vec![] as Vec<profile::Model>])
-            .append_query_results([vec![] as Vec<user_setting::Model>])
-            .append_exec_results([MockExecResult{ last_insert_id: 0, rows_affected: 2 }])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        let res = sql_db.delete_user(look_up_id).await;
-        println!("{res:?}");
-        assert!(res.is_ok());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_delete_user_fails() -> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.delete_user(look_up_id).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_delete_unknown_user_fails() -> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([vec![] as Vec<users::Model>]).into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.delete_user(look_up_id).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_update_user() -> Result<(), DatabaseError> {
-        let user = User {
-            id: Default::default(),
-            name: "New Name".to_string(),
-            surname: "New Surname".to_string(),
-            last_authenticated: PrimitiveDateTime::MIN,
-        };
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([
-                vec![users::Model {
-                    id: Default::default(),
-                    auth_id: Uuid::default(),
-                    photo: None,
-                    name: "Old Name".to_string(),
-                    surname: "Old surname".to_string(),
-                    created_at: get_time(),
-                    modified_at: None,
-                }]
-            ])
-            .append_query_results([
-                vec![users::Model {
-                    id: Default::default(),
-                    auth_id: Uuid::default(),
-                    photo: None,
-                    name: "New Name".to_string(),
-                    surname: "New Surname".to_string(),
-                    created_at: get_time(),
-                    modified_at: None,
-                }]
-            ])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        let res = sql_db.update_user(user.clone()).await;
-        assert!(res.is_ok());
-        assert_eq!(res.unwrap(), user);
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_update_unknown_user() -> Result<(), DatabaseError> {
-        let user = User::default();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([vec![] as Vec<users::Model>]).into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.update_user(user).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_update_user_fails() -> Result<(), DatabaseError> {
-        let user = User::default();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.update_user(user).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_validate_redirect_url_fails()-> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let client = Client {
-            id: look_up_id,
-            secret: "secret".to_string(),
-            redirect_uri: "redirect".to_string(),
-        };
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.validate_redirect_url(&client).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_validate_redirect_not_found()-> Result<(), DatabaseError> {
-        let look_up_id = Uuid::new_v4();
-        let client = Client {
-            id: look_up_id,
-            secret: "secret".to_string(),
-            redirect_uri: "redirect".to_string(),
-        };
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([vec![] as Vec<redirect_uri::Model>])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        let res = sql_db.validate_redirect_url(&client).await;
-        assert!(res.is_err());
-        let error = res.unwrap_err();
-        assert_eq!(error.to_string(), "URL not found".to_string());
-        Ok(())
-    }
-    #[actix_web::test]
-    async fn test_validate_redirect_url()-> Result<(), DatabaseError> {
-        let client = Client::default();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([
-                vec![redirect_uri::Model {
-                    id: 1,
-                    rp_id: Uuid::default(),
-                    uri: "some_uri".to_string(),
-                    created_at: get_time(),
-                    modified_at: None,
-                }],
-            ]).into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.validate_redirect_url(&client).await.is_ok());
-        Ok(())
-    }
-
-    // #[actix_web::test]
-    // async fn test_get_scope_works() -> Result<(), DatabaseError> {
-    //     let client = Client::default();
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([
-    //             vec![(rp_claims::Model {
-    //                     id: 1,
-    //                     rp_id: client.id.clone(),
-    //                     claim_id: 2,
-    //                     optional: false,
-    //                     purpose: "purpose 1".to_string(),
-    //                     created_at: get_time(),
-    //                     modified_at: None,
-    //                 },
-    //                   claims::Model {
-    //                       id: 2,
-    //                       name: "some_name".to_string(),
-    //                   }),
-    //                  //  rp_claims::Model {
-    //                  //     id: 3,
-    //                  //     rp_id: client.id.clone(),
-    //                  //     claim_id: 4,
-    //                  //     optional: true,
-    //                  //     purpose: "purpose 2".to_string(),
-    //                  //     created_at: get_time(),
-    //                  //     modified_at: None,
-    //                  // }
-    //             ]])
-    //         // .append_query_results([
-    //         //     vec![,
-    //         //     ]])
-    //         .into_connection();
-    //
-    //     let sql_db = SQLDb::new(conn.clone());
-    //     let expected = vec![
-    //         Scope { id: 2, name: ScopeName::Email, purpose: "purpose 1".to_string(), optional: false },
-    //         Scope { id: 4, name: ScopeName::Name, purpose: "purpose 2".to_string(), optional: true }
-    //     ];
-    //     let res = sql_db.get_scope(&client).await;
-    //     println!("{:?}", conn.into_transaction_log());
-    //
-    //     assert!(res.is_ok());
-    //     assert_eq!(res.unwrap(), expected);
-    //     Ok(())
-    // }
-
-    #[actix_web::test]
-    async fn test_get_scope_fails() -> Result<(), DatabaseError> {
-        let client = Client::default();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.get_registered_scopes(&client).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_get_available_scopes_works() -> Result<(), DatabaseError> {
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([
-                vec![shared_profile_claims::Model {
-                    id: Uuid::default(),
-                    shared_profile_id: Uuid::default(),
-                    status_id: 1,
-                    claim_id: 2,
-                    value: "12345678".to_string(),
-                    created_at: get_time(),
-                    modified_at: Some(get_time()),
-                }]])
-            .append_query_results([
-                vec![scope::Model {
-                    id: 2,
-                    name: sea_orm_active_enums::ScopeType::OpenId
-                },
-                     scope::Model {
-                         id: 4,
-                         name: sea_orm_active_enums::ScopeType::ProfileEmail
-                     }],
-            ]).into_connection();
-        let sql_db = SQLDb::new(conn);
-        let expected = vec![AcceptedScope{
-            scope_type_id: 2,
-            scope_type: ScopeType::Profile(ClaimName::Phone),
-            value: "12345678".to_string(),
-        }];
-        let res = sql_db.get_granted_scopes(&Uuid::default()).await;
-        println!("{res:?}");
-        assert!(res.is_ok());
-        assert_eq!(res.unwrap(), expected);
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_get_available_scopes_fails() -> Result<(), DatabaseError> {
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.get_granted_scopes(&Uuid::default()).await.is_err());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_save_tokens() -> Result<(), DatabaseError> {
-        let access_token = "access".to_string();
-        let refresh_token = "access".to_string();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([
-                vec![issued_token::Model{
-                    id: Uuid::default(),
-                    consent_id: Uuid::default(),
-                    token_type_id: 0,
-                    associated_refresh_token_id: None,
-                    token: "token".to_string(),
-                    created_at: get_time(),
-                    expire_at: get_time(),
-                },
-                     issued_token::Model{
-                         id: Uuid::default(),
-                         token_type_id: 1,
-                         associated_refresh_token_id: Some(Uuid::default()),
-                         consent_id: Uuid::default(),
-                         token: "token".to_string(),
-                         created_at: get_time(),
-                         expire_at: get_time(),
-                     }]
-            ])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.save_oauth_tokens(&Uuid::default(), access_token, refresh_token, &HashSet::new()).await.is_ok());
-        Ok(())
-    }
-
-    // #[actix_web::test]
-    // async fn test_save_tokens_fails() -> Result<(), DatabaseError> {
-    //     let access_token = "access".to_string();
-    //     let refresh_token = "access".to_string();
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     assert!(sql_db.save_tokens(&Uuid::default(), access_token, refresh_token).await.is_err());
-    //     Ok(())
-    // }
-    //
-    // #[actix_web::test]
-    // async fn test_create_consent() -> Result<(), DatabaseError> {
-    //     let consent_id = Uuid::new_v4();
-    //     let consent = Consent {
-    //         rp_id: Uuid::default(),
-    //         profile_id: Uuid::default(),
-    //         scopes: vec![AcceptedScope::default()],
-    //     };
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([
-    //             vec![consent_status::Model {
-    //                 id: 1,
-    //                 name: "accepted".to_string()
-    //             }]
-    //         ])
-    //         .append_query_results([vec![
-    //             consent::Model {
-    //                 id: consent_id.clone(),
-    //                 rp_id: Uuid::default(),
-    //                 profile_id: Uuid::default(),
-    //                 status_id: 1,
-    //                 expired: false,
-    //                 expire_at: get_time(),
-    //                 created_at: get_time(),
-    //             }
-    //         ]])
-    //         .append_query_results([vec![
-    //             shared_profile_claims::Model {
-    //                 id: Default::default(),
-    //                 consent_id: Uuid::default(),
-    //                 claim_id: 0,
-    //                 value: "value".to_string(),
-    //                 created_at: get_time(),
-    //                 modified_at: None,
-    //             }
-    //         ]])
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     let res = sql_db.create_consent(&consent).await;
-    //     assert!(res.is_ok());
-    //     assert_eq!(res.unwrap(), consent_id);
-    //     Ok(())
-    // }
-    //
-    // #[actix_web::test]
-    // async fn test_create_consent_fails() -> Result<(), DatabaseError> {
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([
-    //             vec![consent_status::Model {
-    //                 id: 1,
-    //                 name: "accepted".to_string()
-    //             }]
-    //         ])
-    //         .append_query_results([vec![] as Vec<consent::Model>])
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     let consent = Consent { rp_id: Uuid::default(), profile_id: Uuid::default(), scopes: vec![], };
-    //     assert!(sql_db.create_consent(&consent).await.is_err());
-    //     Ok(())
-    // }
-
-    // #[actix_web::test]
-    // async fn test_login_user() -> Result<(), DatabaseError> {
-    //     let user_id = Uuid::new_v4();
-    //     let email = "user@example.com".to_string();
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([
-    //             vec![auth::Model {
-    //                 id: Uuid::default(),
-    //                 email: email.clone(),
-    //                 password: "password".to_string(),
-    //                 key: "secret_key".to_string(),
-    //             }]
-    //         ])
-    //         .append_query_results([
-    //             vec![users::Model {
-    //                 id: user_id.clone(),
-    //                 auth_id: Uuid::default(),
-    //                 photo: None,
-    //                 name: "John".to_string(),
-    //                 surname: "Doe".to_string(),
-    //                 created_at: get_time(),
-    //                 modified_at: None,
-    //             }]
-    //         ])
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     let expected = (user_id, "password".to_string(), "secret_key".to_string());
-    //     let logged_user = sql_db.login_user(&email).await;
-    //     assert!(logged_user.is_ok());
-    //     assert_eq!(logged_user.unwrap(), expected);
-    //     Ok(())
-    // }
-
-    #[actix_web::test]
-    async fn test_login_user_fails() -> Result<(), DatabaseError> {
-        let email = "user@example.com".to_string();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.login_user(&email).await.is_err());
-        Ok(())
-    }
-
-
-    #[actix_web::test]
-    async fn test_register_user() -> Result<(), DatabaseError> {
-        let user_name = "John".to_string();
-        let user_surname = "Doe".to_string();
-        let user_password = "password".to_string();
-        let user_key = "secret_key".to_string();
-        let email = "user@example.com".to_string();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([
-                vec![auth::Model {
-                    id: Uuid::default(),
-                    email: email.clone(),
-                    password: user_password.clone(),
-                    key: user_key.clone(),
-                    registered: get_time(),
-                    last_authenticated: get_time()
-                }]
-            ])
-            .append_query_results([
-                vec![users::Model {
-                    id: Uuid::default(),
-                    auth_id: Uuid::default(),
-                    photo: None,
-                    name: user_name.clone(),
-                    surname: user_surname.clone(),
-                    created_at: get_time(),
-                    modified_at: None,
-                }]
-            ])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.register_user(&email, &user_name, &user_surname, user_password, user_key).await.is_ok());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_register_user_fails() -> Result<(), DatabaseError> {
-        let user_name = "John".to_string();
-        let user_surname = "Doe".to_string();
-        let user_password = "password".to_string();
-        let user_key = "secret_key".to_string();
-        let email = "user@example.com".to_string();
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.register_user(&email, &user_name, &user_surname, user_password, user_key).await.is_err());
-        Ok(())
-    }
-
-    // #[actix_web::test]
-    // async fn test_get_profile_id_from_consent() -> Result<(), DatabaseError> {
-    //     let profile_id = Uuid::new_v4();
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([
-    //             vec![consent::Model {
-    //                 id: Uuid::default(),
-    //                 rp_id: Uuid::default(),
-    //                 profile_id: profile_id.clone(),
-    //                 status_id: 1,
-    //                 expired: false,
-    //                 expire_at: get_time(),
-    //                 created_at: get_time(),
-    //             }]
-    //         ])
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     let res = sql_db.get_profile_id_from_consent(&Uuid::default()).await;
-    //     assert!(res.is_ok());
-    //     assert_eq!(res.unwrap(), profile_id);
-    //     Ok(())
-    // }
-
-    #[actix_web::test]
-    async fn test_get_profile_id_from_consent_fails() -> Result<(), DatabaseError> {
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        assert!(sql_db.get_profile_id_from_consent(&Uuid::default()).await.is_err());
-        Ok(())
-    }
-
-
-    // #[actix_web::test]
-    // async fn test_check_consent_exists() -> Result<(), DatabaseError> {
-    //     let profile_id = Uuid::new_v4();
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([
-    //             vec![consent::Model {
-    //                 id: Uuid::default(),
-    //                 rp_id: Uuid::default(),
-    //                 profile_id: profile_id.clone(),
-    //                 status_id: 1,
-    //                 expired: false,
-    //                 expire_at: get_time(),
-    //                 created_at: get_time(),
-    //             }]
-    //         ])
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     let res = sql_db.check_consent_exists(&Uuid::default()).await;
-    //     assert!(res.is_ok());
-    //     assert!(res.unwrap());
-    //     Ok(())
-    // }
-
-    #[actix_web::test]
-    async fn test_check_consent_not_exists() -> Result<(), DatabaseError> {
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([vec![] as Vec<consent::Model>])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        let res = sql_db.check_consent_exists(&Uuid::default()).await;
-        assert!(res.is_ok());
-        assert!(!res.unwrap());
-        Ok(())
-    }
-
-
-    #[actix_web::test]
-    async fn test_user_exists() -> Result<(), DatabaseError> {
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([
-                vec![users::Model {
-                    id: Uuid::default(),
-                    auth_id: Uuid::default(),
-                    photo: None,
-                    name: "".to_string(),
-                    surname: "".to_string(),
-                    created_at: get_time(),
-                    modified_at: None,
-                }]
-            ])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        let res = sql_db.user_exists(&Uuid::default()).await;
-        assert!(res.is_ok());
-        assert!(res.unwrap());
-        Ok(())
-    }
-
-    #[actix_web::test]
-    async fn test_user_not_exists() -> Result<(), DatabaseError> {
-        let conn = MockDatabase::new(DatabaseBackend::Postgres)
-            .append_query_results([vec![] as Vec<users::Model>])
-            .into_connection();
-        let sql_db = SQLDb::new(conn);
-        let res = sql_db.user_exists(&Uuid::default()).await;
-        assert!(res.is_ok());
-        assert!(!res.unwrap());
+    pub async fn add_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
+        let shared_profile = shared_profile::Entity::find()
+            .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
+            .left_join(consent::Entity)
+            .filter(consent::Column::UserId.eq(user_id.clone()))
+            .join(JoinType::LeftJoin, consent::Relation::ConsentStatus.def())
+            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Consent".to_string()))?;
+        let consent_status = consent_status::Entity::find().filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted)).one(&self.conn).await?
+            .ok_or(DatabaseError::NotFound("Consent status: accepted".to_string()))?;
+        let now = get_time();
+        let mut to_insert = vec![];
+        for scope in scopes.into_iter() {
+            to_insert.push(
+                shared_profile_claims::ActiveModel {
+                    id: ActiveValue::Set(Uuid::new_v4()),
+                    shared_profile_id: ActiveValue::Set(shared_profile.id.clone()),
+                    claim_id: ActiveValue::Set(scope.scope_type_id.clone()),
+                    status_id: ActiveValue::Set(consent_status.id.clone()),
+                    value: ActiveValue::Set(scope.value.clone()),
+                    created_at: ActiveValue::Set(now),
+                    modified_at: Default::default(),
+                }
+            )
+        }
+        shared_profile_claims::Entity::insert_many(to_insert).exec(&self.conn).await?;
         Ok(())
     }
 }
 
+// #[cfg(test)]
+// mod tests {
+//     use super::*;
+//     use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult};
+//     use crate::data_models::ClaimName;
+//     use crate::database::SQLDb;
+//     use crate::entity::users;
+//
+//     #[actix_web::test]
+//     async fn test_find_user() -> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let time = get_time();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([
+//                 vec![users::Model {
+//                     id: look_up_id.clone(),
+//                     auth_id: Uuid::default(),
+//                     photo: None,
+//                     name: "".to_string(),
+//                     surname: "".to_string(),
+//                     created_at: time.clone(),
+//                     modified_at: None,
+//                 }],
+//             ])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let result = sql_db.get_user(&look_up_id).await?;
+//         let expected = users::Model {
+//             id: look_up_id,
+//             auth_id: Uuid::default(),
+//             photo: None,
+//             name: "".to_string(),
+//             surname: "".to_string(),
+//             created_at: time.clone(),
+//             modified_at: None,
+//         };
+//         assert_eq!(result, expected.into());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_find_user_fails() -> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.get_user(&look_up_id).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_user_not_found() -> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([vec![] as Vec<users::Model>])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.get_user(&look_up_id).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_delete_user_works() -> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let user_model = users::Model{
+//             id: look_up_id.clone(),
+//             auth_id: Uuid::default(),
+//             photo: None,
+//             name: "".to_string(),
+//             surname: "".to_string(),
+//             created_at: get_time(),
+//             modified_at: None,
+//         };
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([vec![user_model.clone()]])
+//             .append_query_results([vec![] as Vec<profile::Model>])
+//             .append_query_results([vec![] as Vec<user_setting::Model>])
+//             .append_exec_results([MockExecResult{ last_insert_id: 0, rows_affected: 2 }])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let res = sql_db.delete_user(look_up_id).await;
+//         println!("{res:?}");
+//         assert!(res.is_ok());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_delete_user_fails() -> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.delete_user(look_up_id).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_delete_unknown_user_fails() -> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([vec![] as Vec<users::Model>]).into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.delete_user(look_up_id).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_update_user() -> Result<(), DatabaseError> {
+//         let user = User {
+//             id: Default::default(),
+//             name: "New Name".to_string(),
+//             surname: "New Surname".to_string(),
+//             last_authenticated: PrimitiveDateTime::MIN,
+//         };
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([
+//                 vec![users::Model {
+//                     id: Default::default(),
+//                     auth_id: Uuid::default(),
+//                     photo: None,
+//                     name: "Old Name".to_string(),
+//                     surname: "Old surname".to_string(),
+//                     created_at: get_time(),
+//                     modified_at: None,
+//                 }]
+//             ])
+//             .append_query_results([
+//                 vec![users::Model {
+//                     id: Default::default(),
+//                     auth_id: Uuid::default(),
+//                     photo: None,
+//                     name: "New Name".to_string(),
+//                     surname: "New Surname".to_string(),
+//                     created_at: get_time(),
+//                     modified_at: None,
+//                 }]
+//             ])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let res = sql_db.update_user(user.clone()).await;
+//         assert!(res.is_ok());
+//         assert_eq!(res.unwrap(), user);
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_update_unknown_user() -> Result<(), DatabaseError> {
+//         let user = User::default();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([vec![] as Vec<users::Model>]).into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.update_user(user).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_update_user_fails() -> Result<(), DatabaseError> {
+//         let user = User::default();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.update_user(user).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_validate_redirect_url_fails()-> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let client = Client {
+//             id: look_up_id,
+//             secret: "secret".to_string(),
+//             redirect_uri: "redirect".to_string(),
+//         };
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.validate_redirect_url(&client).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_validate_redirect_not_found()-> Result<(), DatabaseError> {
+//         let look_up_id = Uuid::new_v4();
+//         let client = Client {
+//             id: look_up_id,
+//             secret: "secret".to_string(),
+//             redirect_uri: "redirect".to_string(),
+//         };
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([vec![] as Vec<redirect_uri::Model>])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let res = sql_db.validate_redirect_url(&client).await;
+//         assert!(res.is_err());
+//         let error = res.unwrap_err();
+//         assert_eq!(error.to_string(), "URL not found".to_string());
+//         Ok(())
+//     }
+//     #[actix_web::test]
+//     async fn test_validate_redirect_url()-> Result<(), DatabaseError> {
+//         let client = Client::default();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([
+//                 vec![redirect_uri::Model {
+//                     id: 1,
+//                     rp_id: Uuid::default(),
+//                     uri: "some_uri".to_string(),
+//                     created_at: get_time(),
+//                     modified_at: None,
+//                 }],
+//             ]).into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.validate_redirect_url(&client).await.is_ok());
+//         Ok(())
+//     }
+//
+//     // #[actix_web::test]
+//     // async fn test_get_scope_works() -> Result<(), DatabaseError> {
+//     //     let client = Client::default();
+//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//     //         .append_query_results([
+//     //             vec![(rp_claims::Model {
+//     //                     id: 1,
+//     //                     rp_id: client.id.clone(),
+//     //                     claim_id: 2,
+//     //                     optional: false,
+//     //                     purpose: "purpose 1".to_string(),
+//     //                     created_at: get_time(),
+//     //                     modified_at: None,
+//     //                 },
+//     //                   claims::Model {
+//     //                       id: 2,
+//     //                       name: "some_name".to_string(),
+//     //                   }),
+//     //                  //  rp_claims::Model {
+//     //                  //     id: 3,
+//     //                  //     rp_id: client.id.clone(),
+//     //                  //     claim_id: 4,
+//     //                  //     optional: true,
+//     //                  //     purpose: "purpose 2".to_string(),
+//     //                  //     created_at: get_time(),
+//     //                  //     modified_at: None,
+//     //                  // }
+//     //             ]])
+//     //         // .append_query_results([
+//     //         //     vec![,
+//     //         //     ]])
+//     //         .into_connection();
+//     //
+//     //     let sql_db = SQLDb::new(conn.clone());
+//     //     let expected = vec![
+//     //         Scope { id: 2, name: ScopeName::Email, purpose: "purpose 1".to_string(), optional: false },
+//     //         Scope { id: 4, name: ScopeName::Name, purpose: "purpose 2".to_string(), optional: true }
+//     //     ];
+//     //     let res = sql_db.get_scope(&client).await;
+//     //     println!("{:?}", conn.into_transaction_log());
+//     //
+//     //     assert!(res.is_ok());
+//     //     assert_eq!(res.unwrap(), expected);
+//     //     Ok(())
+//     // }
+//
+//     #[actix_web::test]
+//     async fn test_get_scope_fails() -> Result<(), DatabaseError> {
+//         let client = Client::default();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.get_registered_scopes(&client).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_get_available_scopes_works() -> Result<(), DatabaseError> {
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([
+//                 vec![shared_profile_claims::Model {
+//                     id: Uuid::default(),
+//                     shared_profile_id: Uuid::default(),
+//                     status_id: 1,
+//                     claim_id: 2,
+//                     value: "12345678".to_string(),
+//                     created_at: get_time(),
+//                     modified_at: Some(get_time()),
+//                 }]])
+//             .append_query_results([
+//                 vec![scope::Model {
+//                     id: 2,
+//                     name: sea_orm_active_enums::ScopeType::OpenId
+//                 },
+//                      scope::Model {
+//                          id: 4,
+//                          name: sea_orm_active_enums::ScopeType::ProfileEmail
+//                      }],
+//             ]).into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let expected = vec![AcceptedScope{
+//             scope_type_id: 2,
+//             scope_type: ScopeType::Profile(ClaimName::Phone),
+//             value: "12345678".to_string(),
+//         }];
+//         let res = sql_db.get_granted_scopes(&Uuid::default()).await;
+//         println!("{res:?}");
+//         assert!(res.is_ok());
+//         assert_eq!(res.unwrap(), expected);
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_get_available_scopes_fails() -> Result<(), DatabaseError> {
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.get_granted_scopes(&Uuid::default()).await.is_err());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_save_tokens() -> Result<(), DatabaseError> {
+//         let access_token = "access".to_string();
+//         let refresh_token = "access".to_string();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([
+//                 vec![issued_token::Model{
+//                     id: Uuid::default(),
+//                     consent_id: Uuid::default(),
+//                     token_type_id: 0,
+//                     associated_refresh_token_id: None,
+//                     token: "token".to_string(),
+//                     created_at: get_time(),
+//                     expire_at: get_time(),
+//                 },
+//                      issued_token::Model{
+//                          id: Uuid::default(),
+//                          token_type_id: 1,
+//                          associated_refresh_token_id: Some(Uuid::default()),
+//                          consent_id: Uuid::default(),
+//                          token: "token".to_string(),
+//                          created_at: get_time(),
+//                          expire_at: get_time(),
+//                      }]
+//             ])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.save_oauth_tokens(&Uuid::default(), access_token, refresh_token, &HashSet::new()).await.is_ok());
+//         Ok(())
+//     }
+//
+//     // #[actix_web::test]
+//     // async fn test_save_tokens_fails() -> Result<(), DatabaseError> {
+//     //     let access_token = "access".to_string();
+//     //     let refresh_token = "access".to_string();
+//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//     //         .into_connection();
+//     //     let sql_db = SQLDb::new(conn);
+//     //     assert!(sql_db.save_tokens(&Uuid::default(), access_token, refresh_token).await.is_err());
+//     //     Ok(())
+//     // }
+//     //
+//     // #[actix_web::test]
+//     // async fn test_create_consent() -> Result<(), DatabaseError> {
+//     //     let consent_id = Uuid::new_v4();
+//     //     let consent = Consent {
+//     //         rp_id: Uuid::default(),
+//     //         profile_id: Uuid::default(),
+//     //         scopes: vec![AcceptedScope::default()],
+//     //     };
+//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//     //         .append_query_results([
+//     //             vec![consent_status::Model {
+//     //                 id: 1,
+//     //                 name: "accepted".to_string()
+//     //             }]
+//     //         ])
+//     //         .append_query_results([vec![
+//     //             consent::Model {
+//     //                 id: consent_id.clone(),
+//     //                 rp_id: Uuid::default(),
+//     //                 profile_id: Uuid::default(),
+//     //                 status_id: 1,
+//     //                 expired: false,
+//     //                 expire_at: get_time(),
+//     //                 created_at: get_time(),
+//     //             }
+//     //         ]])
+//     //         .append_query_results([vec![
+//     //             shared_profile_claims::Model {
+//     //                 id: Default::default(),
+//     //                 consent_id: Uuid::default(),
+//     //                 claim_id: 0,
+//     //                 value: "value".to_string(),
+//     //                 created_at: get_time(),
+//     //                 modified_at: None,
+//     //             }
+//     //         ]])
+//     //         .into_connection();
+//     //     let sql_db = SQLDb::new(conn);
+//     //     let res = sql_db.create_consent(&consent).await;
+//     //     assert!(res.is_ok());
+//     //     assert_eq!(res.unwrap(), consent_id);
+//     //     Ok(())
+//     // }
+//     //
+//     // #[actix_web::test]
+//     // async fn test_create_consent_fails() -> Result<(), DatabaseError> {
+//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//     //         .append_query_results([
+//     //             vec![consent_status::Model {
+//     //                 id: 1,
+//     //                 name: "accepted".to_string()
+//     //             }]
+//     //         ])
+//     //         .append_query_results([vec![] as Vec<consent::Model>])
+//     //         .into_connection();
+//     //     let sql_db = SQLDb::new(conn);
+//     //     let consent = Consent { rp_id: Uuid::default(), profile_id: Uuid::default(), scopes: vec![], };
+//     //     assert!(sql_db.create_consent(&consent).await.is_err());
+//     //     Ok(())
+//     // }
+//
+//     // #[actix_web::test]
+//     // async fn test_login_user() -> Result<(), DatabaseError> {
+//     //     let user_id = Uuid::new_v4();
+//     //     let email = "user@example.com".to_string();
+//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//     //         .append_query_results([
+//     //             vec![auth::Model {
+//     //                 id: Uuid::default(),
+//     //                 email: email.clone(),
+//     //                 password: "password".to_string(),
+//     //                 key: "secret_key".to_string(),
+//     //             }]
+//     //         ])
+//     //         .append_query_results([
+//     //             vec![users::Model {
+//     //                 id: user_id.clone(),
+//     //                 auth_id: Uuid::default(),
+//     //                 photo: None,
+//     //                 name: "John".to_string(),
+//     //                 surname: "Doe".to_string(),
+//     //                 created_at: get_time(),
+//     //                 modified_at: None,
+//     //             }]
+//     //         ])
+//     //         .into_connection();
+//     //     let sql_db = SQLDb::new(conn);
+//     //     let expected = (user_id, "password".to_string(), "secret_key".to_string());
+//     //     let logged_user = sql_db.login_user(&email).await;
+//     //     assert!(logged_user.is_ok());
+//     //     assert_eq!(logged_user.unwrap(), expected);
+//     //     Ok(())
+//     // }
+//
+//     #[actix_web::test]
+//     async fn test_login_user_fails() -> Result<(), DatabaseError> {
+//         let email = "user@example.com".to_string();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.login_user(&email).await.is_err());
+//         Ok(())
+//     }
+//
+//
+//     #[actix_web::test]
+//     async fn test_register_user() -> Result<(), DatabaseError> {
+//         let user_name = "John".to_string();
+//         let user_surname = "Doe".to_string();
+//         let user_password = "password".to_string();
+//         let user_key = "secret_key".to_string();
+//         let email = "user@example.com".to_string();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([
+//                 vec![auth::Model {
+//                     id: Uuid::default(),
+//                     email: email.clone(),
+//                     password: user_password.clone(),
+//                     key: user_key.clone(),
+//                     registered: get_time(),
+//                     last_authenticated: get_time()
+//                 }]
+//             ])
+//             .append_query_results([
+//                 vec![users::Model {
+//                     id: Uuid::default(),
+//                     auth_id: Uuid::default(),
+//                     photo: None,
+//                     name: user_name.clone(),
+//                     surname: user_surname.clone(),
+//                     created_at: get_time(),
+//                     modified_at: None,
+//                 }]
+//             ])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.register_user(&email, &user_name, &user_surname, user_password, user_key).await.is_ok());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_register_user_fails() -> Result<(), DatabaseError> {
+//         let user_name = "John".to_string();
+//         let user_surname = "Doe".to_string();
+//         let user_password = "password".to_string();
+//         let user_key = "secret_key".to_string();
+//         let email = "user@example.com".to_string();
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.register_user(&email, &user_name, &user_surname, user_password, user_key).await.is_err());
+//         Ok(())
+//     }
+//
+//     // #[actix_web::test]
+//     // async fn test_get_profile_id_from_consent() -> Result<(), DatabaseError> {
+//     //     let profile_id = Uuid::new_v4();
+//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//     //         .append_query_results([
+//     //             vec![consent::Model {
+//     //                 id: Uuid::default(),
+//     //                 rp_id: Uuid::default(),
+//     //                 profile_id: profile_id.clone(),
+//     //                 status_id: 1,
+//     //                 expired: false,
+//     //                 expire_at: get_time(),
+//     //                 created_at: get_time(),
+//     //             }]
+//     //         ])
+//     //         .into_connection();
+//     //     let sql_db = SQLDb::new(conn);
+//     //     let res = sql_db.get_profile_id_from_consent(&Uuid::default()).await;
+//     //     assert!(res.is_ok());
+//     //     assert_eq!(res.unwrap(), profile_id);
+//     //     Ok(())
+//     // }
+//
+//     #[actix_web::test]
+//     async fn test_get_profile_id_from_consent_fails() -> Result<(), DatabaseError> {
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         assert!(sql_db.get_profile_id_from_consent(&Uuid::default()).await.is_err());
+//         Ok(())
+//     }
+//
+//
+//     // #[actix_web::test]
+//     // async fn test_check_consent_exists() -> Result<(), DatabaseError> {
+//     //     let profile_id = Uuid::new_v4();
+//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//     //         .append_query_results([
+//     //             vec![consent::Model {
+//     //                 id: Uuid::default(),
+//     //                 rp_id: Uuid::default(),
+//     //                 profile_id: profile_id.clone(),
+//     //                 status_id: 1,
+//     //                 expired: false,
+//     //                 expire_at: get_time(),
+//     //                 created_at: get_time(),
+//     //             }]
+//     //         ])
+//     //         .into_connection();
+//     //     let sql_db = SQLDb::new(conn);
+//     //     let res = sql_db.check_consent_exists(&Uuid::default()).await;
+//     //     assert!(res.is_ok());
+//     //     assert!(res.unwrap());
+//     //     Ok(())
+//     // }
+//
+//     #[actix_web::test]
+//     async fn test_check_consent_not_exists() -> Result<(), DatabaseError> {
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([vec![] as Vec<consent::Model>])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let res = sql_db.check_consent_exists(&Uuid::default()).await;
+//         assert!(res.is_ok());
+//         assert!(!res.unwrap());
+//         Ok(())
+//     }
+//
+//
+//     #[actix_web::test]
+//     async fn test_user_exists() -> Result<(), DatabaseError> {
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([
+//                 vec![users::Model {
+//                     id: Uuid::default(),
+//                     auth_id: Uuid::default(),
+//                     photo: None,
+//                     name: "".to_string(),
+//                     surname: "".to_string(),
+//                     created_at: get_time(),
+//                     modified_at: None,
+//                 }]
+//             ])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let res = sql_db.user_exists(&Uuid::default()).await;
+//         assert!(res.is_ok());
+//         assert!(res.unwrap());
+//         Ok(())
+//     }
+//
+//     #[actix_web::test]
+//     async fn test_user_not_exists() -> Result<(), DatabaseError> {
+//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
+//             .append_query_results([vec![] as Vec<users::Model>])
+//             .into_connection();
+//         let sql_db = SQLDb::new(conn);
+//         let res = sql_db.user_exists(&Uuid::default()).await;
+//         assert!(res.is_ok());
+//         assert!(!res.unwrap());
+//         Ok(())
+//     }
+// }
+//

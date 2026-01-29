@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 use crate::database::postgres::partial_models::RelyingPartyPartialModel;
-use crate::entity::relying_party;
+use entity::relying_party;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub struct RelyingPartyUserBrief {

@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::data_models::{AcceptedScope, Client};
 use crate::data_models::scope::{ScopeType, SsoClaims};
 use crate::data_models::utils::{transform_scopes, unify_scopes};
-use crate::entity::sea_orm_active_enums::IssuedTokenType;
+use entity::sea_orm_active_enums::IssuedTokenType;
 use crate::errors::{SSOError, StateError};
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
@@ -88,6 +88,18 @@ pub enum TokenType {
     Refresh,
     ID
 }
+
+
+impl From<TokenType> for entity::sea_orm_active_enums::IssuedTokenType {
+    fn from(value: TokenType) -> Self {
+        match value {
+            TokenType::Access => entity::sea_orm_active_enums::IssuedTokenType::Access,
+            TokenType::Refresh => entity::sea_orm_active_enums::IssuedTokenType::Refresh,
+            TokenType::ID => entity::sea_orm_active_enums::IssuedTokenType::ID,
+        }
+    }
+}
+
 
 impl Display for TokenType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

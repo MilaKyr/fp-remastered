@@ -3,16 +3,18 @@ use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use crate::entity::sea_orm_active_enums::ScopeType;
+use entity::sea_orm_active_enums::ScopeType;
 use crate::errors::SSOError;
 
-#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Copy, Clone, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Copy, ToSchema, Default)]
 pub enum ClaimName {
     #[default]
     #[serde(alias = "photo")]
     Photo,
     #[serde(alias = "title")]
     Title,
+    #[serde(alias = "gender")]
+    Gender,
     #[serde(alias = "name")]
     Name,
     #[serde(alias = "surname")]
@@ -23,6 +25,8 @@ pub enum ClaimName {
     DateOfBirth,
     #[serde(alias = "company")]
     Company,
+    #[serde(alias = "username")]
+    Username,
     #[serde(alias = "email")]
     Email,
     #[serde(alias = "address")]
@@ -30,6 +34,32 @@ pub enum ClaimName {
     #[serde(alias = "phone")]
     Phone
 }
+
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, ToSchema, Default)]
+pub struct Address {
+    pub country: String,
+    pub city: String,
+    pub street: String,
+    pub street_number: String,
+}
+
+
+#[derive(Serialize, Deserialize, Clone, Debug, ToSchema, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum ClaimValue {
+    String(String),
+    Address(Address),
+}
+
+impl Display for ClaimValue {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            ClaimValue::String(val) => write!(f, "{val}"),
+            ClaimValue::Address(address) => write!(f, "{}", serde_json::to_string(address).unwrap_or_default()),
+        }
+    }
+}
+
 
 impl Display for ClaimName {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -44,6 +74,8 @@ impl Display for ClaimName {
             ClaimName::Company => write!(f, "company"),
             ClaimName::DateOfBirth => write!(f, "date_of_birth"),
             ClaimName::Address => write!(f, "address"),
+            ClaimName::Username => write!(f, "username"),
+            ClaimName::Gender => write!(f, "gender"),
         }
     }
 }
@@ -63,6 +95,8 @@ impl FromStr for ClaimName {
             "company" => Ok(ClaimName::Company),
             "date_of_birth" => Ok(ClaimName::DateOfBirth),
             "address" => Ok(ClaimName::Address),
+            "gender" => Ok(ClaimName::Gender),
+            "username" => Ok(ClaimName::Username),
             _ => Err(SSOError::InvalidScope)
         }
     }
@@ -83,7 +117,28 @@ impl TryFrom<&ScopeType> for ClaimName {
             ScopeType::ProfileEmail => Ok(ClaimName::Email),
             ScopeType::ProfileAddress => Ok(ClaimName::Address),
             ScopeType::ProfilePhone => Ok(ClaimName::Phone),
+            ScopeType::ProfileGender => Ok(ClaimName::Gender),
+            ScopeType::ProfileUsername => Ok(ClaimName::Username),
             _ => Err(SSOError::InvalidScope)
+        }
+    }
+}
+
+impl From<&ClaimName> for ScopeType {
+    fn from(value: &ClaimName) -> Self {
+        match value {
+            ClaimName::Photo => ScopeType::ProfilePhoto,
+            ClaimName::Title => ScopeType::ProfileTitle,
+            ClaimName::Gender => ScopeType::ProfileGender,
+            ClaimName::Name => ScopeType::ProfileName,
+            ClaimName::Surname => ScopeType::ProfileSurname,
+            ClaimName::Occupation => ScopeType::ProfileOccupation,
+            ClaimName::DateOfBirth => ScopeType::ProfileDateOfBirth,
+            ClaimName::Company => ScopeType::ProfileCompany,
+            ClaimName::Username => ScopeType::ProfileUsername,
+            ClaimName::Email => ScopeType::ProfileEmail,
+            ClaimName::Address => ScopeType::ProfileAddress,
+            ClaimName::Phone => ScopeType::ProfilePhone,
         }
     }
 }

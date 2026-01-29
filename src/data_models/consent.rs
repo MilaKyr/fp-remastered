@@ -1,10 +1,10 @@
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use crate::data_models::{RelyingPartyUserBrief, SharedProfileWithOriginal};
 use crate::data_models::scope::ScopeType;
-use crate::entity::shared_profile_claims;
+use entity::shared_profile_claims;
 use crate::errors::DatabaseError;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
@@ -15,27 +15,25 @@ pub enum ConsentStatus {
     Revoked
 }
 
-impl From<crate::entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
-    fn from(value: crate::entity::sea_orm_active_enums::ConsentStatus) -> Self {
+
+impl From<&entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
+    fn from(value: &entity::sea_orm_active_enums::ConsentStatus) -> Self {
         match value {
-            crate::entity::sea_orm_active_enums::ConsentStatus::Accepted => ConsentStatus::Accepted,
-            crate::entity::sea_orm_active_enums::ConsentStatus::Denied => ConsentStatus::Denied,
-            crate::entity::sea_orm_active_enums::ConsentStatus::Revoked => ConsentStatus::Revoked,
+            entity::sea_orm_active_enums::ConsentStatus::Accepted => ConsentStatus::Accepted,
+            entity::sea_orm_active_enums::ConsentStatus::Denied => ConsentStatus::Denied,
+            entity::sea_orm_active_enums::ConsentStatus::Revoked => ConsentStatus::Revoked,
         }
     }
 }
 
-impl From<&crate::entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
-    fn from(value: &crate::entity::sea_orm_active_enums::ConsentStatus) -> Self {
-        match value {
-            crate::entity::sea_orm_active_enums::ConsentStatus::Accepted => ConsentStatus::Accepted,
-            crate::entity::sea_orm_active_enums::ConsentStatus::Denied => ConsentStatus::Denied,
-            crate::entity::sea_orm_active_enums::ConsentStatus::Revoked => ConsentStatus::Revoked,
-        }
+
+impl From<entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
+    fn from(value: entity::sea_orm_active_enums::ConsentStatus) -> Self {
+        (&value).into()
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug,  PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct AcceptedScope {
     pub scope_type_id: i32,
     pub scope_type: ScopeType,
@@ -75,8 +73,25 @@ pub struct ConsentFull {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ConsentItem {
+    pub id: Uuid,
+    pub status: ConsentStatus,
+    pub relying_party: RelyingPartyUserBrief,
+    pub created_at: PrimitiveDateTime,
+    pub expires_at: PrimitiveDateTime,
+    pub shared_profile_id: Uuid,
+    pub original_profile_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ExpireAfter {
     pub days: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct SharedProfileUpdate {
+    pub consent_id: Uuid,
+    pub rp_key: String,
 }
 
 

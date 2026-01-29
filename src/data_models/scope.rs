@@ -4,12 +4,12 @@ use std::str::FromStr;
 use sea_orm::FromQueryResult;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use entity::scope::Model;
 use crate::data_models::AcceptedScope;
 use crate::data_models::claim::ClaimName;
-use crate::entity;
 use crate::errors::{DatabaseError, SSOError};
 
-#[derive(Serialize, Deserialize, Copy, Debug, Eq, PartialEq, Clone, ToSchema, Hash)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy, ToSchema, Hash)]
 pub enum ScopeType {
     OpenId,
     Profile(ClaimName),
@@ -41,6 +41,27 @@ impl Display for ScopeType {
     }
 }
 
+impl From<ScopeType> for entity::sea_orm_active_enums::ScopeType {
+    fn from(value: ScopeType) -> Self {
+        match value {
+            ScopeType::OpenId => entity::sea_orm_active_enums::ScopeType::OpenId,
+            ScopeType::OfflineAccess => entity::sea_orm_active_enums::ScopeType::OfflineAccess,
+            ScopeType::Profile(ClaimName::Photo) => entity::sea_orm_active_enums::ScopeType::ProfilePhoto,
+            ScopeType::Profile(ClaimName::Name) => entity::sea_orm_active_enums::ScopeType::ProfileName,
+            ScopeType::Profile(ClaimName::Surname) => entity::sea_orm_active_enums::ScopeType::ProfileSurname,
+            ScopeType::Profile(ClaimName::Title) => entity::sea_orm_active_enums::ScopeType::ProfileTitle,
+            ScopeType::Profile(ClaimName::Occupation) => entity::sea_orm_active_enums::ScopeType::ProfileOccupation,
+            ScopeType::Profile(ClaimName::Company) => entity::sea_orm_active_enums::ScopeType::ProfileCompany,
+            ScopeType::Profile(ClaimName::DateOfBirth) => entity::sea_orm_active_enums::ScopeType::ProfileDateOfBirth,
+            ScopeType::Profile(ClaimName::Phone) => entity::sea_orm_active_enums::ScopeType::ProfilePhone,
+            ScopeType::Profile(ClaimName::Email) => entity::sea_orm_active_enums::ScopeType::ProfileEmail,
+            ScopeType::Profile(ClaimName::Address) => entity::sea_orm_active_enums::ScopeType::ProfileAddress,
+            ScopeType::Profile(ClaimName::Gender) => entity::sea_orm_active_enums::ScopeType::ProfileGender,
+            ScopeType::Profile(ClaimName::Username) => entity::sea_orm_active_enums::ScopeType::ProfileUsername,
+            ScopeType::AuthTime => entity::sea_orm_active_enums::ScopeType::AuthTime,
+        }
+    }
+}
 
 impl From<&entity::sea_orm_active_enums::ScopeType> for ScopeType {
     fn from(value: &entity::sea_orm_active_enums::ScopeType) -> Self {
@@ -57,6 +78,8 @@ impl From<&entity::sea_orm_active_enums::ScopeType> for ScopeType {
             entity::sea_orm_active_enums::ScopeType::ProfileEmail => ScopeType::Profile(ClaimName::Email),
             entity::sea_orm_active_enums::ScopeType::ProfileAddress => ScopeType::Profile(ClaimName::Address),
             entity::sea_orm_active_enums::ScopeType::ProfilePhone => ScopeType::Profile(ClaimName::Phone),
+            entity::sea_orm_active_enums::ScopeType::ProfileGender => ScopeType::Profile(ClaimName::Gender),
+            entity::sea_orm_active_enums::ScopeType::ProfileUsername => ScopeType::Profile(ClaimName::Username),
             entity::sea_orm_active_enums::ScopeType::AuthTime => ScopeType::AuthTime,
         }
     }
@@ -67,6 +90,7 @@ impl From<entity::sea_orm_active_enums::ScopeType> for ScopeType {
         ScopeType::from(&value)
     }
 }
+
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema)]
 pub struct RegisteredScope {
     pub scope_type_id: i32,
@@ -150,6 +174,52 @@ impl SsoClaims {
             }
         }
         sso_scope
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+pub struct ProfileScopeIds {
+    pub photo: i32,
+    pub title: i32,
+    pub gender: i32,
+    pub name: i32,
+    pub surname: i32,
+    pub occupation: i32,
+    pub date_of_birth: i32,
+    pub company: i32,
+    pub username: i32,
+    pub email: i32,
+    pub address: i32,
+    pub phone: i32,
+    pub open_id: i32,
+    pub auth_time: i32,
+    pub offline_access: i32,
+
+}
+
+impl From<Vec<Model>> for ProfileScopeIds {
+    fn from(value: Vec<Model>) -> Self {
+        let mut out = Self::default();
+        for model in value.iter() {
+            match model.name {
+                entity::sea_orm_active_enums::ScopeType::ProfileName => out.name = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileTitle => out.title = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfilePhoto => out.photo = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileSurname => out.surname = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileOccupation => out.occupation = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileDateOfBirth => out.date_of_birth = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileCompany => out.company = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileEmail => out.email = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileAddress => out.address = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfilePhone => out.phone = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileUsername => out.username = model.id,
+                entity::sea_orm_active_enums::ScopeType::ProfileGender => out.gender = model.id,
+                entity::sea_orm_active_enums::ScopeType::OpenId => out.open_id = model.id,
+                entity::sea_orm_active_enums::ScopeType::AuthTime => out.auth_time = model.id,
+                entity::sea_orm_active_enums::ScopeType::OfflineAccess => out.offline_access = model.id,
+            }
+        }
+        out
     }
 }
 

@@ -1,10 +1,10 @@
 use actix_session::Session;
-use actix_web::{get, post, HttpResponse, Responder};
+use actix_web::{get, post, HttpRequest, HttpResponse, Responder};
 use actix_web::cookie::{Cookie, SameSite};
 use actix_web::web::{Data, Json};
 use time::Duration;
 use crate::errors::{ApiError, StateError};
-use crate::jwt::generate_user_jwt;
+use crate::jwt::{decode_token, generate_user_jwt, is_valid};
 use crate::routes::{LoginCredentials, RegistrationCredentials};
 use crate::state::AppState;
 
@@ -20,6 +20,7 @@ use crate::state::AppState;
 )]
 #[post("/login")]
 pub async fn login(payload: Json<LoginCredentials>, state: Data<AppState>,) -> Result<HttpResponse, ApiError> {
+    println!("here");
     let (user_id, key) = state.login_user(&payload.into_inner()).await?;
     let jwt = generate_user_jwt(user_id).map_err(|err|  <StateError as Into<ApiError>>::into(StateError::JwtError(err)))?;
     let cookie = Cookie::build("token", jwt)
@@ -36,6 +37,16 @@ pub async fn login(payload: Json<LoginCredentials>, state: Data<AppState>,) -> R
     )
 }
 
+#[get("/whoami")]
+pub async fn who_am_i(req: HttpRequest, state: Data<AppState>) -> Result<impl Responder, ApiError> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        let me = state.get_user(user_token.claims.user_id()).await.map_err(|_| ApiError::Unauthorized)?;
+        return Ok(Json(me))
+    }
+    Err(ApiError::Unauthorized.into())
+}
 
 #[utoipa::path(
     post,

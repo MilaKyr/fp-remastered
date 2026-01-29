@@ -1,9 +1,10 @@
 use actix_session::Session;
-use actix_web::{delete, get, patch, post, put, HttpResponse, Responder};
+use actix_web::{delete, get, patch, post, HttpRequest, HttpResponse, Responder};
 use actix_web::web::{Data, Json, Path};
 use uuid::Uuid;
 use crate::data_models::{AcceptedScope, Consent, ExpireAfter};
 use crate::errors::ApiError;
+use crate::jwt::{decode_token, is_valid};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 
@@ -45,6 +46,27 @@ pub async fn get_consent(consent_id: Path<Uuid>, state: Data<AppState>, session:
 }
 
 #[utoipa::path(
+    get,
+    path = "consents",
+    tag="Consent",
+    context_path = "api/",
+    params(("user_id" = Uuid, Cookie,)),
+    responses(
+        (status = 200, description = "Get consents", body = Vec<ConsentItem>)
+    )
+)]
+#[get("/consents")]
+pub async fn get_consents_for(state: Data<AppState>, req: HttpRequest,) -> actix_web::Result<impl Responder, ApiError> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        let consent = state.get_consents_for(user_token.claims.user_id()).await.map_err(|err| Into::<ApiError>::into(err))?;
+        return Ok(Json(consent))
+    }
+    Err(ApiError::Unauthorized.into())
+}
+
+#[utoipa::path(
     delete,
     path = "consent/{consent_id}",
     tag="Consent",
@@ -56,10 +78,14 @@ pub async fn get_consent(consent_id: Path<Uuid>, state: Data<AppState>, session:
     )
 )]
 #[delete("/{consent_id}")]
-pub async fn revoke_consent(consent_id: Path<Uuid>, state: Data<AppState>, session: Session) -> actix_web::Result<HttpResponse, ApiError> {
-    let user_id = verify_user(&session, &state).await?;
-    state.revoke_consent(user_id, consent_id.into_inner()).await.map_err(|err| Into::<ApiError>::into(err))?;
-    Ok(HttpResponse::Ok().finish())
+pub async fn revoke_consent(consent_id: Path<Uuid>, state: Data<AppState>, req: HttpRequest) -> actix_web::Result<(), ApiError> {
+    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
+    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
+    if is_valid(&user_token.claims) {
+        state.revoke_consent(user_token.claims.user_id(), consent_id.into_inner()).await.map_err(|err| Into::<ApiError>::into(err))?;
+        return Ok(())
+    }
+    Err(ApiError::Unauthorized.into())
 }
 
 #[utoipa::path(
@@ -94,24 +120,7 @@ pub async fn change_expiration(consent_id: Path<Uuid>, payload: Json<ExpireAfter
 #[patch("/shared/{consent_id}")]
 pub async fn partial_edit_shared_claims(consent_id: Path<Uuid>, payload: Json<Vec<AcceptedScope>>, state: Data<AppState>, session: Session) -> actix_web::Result<HttpResponse, ApiError> {
     let user_id = verify_user(&session, &state).await?;
-    state.edit_shared_claims(user_id, consent_id.into_inner(), payload.into_inner()).await.map_err(|err| Into::<ApiError>::into(err))?;
+    state.update_shared_claims(&user_id, consent_id.into_inner(), payload.into_inner()).await.map_err(|err| Into::<ApiError>::into(err))?;
     Ok(HttpResponse::Ok().finish())
 }
 
-#[utoipa::path(
-    put,
-    path = "consent/shared/{consent_id}",
-    tag="Consent",
-    context_path = "api/",
-    params(("consent_id" = Uuid, Query,),
-            ("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Edit details of shared profile")
-    )
-)]
-#[put("/shared/{consent_id}")]
-pub async fn edit_shared_claims(consent_id: Path<Uuid>, payload: Json<Vec<AcceptedScope>>, state: Data<AppState>, session: Session) -> actix_web::Result<HttpResponse, ApiError> {
-    let user_id = verify_user(&session, &state).await?;
-    state.edit_shared_claims(user_id, consent_id.into_inner(), payload.into_inner()).await.map_err(|err| Into::<ApiError>::into(err))?;
-    Ok(HttpResponse::Ok().finish())
-}

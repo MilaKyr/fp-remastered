@@ -4,12 +4,12 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
-use crate::data_models::{ClaimName, ScopeType};
-use crate::database::postgres::partial_models::{SharedProfileClaimsPartialModel, ProfileClaimsPartialModel};
-use crate::entity::{profile, profile_claim};
-use crate::errors::DatabaseError;
+use crate::data_models::{Address, ClaimName, ClaimValue, ScopeType};
+use crate::database::postgres::partial_models::{ProfileClaimsPartialModel, SharedProfileClaimsPartialModel};
+use crate::errors::{DatabaseError, StateError};
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
+use entity::{profile, profile_claim};
 
 #[derive(Clone, Debug, EnumIter, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub enum ProfileCategory {
@@ -21,6 +21,7 @@ pub enum ProfileCategory {
     Hobby,
     Studies,
     SelfImprovement,
+    #[serde(untagged)]
     Other(String),
 }
 
@@ -42,13 +43,13 @@ impl FromStr for ProfileCategory {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "general" => Ok(ProfileCategory::General),
-            "gaming" => Ok(ProfileCategory::Gaming),
-            "professional" => Ok(ProfileCategory::Professional),
-            "private" => Ok(ProfileCategory::Private),
-            "hobby" => Ok(ProfileCategory::Hobby),
-            "studies" => Ok(ProfileCategory::Studies),
-            "self-improvement" => Ok(ProfileCategory::SelfImprovement),
+            "General" => Ok(ProfileCategory::General),
+            "Gaming" => Ok(ProfileCategory::Gaming),
+            "Professional" => Ok(ProfileCategory::Professional),
+            "Private" => Ok(ProfileCategory::Private),
+            "Hobby" => Ok(ProfileCategory::Hobby),
+            "Studies" => Ok(ProfileCategory::Studies),
+            "Self-Improvement" => Ok(ProfileCategory::SelfImprovement),
             _ => Ok(ProfileCategory::Other(s.to_string()))
         }
     }
@@ -76,6 +77,28 @@ pub struct ProfileDetail {
     pub value: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct FlatProfileDetail {
+    pub id: i32,
+    pub value: ClaimValue,
+}
+
+
+impl TryFrom<ProfileDetail> for FlatProfileDetail {
+    type Error = StateError;
+    fn try_from(value: ProfileDetail) -> Result<Self, Self::Error> {
+        let val = if value.name == ClaimName::Address {
+            let address: Address = serde_json::from_str(&value.value)?;
+            ClaimValue::Address(address)
+        } else {
+            ClaimValue::String(value.value.to_string())
+        };
+        Ok(Self {
+            id: value.id.clone(),
+            value: val,
+        })
+    }
+}
 impl TryFrom<SharedProfileClaimsPartialModel> for ProfileDetail {
     type Error = DatabaseError;
     fn try_from(value: SharedProfileClaimsPartialModel) -> Result<Self, Self::Error> {
@@ -114,6 +137,80 @@ impl TryFrom<ProfileClaimsPartialModel> for ProfileDetail {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+pub struct FlatProfile {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub category: ProfileCategory,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surname: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gender: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub occupation: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub company: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date_of_birth: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub username: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<FlatProfileDetail>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address: Option<FlatProfileDetail>,
+}
+
+impl TryFrom<Profile> for FlatProfile {
+    type Error = StateError;
+    fn try_from(value: Profile) -> Result<Self, Self::Error> {
+        let mut res = FlatProfile::default();
+        res.id = value.id.clone();
+        res.user_id = value.user_id.clone();
+        res.category = value.category;
+        for detail in value.details.into_iter() {
+            let detail_type = detail.name;
+            if let Ok(flat_profile_detail) = FlatProfileDetail::try_from(detail) {
+                match detail_type {
+                    ClaimName::Photo => res.photo = Some(flat_profile_detail),
+                    ClaimName::Title => res.title = Some(flat_profile_detail),
+                    ClaimName::Gender => res.gender = Some(flat_profile_detail),
+                    ClaimName::Name => res.name = Some(flat_profile_detail),
+                    ClaimName::Surname => res.surname = Some(flat_profile_detail),
+                    ClaimName::Occupation => res.occupation = Some(flat_profile_detail),
+                    ClaimName::DateOfBirth => res.date_of_birth = Some(flat_profile_detail),
+                    ClaimName::Company => res.company = Some(flat_profile_detail),
+                    ClaimName::Username => res.username = Some(flat_profile_detail),
+                    ClaimName::Address => res.address = Some(flat_profile_detail),
+                    ClaimName::Email => res.email = Some(flat_profile_detail),
+                    ClaimName::Phone => res.photo = Some(flat_profile_detail),
+                }
+            }
+
+        }
+        Ok(res)
+    }
+}
+
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+pub struct UploadProfile {
+    pub category: ProfileCategory,
+    pub details: Vec<ProfileClaim>
+}
+
+impl UploadProfile {
+    pub fn get_details_dict(&self) -> HashMap<i32, String> {
+        self.details.iter().map(|d| (d.id, d.value.to_string())).collect()
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub struct Profile {
@@ -122,22 +219,6 @@ pub struct Profile {
     pub category: ProfileCategory,
     pub details: Vec<ProfileDetail>
 }
-
-impl Profile {
-    pub fn get_details_dict(&self) -> HashMap<i32, String> {
-        self.details.iter().map(|d| (d.id, d.value.clone())).collect()
-    }
-
-    pub fn from_new_profile(new_profile: NewProfile, id: Uuid) -> Self {
-        Self {
-            id,
-            user_id: new_profile.user_id.clone(),
-            category: new_profile.category.clone(),
-            details: new_profile.details.clone()
-        }
-    }
-}
-
 
 impl TryFrom<profile::ModelEx> for Profile {
     type Error = DatabaseError;
@@ -170,11 +251,10 @@ impl TryFrom<profile::ModelEx> for Profile {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, ToSchema)]
-pub struct NewProfile {
-    pub user_id: Uuid,
-    pub category: ProfileCategory,
-    pub details: Vec<ProfileDetail>
+#[derive(Serialize, PartialEq, Eq, Deserialize, Clone, Debug, ToSchema)]
+pub struct ProfileClaim {
+    pub id: i32,
+    pub value: ClaimValue,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, ToSchema, Default)]

@@ -94,6 +94,8 @@ pub enum StateError {
     TimestampError,
     #[error(transparent)]
     JwtError(#[from] JwtError),
+    #[error(transparent)]
+    SerdeError(#[from] serde_json::Error),
 
 }
 
@@ -139,8 +141,9 @@ impl From<StateError> for ApiError {
     fn from(value: StateError) -> Self {
         match value {
             StateError::DatabaseError(_) => ApiError::InternalError,
-            StateError::HashIsNull => ApiError::InternalError,
-            StateError::TokenGenerationError => ApiError::InternalError,
+            StateError::HashIsNull |
+                StateError::TokenGenerationError |
+                StateError::TimestampError => ApiError::InternalError,
             StateError::PasswordHashError(_) => ApiError::InternalError,
             StateError::UuidError(_) => ApiError::BadClientData,
             StateError::Request(RequestError::Unauthorised) => ApiError::Unauthorized,
@@ -151,8 +154,8 @@ impl From<StateError> for ApiError {
             StateError::NotSupported(_) => ApiError::BadClientData,
             StateError::EnvError(_) => ApiError::InternalError,
             StateError::ParsingError(_) => ApiError::InternalError,
-            StateError::TimestampError => ApiError::InternalError,
             StateError::JwtError(_) => ApiError::InternalError,
+            StateError::SerdeError(_) => ApiError::InternalError,
         }
     }
 }

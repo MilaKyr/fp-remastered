@@ -2,19 +2,19 @@ use sea_orm::DerivePartialModel;
 use sea_orm::prelude::TimeDateTime;
 use time::PrimitiveDateTime;
 use uuid::Uuid;
-use crate::entity::*;
-use crate::entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, ScopeType};
+use entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, ScopeType};
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "profile_claim::Entity")]
+#[sea_orm(entity = "entity::profile_claim::Entity")]
 pub struct ProfileClaimsPartialModel {
+    pub id: Uuid,
     #[sea_orm(nested)]
     pub claim: ClaimPartialModel,
     pub value: String
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "shared_profile_claims::Entity")]
+#[sea_orm(entity = "entity::shared_profile_claims::Entity")]
 pub struct SharedProfileClaimsPartialModel {
     #[sea_orm(nested)]
     pub claim: ClaimPartialModel,
@@ -23,7 +23,7 @@ pub struct SharedProfileClaimsPartialModel {
 
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "scope::Entity")]
+#[sea_orm(entity = "entity::scope::Entity")]
 pub struct ClaimPartialModel {
     pub id: i32,
     pub name: ScopeType,
@@ -31,7 +31,7 @@ pub struct ClaimPartialModel {
 
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "relying_party::Entity")]
+#[sea_orm(entity = "entity::relying_party::Entity")]
 pub struct RelyingPartyPartialModel {
     pub id: Uuid,
     pub name: String,
@@ -39,19 +39,19 @@ pub struct RelyingPartyPartialModel {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "consent_status::Entity")]
+#[sea_orm(entity = "entity::consent_status::Entity")]
 pub struct ConsentStatusPartialModel {
     pub name: ConsentStatus
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "shared_profile::Entity")]
+#[sea_orm(entity = "entity::shared_profile::Entity")]
 pub struct SharedProfilePartialModel {
     pub id: Uuid,
     pub profile_id: Option<Uuid>
 }
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "consent::Entity")]
+#[sea_orm(entity = "entity::consent::Entity")]
 pub struct ConsentPartialModel {
     pub id: Uuid,
     pub expire_at: TimeDateTime,
@@ -65,14 +65,14 @@ pub struct ConsentPartialModel {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "token_type::Entity")]
+#[sea_orm(entity = "entity::token_type::Entity")]
 pub struct TokenModel {
     pub id: i32,
     pub name: IssuedTokenType
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "consent::Entity")]
+#[sea_orm(entity = "entity::consent::Entity")]
 pub struct TokenConsentInfo {
     pub id: Uuid,
     pub rp_id: Uuid,
@@ -81,7 +81,7 @@ pub struct TokenConsentInfo {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "issued_token::Entity")]
+#[sea_orm(entity = "entity::issued_token::Entity")]
 pub struct TokenInfoModel {
     pub id: Uuid,
     #[sea_orm(nested)]
@@ -93,19 +93,21 @@ pub struct TokenInfoModel {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "auth::Entity")]
+#[sea_orm(entity = "entity::auth::Entity")]
 pub struct Auth {
     pub email: String,
     pub last_authenticated: PrimitiveDateTime
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "users::Entity")]
+#[sea_orm(entity = "entity::users::Entity")]
 pub struct UserPartialModel {
     pub id: Uuid,
     pub username: Option<String>,
     pub name: Option<String>,
     pub surname: Option<String>,
+    pub photo: Option<String>,
     #[sea_orm(nested)]
     pub auth: Auth
 }
+

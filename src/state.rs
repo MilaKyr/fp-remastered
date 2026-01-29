@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::env;
 use sea_orm::DatabaseConnection;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, AuthRequest, Client, Consent, ConsentFull, ExpireAfter, IdToken, IntrospectResponse, NewProfile, Profile, ProfileCategory, RegisteredScope, TokenResponse, TokenType, User, UserInfoResponse};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, ActiveIntrospectResponse, AuthRequest, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, SharedProfileUpdate, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse};
 use crate::errors::{RequestError, SSOError, StateError};
 use uuid::Uuid;
 use jwk_kit::jwk::Jwks;
@@ -148,24 +148,27 @@ impl AppState {
         self.db.delete_user(user_id).await.map_err(StateError::from)
     }
 
-    pub async fn get_profiles_for(&self, user_id: Uuid) -> Result<Vec<Profile>, StateError> {
-        self.db.get_profiles_for(&user_id).await.map_err(StateError::from)
+    pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, StateError> {
+        self.db.get_profiles_for(user_id).await.map_err(StateError::from)
     }
 
     pub async fn get_profile(&self, profile_id: Uuid) -> Result<Profile, StateError> {
         self.db.get_profile(&profile_id).await.map_err(StateError::from)
     }
 
-    pub async fn update_profile(&self, profile: Profile) -> Result<Profile, StateError> {
-        self.db.update_profile(profile).await.map_err(StateError::from)
+    pub async fn update_profile(&self, profile_id: Uuid, profile: UploadProfile) -> Result<(), StateError> {
+        self.db.update_profile(profile_id, profile).await.map_err(StateError::from)
     }
 
+    pub async fn get_consent_info(&self, profile_id: Uuid) -> Result<Vec<SharedProfileUpdate>, StateError> {
+        self.db.get_consent_info(profile_id).await.map_err(StateError::from)
+    }
     pub async fn delete_profile(&self, user_id: Uuid) -> Result<(), StateError> {
         self.db.delete_profile(user_id).await.map_err(StateError::from)
     }
     
-    pub async fn create_profile(&self, profile: NewProfile) -> Result<Profile, StateError> {
-        self.db.create_profile(profile).await.map_err(StateError::from)
+    pub async fn create_profile(&self, user_id: &Uuid, profile: UploadProfile) -> Result<(), StateError> {
+        self.db.create_profile(user_id, profile).await.map_err(StateError::from)
     }
 
     pub async fn get_access_history_for_user(&self, user_id: Uuid) -> Result<Vec<AccessHistoryBrief>, StateError> {
@@ -180,7 +183,7 @@ impl AppState {
         self.db.get_consent(user_id, consent_id).await.map_err(StateError::from)
     }
 
-    pub async fn revoke_consent(&self, user_id: Uuid, consent_id: Uuid) -> Result<(), StateError> {
+    pub async fn revoke_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<(), StateError> {
         self.db.revoke_consent(user_id, consent_id).await.map_err(StateError::from)
     }
 
@@ -188,8 +191,24 @@ impl AppState {
         self.db.update_expiration(user_id, consent_id, expire_after.days).await.map_err(StateError::from)
     }
 
-    pub async fn edit_shared_claims(&self, user_id: Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), StateError> {
+    pub async fn update_shared_claims(&self, user_id: &Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), StateError> {
         self.db.update_granted_scopes(user_id, consent_id, scopes).await.map_err(StateError::from)
+    }
+
+    pub async fn get_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentItem>, StateError> {
+        self.db.get_consents_for(user_id).await.map_err(StateError::from)
+    }
+
+    pub async fn get_claim_ids(&self) -> Result<ProfileScopeIds, StateError> {
+        self.db.get_scope_ids().await.map_err(StateError::from)
+    }
+
+    pub async fn delete_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scope_ids: &Vec<i32>) -> Result<(), StateError> {
+        self.db.delete_shared_claims(user_id, consent_id, scope_ids).await.map_err(StateError::from)
+    }
+
+    pub async fn add_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scopes: Vec<AcceptedScope>) -> Result<(), StateError> {
+        self.db.add_shared_claims(user_id, consent_id, scopes).await.map_err(StateError::from)
     }
 
     pub async fn get_user_info(&self, access_token: String) -> Result<UserInfoResponse, StateError> {
@@ -275,13 +294,13 @@ impl AppState {
         Ok(TokenResponse::new(access_token, refresh_token, scopes, vec![], None))
     }
 
-    pub async fn get_categories_for(&self, user_id: &Uuid,) -> Result<Vec<ProfileCategory>, StateError> {
+    pub async fn get_categories_for(&self, user_id: &Uuid,) -> Result<Vec<String>, StateError> {
 
-        let mut result = ProfileCategory::predefined();
+        let mut result: Vec<_> = ProfileCategory::predefined().into_iter().map(|pr| pr.to_string()).collect();
         let user_specific =  self.db.get_profile_categories_for(user_id).await?;
         for user_cat in user_specific.into_iter() {
             if let ProfileCategory::Other(_) = &user_cat {
-                result.push(user_cat);
+                result.push(user_cat.to_string());
             }
         }
         Ok(result)

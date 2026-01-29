@@ -10,7 +10,7 @@ use time::{OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
 pub use redis_db::SSODb;
 pub use postgres::SQLDb;
-use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, NewProfile, Profile, TokenType, RegisteredScope, User, PKCE, IdToken, KeyType, RelyingPartyUserBrief, ConsentStatus, ProfileCategory};
+use crate::data_models::{AcceptedScope, AccessHistory, AccessHistoryBrief, Client as ClientModel, Client, Consent, ConsentFull, LoggedUserModel, Profile, TokenType, RegisteredScope, User, PKCE, IdToken, KeyType, RelyingPartyUserBrief, ConsentStatus, ProfileCategory, UploadProfile, SharedProfileUpdate, ProfileScopeIds, ConsentItem};
 use crate::data_models::scope::ScopeType;
 use crate::database::postgres::partial_models::TokenInfoModel;
 use crate::errors::DatabaseError;
@@ -158,7 +158,7 @@ impl Database {
         self.sql_db.get_granted_scopes(consent_id).await
     }
 
-    pub async fn update_granted_scopes(&self, user_id: Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
+    pub async fn update_granted_scopes(&self, user_id: &Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
         self.sql_db.update_granted_scopes(user_id, consent_id, scopes).await
     }
 
@@ -201,12 +201,27 @@ impl Database {
         self.sql_db.get_consent(user_id, consent_id).await
     }
 
-    pub async fn revoke_consent(&self, user_id: Uuid, consent_id: Uuid) -> Result<(), DatabaseError> {
+    pub async fn revoke_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<(), DatabaseError> {
         self.sql_db.revoke_consent(user_id, consent_id).await
     }
 
     pub async fn update_expiration(&self, user_id: Uuid, consent_id: Uuid, days: u32) -> Result<(), DatabaseError> {
         self.sql_db.update_expiration(user_id, consent_id, days).await
+    }
+
+    pub async fn get_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentItem>, DatabaseError> {
+        let consents = self.sql_db.get_consents_for(user_id).await?;
+        Ok(consents.into_iter()
+            .map(|model| ConsentItem {
+                id: model.id.clone(),
+                status: model.status.name.into(),
+                relying_party: RelyingPartyUserBrief::from(&model.relying_party),
+                created_at: model.created_at.clone(),
+                expires_at: model.expire_at.clone(),
+                shared_profile_id: model.shared_profile.id.clone(),
+                original_profile_id: model.shared_profile.profile_id.clone(),
+            })
+            .collect())
     }
 
     pub async fn get_profile_id_from_consent(&self, consent_id: &Uuid) -> Result<Uuid, DatabaseError> {
@@ -222,12 +237,16 @@ impl Database {
     }
 
     pub async fn register_user(&self, email: &String, password: String, protected_symmetric_key: String) -> Result<Uuid, DatabaseError> {
-        println!("database register_user");
         self.sql_db.register_user(email, password, protected_symmetric_key).await
     }
 
     pub async fn delete_profile(&self, profile_id: Uuid) -> Result<(), DatabaseError> {
         self.sql_db.delete_profile(profile_id).await
+    }
+
+    pub async fn get_consent_info(&self, profile_id: Uuid) -> Result<Vec<SharedProfileUpdate>, DatabaseError> {
+        let res = self.sql_db.get_consent_info(profile_id).await?;
+        Ok(res.into_iter().map(|(consent_id, rp_key)| SharedProfileUpdate { consent_id, rp_key }).collect())
     }
 
     pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
@@ -238,12 +257,12 @@ impl Database {
         self.sql_db.get_profile(profile_id).await
     }
 
-    pub async fn update_profile(&self, profile: Profile) -> Result<Profile, DatabaseError> {
-        self.sql_db.update_profile(profile).await
+    pub async fn update_profile(&self, profile_id: Uuid, profile: UploadProfile) -> Result<(), DatabaseError> {
+        self.sql_db.update_profile(profile_id, profile).await
     }
 
-    pub async fn create_profile(&self, profile: NewProfile) -> Result<Profile, DatabaseError> {
-        self.sql_db.create_profile(profile).await
+    pub async fn create_profile(&self, user_id: &Uuid, profile: UploadProfile) -> Result<(), DatabaseError> {
+        self.sql_db.create_profile(user_id, profile).await
     }
 
     pub async fn get_profile_categories_for(&self, user_id: &Uuid) -> Result<Vec<ProfileCategory>, DatabaseError> {
@@ -277,5 +296,16 @@ impl Database {
         self.sql_db.get_access_history_for_consent(consent_id).await
     }
 
+    pub async fn get_scope_ids(&self) -> Result<ProfileScopeIds, DatabaseError> {
+        self.sql_db.get_scope_ids().await
+    }
+
+    pub async fn delete_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scope_ids: &Vec<i32>) -> Result<(), DatabaseError> {
+        self.sql_db.delete_shared_claims(user_id, consent_id, scope_ids).await
+    }
+
+    pub async fn add_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
+        self.sql_db.add_shared_claims(user_id, consent_id, scopes).await
+    }
 
 }

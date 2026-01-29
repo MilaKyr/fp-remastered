@@ -1,10 +1,10 @@
 use sea_orm::FromQueryResult;
 use uuid::Uuid;
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use crate::database::postgres::partial_models::UserPartialModel;
-use crate::entity::users;
+use entity::users;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, ToSchema)]
 pub struct User {
@@ -13,6 +13,7 @@ pub struct User {
     pub username: Option<String>,
     pub name: Option<String>,
     pub surname: Option<String>,
+    pub photo: Option<String>,
     pub last_authenticated: PrimitiveDateTime,
 }
 
@@ -24,6 +25,7 @@ impl From<UserPartialModel> for User {
             name: user_db.name.clone(),
             surname: user_db.surname.clone(),
             email: user_db.auth.email.clone(),
+            photo: user_db.photo.clone(),
             last_authenticated: user_db.auth.last_authenticated.clone(),
         }
     }
@@ -37,6 +39,7 @@ impl User {
             username: user_model.username.clone(),
             name: user_model.name.clone(),
             surname: user_model.surname.clone(),
+            photo: user_model.photo.clone(),
             email,
             last_authenticated,
         }
