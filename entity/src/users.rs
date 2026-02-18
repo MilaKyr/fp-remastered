@@ -1,4 +1,6 @@
+use sea_orm::ActiveValue;
 use sea_orm::entity::prelude::*;
+use sea_orm::prelude::async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 #[sea_orm::model]
@@ -32,4 +34,29 @@ pub struct Model {
     pub user_settings: HasMany<crate::user_setting::Entity>,
 }
 
-impl ActiveModelBehavior for ActiveModel {}
+#[async_trait]
+impl ActiveModelBehavior for ActiveModel {
+    fn new() -> Self {
+        Self {
+            id: ActiveValue::Set(Uuid::new_v4()),
+            ..ActiveModelTrait::default()
+        }
+    }
+
+    // Inserts default settings when new user is created
+    async fn after_save<C>(model: Model, db: &C, insert: bool) -> Result<Model, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        if insert {
+            let user_settings = crate::user_setting::ActiveModel {
+                id: ActiveValue::NotSet,
+                user_id: ActiveValue::Set(model.id.clone()),
+                modified_at: ActiveValue::Set(model.created_at),
+                ..Default::default()
+            };
+            user_settings.save(db).await?;
+        }
+        Ok(model)
+    }
+}

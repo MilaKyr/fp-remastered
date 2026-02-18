@@ -1,32 +1,37 @@
+pub mod auth;
+pub mod client;
+pub mod config;
+pub mod consent;
+pub mod otp;
+pub mod profile;
+pub mod settings;
+pub mod shared_profile_claims;
 pub mod sso;
 pub mod user;
 mod utils;
-pub mod profile;
-pub mod access_history;
-pub mod consent;
-pub mod auth;
-pub mod config;
-pub mod shared_profile_claims;
 
+use actix_identity::Identity;
+pub use auth::*;
+pub use client::*;
+pub use config::*;
+pub use consent::*;
+pub use otp::*;
+pub use profile::*;
+pub use settings::*;
+pub use shared_profile_claims::*;
 pub use sso::*;
 pub use user::*;
-pub use profile::*;
-pub use access_history::*;
-pub use consent::*;
-pub use auth::*;
-pub use config::*;
-pub use shared_profile_claims::*;
 
-
-use actix_web::{get, post, HttpRequest, HttpResponse, Responder};
-use actix_web::web::{Data, Json};
-use serde::{Serialize, Deserialize};
-use serde_json::json;
-use utoipa::ToSchema;
 use crate::data_models::FlatProfile;
 use crate::errors::ApiError;
-use crate::jwt::{decode_token, is_valid};
+use crate::routes::utils::verify_user;
 use crate::state::AppState;
+use actix_web::web::{Data, Json};
+use actix_web::{get, post, HttpResponse, Responder};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use utoipa::ToSchema;
+use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct LoginCredentials {
@@ -38,14 +43,17 @@ pub struct LoginCredentials {
 pub struct RegistrationCredentials {
     pub email: String,
     pub master_password_hash: String,
-    pub protected_symmetric_key: String
+    pub protected_symmetric_key: String,
 }
 
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ClientQuery {
+    client_id: Uuid,
+}
 #[post("/echo")]
 pub async fn echo(req_body: String) -> impl Responder {
     HttpResponse::Ok().body(req_body)
 }
-
 
 #[utoipa::path(get,
     path = "dashboard/",
@@ -57,26 +65,24 @@ pub async fn echo(req_body: String) -> impl Responder {
     )
 )]
 #[get("/dashboard")]
-async fn dashboard(req: HttpRequest, state: Data<AppState>) -> actix_web::Result<impl Responder> {
-    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
-    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
-    if is_valid(&user_token.claims) {
-        let user = state.get_user(user_token.claims.user_id()).await.map_err(|_| ApiError::Unauthorized)?;
-        let profiles = state.get_profiles_for(user_token.claims.user_id()).await.map_err(|_| ApiError::Unauthorized)?;
-        let mut flat_profiles = vec![];
-        for profile in profiles.into_iter() {
-            if let Ok(flat_profile) = FlatProfile::try_from(profile) {
-                flat_profiles.push(flat_profile);
-            }
+async fn dashboard(
+    user: Option<Identity>,
+    state: Data<AppState>,
+) -> actix_web::Result<impl Responder> {
+    let user_id = verify_user(&user, &state).await?;
+    let user = state
+        .get_user(&user_id)
+        .await
+        .map_err(|_| ApiError::Unauthorized)?;
+    let profiles = state
+        .get_profiles_for(&user_id)
+        .await
+        .map_err(|_| ApiError::Unauthorized)?;
+    let mut flat_profiles = vec![];
+    for profile in profiles.into_iter() {
+        if let Ok(flat_profile) = FlatProfile::try_from(profile) {
+            flat_profiles.push(flat_profile);
         }
-        return Ok(Json(json!({"user": user, "profiles": flat_profiles})));
     }
-    Err(ApiError::Unauthorized.into())
+    Ok(Json(json!({"user": user, "profiles": flat_profiles})))
 }
-
-
-
-
-
-
-

@@ -26,7 +26,6 @@ pub struct Model {
         on_delete = "Cascade"
     )]
     pub shared_profile_claim: HasOne<crate::shared_profile_claims::Entity>,
-
 }
 
 impl ActiveModelBehavior for ActiveModel {}

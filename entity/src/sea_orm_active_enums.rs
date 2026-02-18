@@ -3,6 +3,7 @@
 use derive_more::Display;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::fmt::Display;
 
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "oidc_auth_method")]
@@ -16,17 +17,13 @@ pub enum OidcAuthMethod {
     #[sea_orm(string_value = "private_key_jwt")]
     PrivateKeyJwt,
 }
-#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "token_type_t")]
-pub enum TokenType {
-    #[sea_orm(string_value = "bearer")]
-    Bearer,
-    #[sea_orm(string_value = "mac")]
-    Mac,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "verification_status_t")]
+#[sea_orm(
+    rs_type = "String",
+    db_type = "Enum",
+    enum_name = "verification_status_t"
+)]
 pub enum VerificationStatus {
     #[sea_orm(string_value = "accepted")]
     Accepted,
@@ -48,7 +45,11 @@ pub enum ConsentStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "issued_token_type_t")]
+#[sea_orm(
+    rs_type = "String",
+    db_type = "Enum",
+    enum_name = "issued_token_type_t"
+)]
 pub enum IssuedTokenType {
     #[sea_orm(string_value = "access")]
     Access,
@@ -58,14 +59,23 @@ pub enum IssuedTokenType {
     ID,
 }
 
-
-#[derive(Debug, Clone, Copy, DeriveColumn, PartialEq, Eq, Hash, Display, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    DeriveColumn,
+    PartialEq,
+    Eq,
+    Hash,
+    EnumIter,
+    DeriveActiveEnum,
+    Serialize,
+    Deserialize,
+)]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "scope_type_t")]
 pub enum ScopeType {
     #[sea_orm(string_value = "open_id")]
     OpenId,
-    #[sea_orm(string_value = "offline_access")]
-    OfflineAccess,
     #[sea_orm(string_value = "profile_name")]
     ProfileName,
     #[sea_orm(string_value = "profile_title")]
@@ -91,6 +101,50 @@ pub enum ScopeType {
     #[sea_orm(string_value = "profile_gender")]
     ProfileGender,
     #[sea_orm(string_value = "auth_time")]
-    AuthTime
+    AuthTime,
 }
 
+impl Display for ScopeType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ScopeType::OpenId => write!(f, "open_id"),
+            ScopeType::ProfileName => write!(f, "profile_name"),
+            ScopeType::ProfileTitle => write!(f, "profile_title"),
+            ScopeType::ProfilePhoto => write!(f, "profile_photo"),
+            ScopeType::ProfileSurname => write!(f, "profile_surname"),
+            ScopeType::ProfileOccupation => write!(f, "profile_occupation"),
+            ScopeType::ProfileDateOfBirth => write!(f, "profile_date_of_birth"),
+            ScopeType::ProfileCompany => write!(f, "profile_company"),
+            ScopeType::ProfileEmail => write!(f, "profile_email"),
+            ScopeType::ProfileAddress => write!(f, "profile_address"),
+            ScopeType::ProfilePhone => write!(f, "profile_phone"),
+            ScopeType::ProfileUsername => write!(f, "profile_username"),
+            ScopeType::ProfileGender => write!(f, "profile_gender"),
+            ScopeType::AuthTime => write!(f, "auth_time"),
+        }
+    }
+}
+
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    DeriveColumn,
+    PartialEq,
+    Eq,
+    Hash,
+    Display,
+    EnumIter,
+    DeriveActiveEnum,
+    Serialize,
+    Deserialize,
+)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "theme_type")]
+pub enum ThemeType {
+    #[sea_orm(string_value = "dark")]
+    Dark,
+    #[sea_orm(string_value = "light")]
+    Light,
+    #[sea_orm(string_value = "default")]
+    Default,
+}

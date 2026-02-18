@@ -1,47 +1,45 @@
-use base64::Engine;
-use base64::engine::general_purpose;
-use argon2::{
-    password_hash::{
-        rand_core::OsRng,
-        PasswordHash, PasswordHasher, PasswordVerifier, SaltString
-    },
-    Argon2
-};
 use crate::errors::{RequestError, StateError};
-use ring::rand;
-use ring::rand::SystemRandom;
-use ring::rand::Random;
+use argon2::{
+    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Argon2,
+};
+use base64::engine::general_purpose;
+use base64::Engine;
+use rand::distr::Uniform;
+use rand::Rng;
+use rand_core::SeedableRng;
+use sha2::Digest;
+
+pub const URLSAFE_BASE64: &[u8] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 #[derive(Debug, Clone)]
-pub struct Crypto {
-    random_number_generator: SystemRandom
-}
+pub struct Crypto {}
 
 impl Crypto {
-
-    pub fn new() -> Self {
-        Self {
-            random_number_generator: SystemRandom::new()
-        }
-    }
-
     pub fn generate_salt() -> SaltString {
         SaltString::generate(&mut OsRng)
     }
 
     pub fn hash_password(master_password_hash: &[u8]) -> Result<String, StateError> {
         let salt = Self::generate_salt();
-        println!("generated salt");
         let argon2 = Argon2::default();
-        println!("argon2");
-        let output = argon2.hash_password(master_password_hash, &salt).map_err(|err| StateError::PasswordHashError(err))?;
-        println!("hashed output ");
+        let output = argon2
+            .hash_password(master_password_hash, &salt)
+            .map_err(|err| StateError::PasswordHashError(err))?;
         Ok(output.to_string())
     }
 
-    pub fn verify_password(ciphertext: &String, master_password_hash: &[u8]) -> Result<(), StateError> {
-        let parsed_hash = PasswordHash::new(&ciphertext).map_err(|err| StateError::PasswordHashError(err))?;
-        if Argon2::default().verify_password(&*master_password_hash, &parsed_hash).is_ok() {
+    pub fn verify_password(
+        ciphertext: &String,
+        master_password_hash: &[u8],
+    ) -> Result<(), StateError> {
+        let parsed_hash =
+            PasswordHash::new(&ciphertext).map_err(|err| StateError::PasswordHashError(err))?;
+        if Argon2::default()
+            .verify_password(&*master_password_hash, &parsed_hash)
+            .is_ok()
+        {
             return Ok(());
         }
         Err(StateError::Request(RequestError::Unauthorised))
@@ -51,27 +49,41 @@ impl Crypto {
         let salt = SaltString::from_b64(&*general_purpose::STANDARD.encode(consent_id))
             .map_err(|err| StateError::PasswordHashError(err))?;
         let argon2 = Argon2::default();
-        let token_id = argon2.hash_password(profile_id, salt.as_salt()).map_err(|err| StateError::PasswordHashError(err))?;
-        token_id.hash.and_then(|h| Some(h.to_string())).ok_or(StateError::HashIsNull)
+        let token_id = argon2
+            .hash_password(profile_id, salt.as_salt())
+            .map_err(|err| StateError::PasswordHashError(err))?;
+        let hash = token_id
+            .hash
+            .and_then(|h| Some(h.to_string()))
+            .ok_or(StateError::HashIsNull)?;
+        Ok(base64_url::encode(&hash))
     }
 
-    pub fn generate_token(&self) -> Option<String> {
-        let rand : Random<[u8; 20]> = rand::generate(&self.random_number_generator).ok()?;
-        let rand_str = rand.expose();
-        Some(rand_str.map(|v| v.to_string()).join(""))
+    pub fn generate_token(len: usize) -> String {
+        let mut rng = rand::rngs::StdRng::from_os_rng();
+        let uniform = Uniform::new(0, URLSAFE_BASE64.len()).unwrap();
+        (0..len)
+            .map(|_| {
+                let idx = rng.sample(uniform);
+                URLSAFE_BASE64[idx] as char
+            })
+            .collect()
     }
 
-    pub fn generate_auth_code(&self) -> Option<String> {
-        let rand : Random<[u8; 5]> = rand::generate(&self.random_number_generator).ok()?;
-        let rand_str = rand.expose();
-        Some(rand_str.map(|v| v.to_string()).join(""))
+    pub fn generate_auth_code() -> String {
+        Self::generate_token(15)
+    }
+
+    pub fn at_hash(access_token: &String) -> String {
+        let hash = sha2::Sha256::digest(access_token.as_bytes());
+        base64_url::encode(&hash[..16])
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use uuid::Uuid;
     use super::*;
+    use uuid::Uuid;
 
     #[test]
     fn test_hash_password() {
@@ -112,15 +124,13 @@ mod tests {
 
     #[test]
     fn test_generate_token() {
-        let crypto = Crypto::new();
-        let token = crypto.generate_token().unwrap();
-        assert!(token.len() >= 40 && token.len() < 62);
+        let token = Crypto::generate_token(32);
+        assert_eq!(token.len(), 32);
     }
 
     #[test]
     fn test_generate_auth_code() {
-        let crypto = Crypto::new();
-        let token = crypto.generate_auth_code().unwrap();
-        assert!(token.len() > 8 && token.len() < 20);
+        let token = Crypto::generate_auth_code();
+        assert_eq!(token.len(), 15);
     }
 }

@@ -1,7 +1,4 @@
-use std::fmt::{Display, Formatter};
-use std::fs;
-use std::path::PathBuf;
-use std::str::FromStr;
+use crate::errors::JwtError;
 use jsonwebtoken::{Algorithm, EncodingKey};
 use jwk_kit::error::JwkError;
 use jwk_kit::generator::ecdsa::{extract_es256_coordinates, generate_es256_keypair_pem};
@@ -9,7 +6,10 @@ use jwk_kit::generator::rsa::{extract_rsa_n_e, generate_rsa_keypair_pem};
 use jwk_kit::jwk::{Jwk, JwkBuilder};
 use rand::distr::Alphanumeric;
 use rand::Rng;
-use crate::errors::JwtError;
+use std::fmt::{Display, Formatter};
+use std::fs;
+use std::path::PathBuf;
+use std::str::FromStr;
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
 pub enum KeyType {
@@ -33,7 +33,7 @@ impl FromStr for KeyType {
         match s {
             "RSA" => Ok(KeyType::RSA),
             "EC" => Ok(KeyType::ECDSA),
-            _ => Err(JwtError::UnknownKeyType)
+            _ => Err(JwtError::UnknownKeyType),
         }
     }
 }
@@ -56,11 +56,11 @@ impl KeyType {
     pub fn new_keypair(&self) -> Result<(String, String), JwkError> {
         match self {
             KeyType::RSA => generate_rsa_keypair_pem(2048),
-            KeyType::ECDSA => generate_es256_keypair_pem()
+            KeyType::ECDSA => generate_es256_keypair_pem(),
         }
     }
 
-    pub fn path(&self) -> String{
+    pub fn path(&self) -> String {
         match self {
             KeyType::RSA => "rsa/rsa-access".to_string(),
             KeyType::ECDSA => "ecdsa/ecdsa-access".to_string(),
@@ -70,14 +70,14 @@ impl KeyType {
     pub fn algorithm_name(&self) -> String {
         match self {
             KeyType::RSA => "RS256".to_string(),
-            KeyType::ECDSA => "ES256".to_string()
+            KeyType::ECDSA => "ES256".to_string(),
         }
     }
 
     pub fn algorithm(&self) -> Algorithm {
         match self {
             KeyType::RSA => Algorithm::RS256,
-            KeyType::ECDSA => Algorithm::ES256
+            KeyType::ECDSA => Algorithm::ES256,
         }
     }
 
@@ -97,7 +97,8 @@ impl KeyType {
                     .set_key_id(&kid)
                     .set_modulus(&n_b64)
                     .set_exponent(&e_b64)
-                    .build().map_err(JwtError::from)
+                    .build()
+                    .map_err(JwtError::from)
             }
             KeyType::ECDSA => {
                 let (x, y) = extract_es256_coordinates(&public_pem)?;
@@ -108,7 +109,8 @@ impl KeyType {
                     .set_curve_type("P-256")
                     .set_x_coordinate(&x)
                     .set_y_coordinate(&y)
-                    .build().map_err(JwtError::from)
+                    .build()
+                    .map_err(JwtError::from)
             }
         }
     }

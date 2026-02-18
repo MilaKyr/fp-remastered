@@ -1,7 +1,6 @@
+use crate::sea_orm_active_enums::ScopeType;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
-use crate::sea_orm_active_enums::ScopeType;
-
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
@@ -21,4 +20,3 @@ pub struct Model {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
-

@@ -1,3 +1,4 @@
+use crate::sea_orm_active_enums::ThemeType;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -9,16 +10,19 @@ pub struct Model {
     #[serde(skip_deserializing)]
     pub id: i32,
     pub user_id: Uuid,
-    pub setting_value_id: i32,
+    #[sea_orm(default_value = "900")]
+    pub session_duration_sec: i64,
+    #[sea_orm(default_value = "light")]
+    pub theme: ThemeType,
+    #[sea_orm(default_value = "false")]
+    pub otp_enabled: bool,
+    #[sea_orm(default_value = "false")]
+    pub otp_verified: bool,
+    #[sea_orm(nullable)]
+    pub otp_secret: Option<String>,
+    #[sea_orm(default_value = "false")]
+    pub login_history: bool,
     pub modified_at: TimeDateTime,
-    #[sea_orm(
-        belongs_to,
-        from = "setting_value_id",
-        to = "id",
-        on_update = "NoAction",
-        on_delete = "Cascade"
-    )]
-    pub setting_value: HasOne<crate::setting_value::Entity>,
     #[sea_orm(
         belongs_to,
         from = "user_id",

@@ -1,5 +1,4 @@
 use crate::sea_orm_active_enums::OidcAuthMethod;
-use crate::sea_orm_active_enums::TokenType;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -12,14 +11,14 @@ pub struct Model {
     pub id: Uuid,
     pub status_id: i32,
     pub name: String,
-    #[sea_orm(column_type = "VarBinary(StringLen::None)")]
-    pub logo_binary: Vec<u8>,
+    #[sea_orm(column_type = "Text")]
+    pub logo: String,
     #[sea_orm(column_type = "Text")]
     pub secret: String,
     #[sea_orm(column_type = "Text")]
     pub public_key: String,
+    #[sea_orm(default_value = "client_secret_basic")]
     pub auth_method: OidcAuthMethod,
-    pub token_type: TokenType,
     pub contact_email: String,
     pub created_at: TimeDateTime,
     #[sea_orm(nullable)]

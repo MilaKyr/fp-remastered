@@ -8,8 +8,11 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
+    #[sea_orm(unique_key = "item")]
     pub shared_profile_id: Uuid,
+    #[sea_orm(unique_key = "item")]
     pub claim_id: i32,
+    #[sea_orm(unique_key = "item")]
     pub status_id: i32,
     #[sea_orm(column_type = "Text")]
     pub value: String,

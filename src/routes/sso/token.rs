@@ -1,9 +1,102 @@
-use actix_web::{post, HttpResponse};
-use actix_web::http::header::{CacheControl, CacheDirective, PRAGMA};
-use actix_web::web::{Json, Data};
-use crate::data_models::{GrantType, TokenRequest};
-use crate::errors::{ApiError, RequestError, StateError};
+use super::utils::client;
+use crate::data_models::{GrantType, ScopeType};
+use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
+use actix_web::http::header::{CacheControl, CacheDirective, PRAGMA};
+use actix_web::web::{Data, Json};
+use actix_web::{post, HttpResponse};
+use actix_web_httpauth::extractors::basic::BasicAuth;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::env;
+use std::str::FromStr;
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct AuthClaims {
+    iss: String,
+    sub: String,
+    aud: String,
+    jti: String,
+    exp: usize,
+}
+
+fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, TokenError> {
+    let mut result = HashSet::new();
+    if let Some(scope) = payload.get("scope") {
+        for sc in scope.split_ascii_whitespace() {
+            match ScopeType::from_str(sc) {
+                Ok(scope_type) => {
+                    result.insert(scope_type);
+                }
+                Err(_) => return Err(TokenError::InvalidScope),
+            }
+        }
+    }
+    Ok(result)
+}
+
+async fn handle_token_req(
+    payload: &HashMap<String, String>,
+    data: &Data<AppState>,
+    auth: Option<BasicAuth>,
+) -> Result<HttpResponse, TokenError> {
+    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
+    let client = client(payload, data, auth, &iss).await?;
+    let grant_type = payload
+        .get("grant_type")
+        .ok_or(TokenError::InvalidRequest)?;
+    let response = match GrantType::from_str(grant_type)? {
+        GrantType::AuthorizationCode => {
+            data.validate_redirect_uri_from_auth(&client)
+                .await
+                .map_err(|err| match err {
+                    StateError::DatabaseError(DatabaseError::NotFound(_)) => {
+                        TokenError::InvalidRequest
+                    }
+                    _ => TokenError::ServerError,
+                })?;
+            let code_verifier = payload
+                .get("code_verifier")
+                .ok_or(TokenError::InvalidRequest)?;
+            data.validate_pkce(&client, code_verifier)
+                .await
+                .map_err(|_| TokenError::InvalidRequest)?;
+            let code = payload.get("code").ok_or(TokenError::InvalidRequest)?;
+            let consent_id = data
+                .validate_code(&client.id, code)
+                .await
+                .map_err(|_| TokenError::InvalidGrant)?;
+            let response = data
+                .get_tokens(&client, &consent_id)
+                .await
+                .map_err(|_| TokenError::ServerError)?;
+            data.delete_after_token(&client, code.to_string())
+                .await
+                .map_err(|_| TokenError::ServerError)?;
+            let _ = data.save_access(&consent_id).await;
+            response
+        }
+        GrantType::RefreshToken => {
+            let token = payload
+                .get("refresh_token")
+                .ok_or(TokenError::InvalidGrant)?;
+            let consent_id = data.validate_token(&client, &token).await?;
+            let consent_key = data
+                .get_consent_key(&consent_id)
+                .await
+                .map_err(|_| TokenError::ServerError)?;
+            let scopes = get_scope(payload)?;
+            let _ = data.save_access(&consent_id).await;
+            data.renew_tokens(consent_id, &scopes, consent_key)
+                .await
+                .map_err(|_| TokenError::ServerError)?
+        }
+    };
+    Ok(HttpResponse::Ok()
+        .append_header(CacheControl(vec![CacheDirective::NoStore]))
+        .append_header((PRAGMA, "no_store"))
+        .json(response))
+}
 
 #[utoipa::path(
     post,
@@ -16,28 +109,10 @@ use crate::state::AppState;
     )
 )]
 #[post("/token")]
-pub async fn get_token(payload: Json<TokenRequest>, data: Data<AppState>) -> Result<HttpResponse, ApiError> {
-    let token_req = payload.into_inner();
-    data.validate_client(&token_req.client).await?;
-    match token_req.grant_type {
-        GrantType::AuthorizationCode => {
-            data.validate_redirect_uri_from_auth(&token_req.client).await?;
-            data.validate_pkce(&token_req.client, &token_req.code_verifier()).await?;
-            let response = data.get_tokens(&token_req.client, &token_req.code(), &token_req.scope()).await?;
-            data.delete_after_token(&token_req.client, token_req.code().to_string()).await?;
-            Ok(HttpResponse::Ok()
-                .append_header(CacheControl(vec![CacheDirective::NoStore]))
-                .append_header((PRAGMA, "no_store"))
-                .json(response))
-        },
-        GrantType::RefreshToken => {
-            let token = token_req.refresh_token().map_err(|err| StateError::Request(RequestError::Sso(err)))?;
-            let consent_id = data.validate_token(&token_req.client, &token).await?;
-            let response = data.renew_tokens(consent_id, &token_req.scope()).await?;
-            Ok(HttpResponse::Ok()
-                .append_header(CacheControl(vec![CacheDirective::NoStore]))
-                .append_header((PRAGMA, "no_store"))
-                .json(response))
-        }
-    }
+pub async fn get_token(
+    payload: Json<HashMap<String, String>>,
+    data: Data<AppState>,
+    auth: Option<BasicAuth>,
+) -> Result<HttpResponse, TokenError> {
+    handle_token_req(&payload.into_inner(), &data, auth).await
 }

@@ -1,10 +1,16 @@
+use crate::database::postgres::partial_models::UserPartialModel;
 use sea_orm::FromQueryResult;
-use uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
-use crate::database::postgres::partial_models::UserPartialModel;
-use entity::users;
+use uuid::Uuid;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, ToSchema)]
+pub struct PartialUserUpload {
+    pub username: Option<String>,
+    pub name: Option<String>,
+    pub photo: Option<String>,
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, ToSchema)]
 pub struct User {
@@ -29,20 +35,6 @@ impl From<UserPartialModel> for User {
     }
 }
 
-impl User {
-    pub fn new(user_model: users::Model, last_authenticated: PrimitiveDateTime,
-    email: String) -> Self {
-        Self {
-            id: user_model.id.clone(),
-            username: user_model.username.clone(),
-            name: user_model.name.clone(),
-            photo: user_model.photo.clone(),
-            email,
-            last_authenticated,
-        }
-    }
-}
-
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, FromQueryResult)]
 pub struct LoggedUserModel {
     pub id: Uuid,
@@ -50,4 +42,9 @@ pub struct LoggedUserModel {
     pub key: String,
 }
 
-
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct LoggedUserResponse {
+    pub id: Uuid,
+    pub key: String,
+    pub otp_enabled: bool,
+}

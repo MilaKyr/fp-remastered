@@ -11,6 +11,6 @@ path = "src/lib.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-sea-orm = { version = "2.0.0-rc.18", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-uuid", "mock", "schema-sync", "entity-registry" ] }
-time = "0.3.44"
+sea-orm = { version = "2.0.0-rc.18", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros", "with-uuid", "mock", "schema-sync", "entity-registry", "with-json", "with-time", "serde_json" ] }
+time = { version = "0.3.44", features = ["serde-human-readable", "local-offset", "macros"] }
 derive_more = "2.1.0"

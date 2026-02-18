@@ -8,6 +8,7 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
+    #[sea_orm(unique_key = "item")]
     pub consent_id: Uuid,
     #[sea_orm(nullable)]
     pub profile_id: Option<Uuid>,
@@ -32,10 +33,3 @@ pub struct Model {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
-
-
-
-
-
-
-

@@ -1,20 +1,20 @@
+use crate::data_models::scope::ScopeType;
+use crate::data_models::{AccessHistory, FlatSharedProfile, RelyingPartyUserBrief};
+use crate::database::postgres::partial_models::SharedProfileClaimsPartialModel;
+use crate::errors::DatabaseError;
+use entity::shared_profile_claims;
 use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
-use crate::data_models::{RelyingPartyUserBrief, SharedProfileWithOriginal};
-use crate::data_models::scope::ScopeType;
-use entity::shared_profile_claims;
-use crate::errors::DatabaseError;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub enum ConsentStatus {
     #[default]
     Accepted,
     Denied,
-    Revoked
+    Revoked,
 }
-
 
 impl From<&entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
     fn from(value: &entity::sea_orm_active_enums::ConsentStatus) -> Self {
@@ -26,31 +26,45 @@ impl From<&entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
     }
 }
 
-
 impl From<entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
     fn from(value: entity::sea_orm_active_enums::ConsentStatus) -> Self {
         (&value).into()
     }
 }
 
-#[derive(Clone, Debug,  PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct AcceptedScope {
     pub scope_type_id: i32,
     pub scope_type: ScopeType,
     pub value: String,
 }
 
+impl From<&SharedProfileClaimsPartialModel> for AcceptedScope {
+    fn from(value: &SharedProfileClaimsPartialModel) -> Self {
+        Self {
+            scope_type_id: value.claim.id.clone(),
+            scope_type: value.claim.name.into(),
+            value: value.value.clone(),
+        }
+    }
+}
+
 impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
     type Error = DatabaseError;
 
     fn try_from(value: &shared_profile_claims::ModelEx) -> Result<Self, Self::Error> {
-        let claim_model = &value.claim.clone().into_option()
-            .ok_or(DatabaseError::NotFound("claims for shared profile".to_string()))?;
+        let claim_model = &value
+            .claim
+            .clone()
+            .into_option()
+            .ok_or(DatabaseError::NotFound(
+                "claims for shared profile".to_string(),
+            ))?;
         let scope_type: ScopeType = claim_model.name.clone().into();
         Ok(AcceptedScope {
-                scope_type_id: value.claim_id.clone(),
-                scope_type,
-                value: value.value.clone(),
+            scope_type_id: value.claim_id.clone(),
+            scope_type,
+            value: value.value.clone(),
         })
     }
 }
@@ -58,6 +72,7 @@ impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Consent {
     pub rp_id: Uuid,
+    pub key: String,
     pub profile_id: Option<Uuid>,
     pub scopes: Vec<AcceptedScope>,
 }
@@ -66,20 +81,31 @@ pub struct Consent {
 pub struct ConsentFull {
     pub id: Uuid,
     pub status: ConsentStatus,
+    #[serde(rename(serialize = "rp"))]
     pub relying_party: RelyingPartyUserBrief,
+    #[serde(rename(serialize = "createdAt"))]
     pub created_at: PrimitiveDateTime,
+    #[serde(rename(serialize = "expiresAt"))]
     pub expires_at: PrimitiveDateTime,
-    pub shared_profile: Vec<SharedProfileWithOriginal>
+    #[serde(rename(serialize = "originalProfile"))]
+    pub original_profile: FlatSharedProfile,
+    #[serde(rename(serialize = "accessHistory"))]
+    pub access_history: Vec<AccessHistory>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ConsentItem {
     pub id: Uuid,
     pub status: ConsentStatus,
+    #[serde(rename(serialize = "rp"))]
     pub relying_party: RelyingPartyUserBrief,
+    #[serde(rename(serialize = "createdAt"))]
     pub created_at: PrimitiveDateTime,
+    #[serde(rename(serialize = "expiresAt"))]
     pub expires_at: PrimitiveDateTime,
+    #[serde(rename(serialize = "sharedProfileId"))]
     pub shared_profile_id: Uuid,
+    #[serde(rename(serialize = "originalProfileId"))]
     pub original_profile_id: Option<Uuid>,
 }
 
@@ -93,7 +119,3 @@ pub struct SharedProfileUpdate {
     pub consent_id: Uuid,
     pub rp_key: String,
 }
-
-
-
-

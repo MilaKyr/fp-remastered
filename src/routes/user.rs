@@ -1,12 +1,11 @@
-
-use actix_session::Session;
-use actix_web::{delete, get, patch, put, web::{Data}, HttpRequest, Responder};
-use actix_web::web::Json;
-use crate::data_models::User;
+use crate::data_models::user::PartialUserUpload;
 use crate::errors::ApiError;
-use crate::jwt::{decode_token, is_valid};
 use crate::routes::utils::verify_user;
+use crate::routes::RegistrationCredentials;
 use crate::state::AppState;
+use actix_identity::Identity;
+use actix_web::web::Json;
+use actix_web::{delete, get, patch, put, web::Data, Responder};
 
 #[utoipa::path(get,
     path = "user/",
@@ -18,18 +17,20 @@ use crate::state::AppState;
     )
 )]
 #[get("/")]
-async fn user_detail(req: HttpRequest, state: Data<AppState>) -> actix_web::Result<impl Responder> {
-    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
-    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
-    if is_valid(&user_token.claims) {
-        let user = state.get_user(user_token.claims.user_id()).await.map_err(|_| ApiError::Unauthorized)?;
-        return Ok(Json(user));
-    }
-    Err(ApiError::Unauthorized.into())
+async fn user_detail(
+    state: Data<AppState>,
+    user: Option<Identity>,
+) -> actix_web::Result<impl Responder> {
+    let user_id = verify_user(&user, &state).await?;
+    let user = state
+        .get_user(&user_id)
+        .await
+        .map_err(|_| ApiError::Unauthorized)?;
+    Ok(Json(user))
 }
 
 #[utoipa::path(
-    patch,
+    put,
     path = "user/",
     tag="User",
     context_path = "api/",
@@ -39,31 +40,47 @@ async fn user_detail(req: HttpRequest, state: Data<AppState>) -> actix_web::Resu
         (status = 200, description = "Update user's details", body = User)
     )
 )]
-#[patch("/")]
-async fn update_user(state: Data<AppState>, session: Session, payload: Json<User>) -> actix_web::Result<impl Responder> {
-    let _ = verify_user(&session, &state).await?;
-    let user = state.update_user(payload.into_inner()).await.map_err(|_| ApiError::InternalError)?;
-    Ok(Json(user))
+#[put("/auth")]
+async fn update_credentials(
+    state: Data<AppState>,
+    payload: Json<RegistrationCredentials>,
+    user: Option<Identity>,
+) -> actix_web::Result<(), ApiError> {
+    let user_id = verify_user(&user, &state).await?;
+    state
+        .update_credentials(&user_id, payload.into_inner())
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    if let Some(u) = user {
+        u.logout();
+    }
+    Ok(())
 }
 
 #[utoipa::path(
-    put,
+    patch,
     path = "user/",
     tag="User",
     context_path = "api/",
-    request_body = User,
+    request_body = PartialUserUpload,
     params(("user_id" = Uuid, Cookie,)),
     responses(
         (status = 200, description = "Update partial user's details", body = User)
     )
 )]
-#[put("/")]
-async fn partial_update_user(state: Data<AppState>, session: Session, payload: Json<User>) -> actix_web::Result<impl Responder> {
-    let _ = verify_user(&session, &state).await?;
-    let user = state.update_user(payload.into_inner()).await.map_err(|_| ApiError::InternalError)?;
-    Ok(Json(user))
+#[patch("/")]
+async fn partial_update_user(
+    state: Data<AppState>,
+    payload: Json<PartialUserUpload>,
+    user: Option<Identity>,
+) -> actix_web::Result<(), ApiError> {
+    let user_id = verify_user(&user, &state).await?;
+    state
+        .update_user_partially(&user_id, payload.into_inner())
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    Ok(())
 }
-
 
 #[utoipa::path(
     delete,
@@ -76,12 +93,17 @@ async fn partial_update_user(state: Data<AppState>, session: Session, payload: J
     )
 )]
 #[delete("/")]
-async fn delete_user(state: Data<AppState>, req: HttpRequest) -> actix_web::Result<(), ApiError> {
-    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
-    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
-    if is_valid(&user_token.claims) {
-        state.delete_user(user_token.claims.user_id()).await.map_err(|_| ApiError::InternalError)?;
-        return Ok(());
+async fn delete_user(
+    state: Data<AppState>,
+    user: Option<Identity>,
+) -> actix_web::Result<(), ApiError> {
+    let user_id = verify_user(&user, &state).await?;
+    state
+        .delete_user(&user_id)
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    if let Some(user) = user {
+        user.logout();
     }
-    Err(ApiError::Unauthorized.into())
+    Ok(())
 }

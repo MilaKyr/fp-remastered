@@ -7,5 +7,6 @@ curl.sh
 /postgres/**
 /data/**
 *.txt
-sso_settings/
 .env
+/ecdsa
+/rsa

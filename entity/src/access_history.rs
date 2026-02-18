@@ -15,7 +15,7 @@ pub struct Model {
         from = "consent_id",
         to = "id",
         on_update = "NoAction",
-        on_delete = "NoAction"
+        on_delete = "Cascade"
     )]
     pub consent: HasOne<crate::consent::Entity>,
 }

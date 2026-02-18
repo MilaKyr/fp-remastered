@@ -1,10 +1,10 @@
+use crate::errors::SSOError;
+use entity::sea_orm_active_enums::ScopeType;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
-use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use entity::sea_orm_active_enums::ScopeType;
-use crate::errors::SSOError;
 
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Copy, ToSchema, Default)]
 pub enum ClaimName {
@@ -32,17 +32,20 @@ pub enum ClaimName {
     #[serde(alias = "address")]
     Address,
     #[serde(alias = "phone")]
-    Phone
+    Phone,
 }
 
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, ToSchema, Default)]
 pub struct Address {
-    pub country: String,
-    pub city: String,
-    pub street: String,
-    pub street_number: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub street: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub street_number: Option<String>,
 }
-
 
 #[derive(Serialize, Deserialize, Clone, Debug, ToSchema, PartialEq, Eq)]
 #[serde(untagged)]
@@ -55,18 +58,19 @@ impl Display for ClaimValue {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             ClaimValue::String(val) => write!(f, "{val}"),
-            ClaimValue::Address(address) => write!(f, "{}", serde_json::to_string(address).unwrap_or_default()),
+            ClaimValue::Address(address) => {
+                write!(f, "{}", serde_json::to_string(address).unwrap_or_default())
+            }
         }
     }
 }
 
-
 impl Display for ClaimName {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            ClaimName::Photo  => write!(f, "photo"),
+            ClaimName::Photo => write!(f, "photo"),
             ClaimName::Title => write!(f, "title"),
-            ClaimName::Name  => write!(f, "name"),
+            ClaimName::Name => write!(f, "name"),
             ClaimName::Surname => write!(f, "surname"),
             ClaimName::Email => write!(f, "email"),
             ClaimName::Phone => write!(f, "phone"),
@@ -97,7 +101,7 @@ impl FromStr for ClaimName {
             "address" => Ok(ClaimName::Address),
             "gender" => Ok(ClaimName::Gender),
             "username" => Ok(ClaimName::Username),
-            _ => Err(SSOError::InvalidScope)
+            _ => Err(SSOError::InvalidScope),
         }
     }
 }
@@ -119,7 +123,7 @@ impl TryFrom<&ScopeType> for ClaimName {
             ScopeType::ProfilePhone => Ok(ClaimName::Phone),
             ScopeType::ProfileGender => Ok(ClaimName::Gender),
             ScopeType::ProfileUsername => Ok(ClaimName::Username),
-            _ => Err(SSOError::InvalidScope)
+            _ => Err(SSOError::InvalidScope),
         }
     }
 }
@@ -149,4 +153,10 @@ impl TryFrom<ScopeType> for ClaimName {
     fn try_from(value: ScopeType) -> Result<Self, Self::Error> {
         ClaimName::try_from(&value)
     }
+}
+
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, ToSchema, Default)]
+pub struct RevokedClaims {
+    pub ids: Vec<i32>,
+    pub address_claims: Vec<String>,
 }

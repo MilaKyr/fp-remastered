@@ -1,43 +1,47 @@
-pub mod requsts;
-pub mod token;
-pub mod pkce;
-pub mod consent;
-pub mod user;
-pub mod profile;
-pub mod scope;
 pub mod access_history;
-pub mod relying_party;
-pub mod user_info;
-pub mod authorise;
-pub mod key_type;
 pub mod claim;
+pub mod consent;
+pub mod key_type;
+mod otp;
+pub mod pkce;
+pub mod profile;
+pub mod relying_party;
+pub mod requsts;
+pub mod scope;
+pub mod settings;
+pub mod token;
+pub mod user;
+pub mod user_info;
 mod utils;
 
-use std::fmt::{Display, Formatter};
-use base64::Engine;
 use base64::prelude::*;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
+use std::fmt::{Display, Formatter};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-pub use token::*;
-pub use consent::*;
-pub use pkce::PKCE;
-pub use requsts::AuthRequest;
 pub use access_history::*;
 pub use claim::*;
-pub use scope::{RegisteredScope, ScopeQueryResult};
-pub use user::{User, LoggedUserModel};
+pub use consent::*;
+pub use key_type::KeyType;
+pub use otp::*;
+pub use pkce::PKCE;
 pub use profile::*;
 pub use relying_party::RelyingPartyUserBrief;
-pub use user_info::*;
-pub use authorise::*;
-pub use key_type::KeyType;
 pub use scope::*;
+pub use scope::{RegisteredScope, ScopeQueryResult};
+pub use settings::*;
+pub use token::*;
+pub use user::{LoggedUserModel, User};
+pub use user_info::*;
+pub use utils::{is_validate_scope, transform_scopes};
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]
 pub struct Client {
+    #[serde(alias = "client_id")]
     pub(crate) id: Uuid,
+    #[serde(alias = "client_secret")]
     pub(crate) secret: String,
     pub(crate) redirect_uri: String,
 }
@@ -48,10 +52,9 @@ impl Client {
     }
 }
 
-
 impl Display for Client {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let raw = format!("{}:{}", self.id.to_string(), self.secret);
+        let raw = format!("{}", self.id.to_string());
         write!(f, "{}", BASE64_STANDARD.encode(raw.into_bytes()))
     }
 }

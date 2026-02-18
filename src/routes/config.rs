@@ -1,8 +1,9 @@
-use actix_web::{get, HttpRequest, Responder};
-use actix_web::web::{Data, Json};
 use crate::errors::ApiError;
-use crate::jwt::{decode_token, is_valid};
+use crate::routes::utils::verify_user;
 use crate::state::AppState;
+use actix_identity::Identity;
+use actix_web::web::{Data, Json};
+use actix_web::{get, Responder};
 
 #[utoipa::path(get,
     path = "profile_categories/",
@@ -13,17 +14,17 @@ use crate::state::AppState;
     )
 )]
 #[get("/profile_categories")]
-async fn profile_categories(req: HttpRequest, state: Data<AppState>) -> actix_web::Result<impl Responder> {
-    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
-    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
-    if is_valid(&user_token.claims) {
-        let categories = state.get_categories_for(user_token.claims.user_id()).await
-            .map_err(|_| ApiError::InternalError)?;
-        return Ok(Json(categories))
-    }
-    Err(ApiError::Unauthorized.into())
+async fn profile_categories(
+    state: Data<AppState>,
+    user: Option<Identity>,
+) -> actix_web::Result<impl Responder> {
+    let user_id = verify_user(&user, &state).await?;
+    let categories = state
+        .get_categories_for(&user_id)
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    Ok(Json(categories))
 }
-
 
 #[utoipa::path(get,
     path = "scopes/",
@@ -34,13 +35,14 @@ async fn profile_categories(req: HttpRequest, state: Data<AppState>) -> actix_we
     )
 )]
 #[get("/scopes")]
-async fn available_scopes(req: HttpRequest, state: Data<AppState>) -> actix_web::Result<impl Responder> {
-    let token = req.cookie("token").ok_or(ApiError::Unauthorized)?;
-    let user_token = decode_token(token.value()).map_err(|_| ApiError::Unauthorized)?;
-    if is_valid(&user_token.claims) {
-        let ids = state.get_claim_ids().await.map_err(|_| ApiError::InternalError)?;
-        return Ok(Json(ids))
-    }
-    Err(ApiError::Unauthorized.into())
+async fn available_scopes(
+    state: Data<AppState>,
+    user: Option<Identity>,
+) -> actix_web::Result<impl Responder> {
+    let _ = verify_user(&user, &state).await?;
+    let ids = state
+        .get_claim_ids()
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    Ok(Json(ids))
 }
-

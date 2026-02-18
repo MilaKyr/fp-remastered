@@ -1,24 +1,42 @@
 pub mod partial_models;
 
+use crate::data_models::claim::Address;
+use crate::data_models::scope::ScopeType;
+use crate::data_models::user::PartialUserUpload;
+use crate::data_models::{
+    AcceptedScope, AccessHistory, Client, Consent, ConsentFull, ConsentStatus, FlatSharedProfile,
+    LoggedUserModel, LoginAttempt, LoginHistory, Profile, ProfileCategory, ProfileScopeIds,
+    RegisteredScope, RelyingPartyUserBrief, RevokedClaims, ScopeQueryResult, TokenType,
+    UploadProfile, User,
+};
+use crate::database::postgres::partial_models::{
+    ClientKeys, ConsentPartialModel, ProfileClaimsPartialModel, SharedProfileClaimsPartialModel,
+    TokenInfoModel, UserPartialModel,
+};
+use crate::database::utils::get_time;
+use crate::errors::DatabaseError;
+use entity::sea_orm_active_enums::{
+    ConsentStatus as ConsentStatusSeaOrm, IssuedTokenType, ScopeType as ScopeTypeSeaOrm,
+    VerificationStatus,
+};
+use entity::*;
+use itertools::Itertools;
+use migration::Order;
+use sea_orm::sea_query::NullOrdering;
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, Condition, DatabaseConnection, EntityTrait,
+    JoinType, ModelTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait,
+    TransactionTrait,
+};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
-use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, Condition, DatabaseConnection, EntityLoaderTrait,
-              EntityTrait, JoinType, ModelTrait, PaginatorTrait, QueryFilter, QueryOrder,
-              QuerySelect, RelationTrait, TransactionTrait};
 use time::ext::NumericalDuration;
-use time::{OffsetDateTime, PrimitiveDateTime};
+use time::PrimitiveDateTime;
 use uuid::Uuid;
-use crate::data_models::{AcceptedScope, AccessHistory, Client, Consent, ConsentFull, ConsentStatus, IdToken, LoggedUserModel, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, ScopeQueryResult, SharedProfileBrief, SharedProfileWithOriginal, TokenType, UploadProfile, User};
-use crate::data_models::scope::ScopeType;
-use crate::database::postgres::partial_models::{ConsentPartialModel, ProfileClaimsPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel, UserPartialModel};
-use crate::errors::DatabaseError;
-use crate::database::utils::{get_time, get_time_from};
-use entity::sea_orm_active_enums::IssuedTokenType;
-use entity::{access_history, auth, category, consent, consent_status, issued_token, issued_token_claim, profile, profile_claim, redirect_uri, relying_party, rp_claims, scope, sea_orm_active_enums, shared_profile, shared_profile_claims, token_type, users};
 
 #[derive(Debug, Clone)]
 pub struct SQLDb {
-    conn: DatabaseConnection
+    conn: DatabaseConnection,
 }
 
 impl SQLDb {
@@ -30,67 +48,309 @@ impl SQLDb {
         users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
             .select_only()
-            .columns([users::Column::Id, users::Column::Username, users::Column::Name])
+            .columns([
+                users::Column::Id,
+                users::Column::Username,
+                users::Column::Name,
+            ])
             .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model()
-            .one(&self.conn).await?
+            .one(&self.conn)
+            .await?
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))
     }
-
 
     pub async fn get_user(&self, user_id: &Uuid) -> Result<User, DatabaseError> {
         let user_model = users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
             .select_only()
-            .columns([users::Column::Id, users::Column::Username, users::Column::Name, users::Column::Photo])
+            .columns([
+                users::Column::Id,
+                users::Column::Username,
+                users::Column::Name,
+                users::Column::Photo,
+            ])
             .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model::<UserPartialModel>()
-            .one(&self.conn).await?
+            .one(&self.conn)
+            .await?
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))?;
         Ok(user_model.into())
     }
 
     async fn get_user_(&self, user_id: &Uuid) -> Result<users::Model, DatabaseError> {
         users::Entity::find_by_id(user_id.clone())
-            .one(&self.conn).await?
+            .one(&self.conn)
+            .await?
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))
     }
 
     pub async fn delete_user(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         let user_model = self.get_user_(user_id).await?;
+        let auth_id = user_model.auth_id.clone();
         user_model.cascade_delete(&self.conn).await?;
+        if let Some(auth_model) = auth::Entity::find()
+            .filter(auth::Column::Id.eq(auth_id))
+            .one(&self.conn)
+            .await?
+        {
+            auth_model.cascade_delete(&self.conn).await?;
+        };
         Ok(())
     }
 
-    pub async fn update_user(&self, user: User) -> Result<User, DatabaseError> {
-        let user_model = self.get_user_(&user.id).await?;
-        let mut active_user: users::ActiveModel = user_model.into();
-        active_user.name = ActiveValue::Set(user.name.clone());
-        active_user.modified_at = ActiveValue::Set(Some(get_time()));
-        let updated_user_model: users::Model = active_user.update(&self.conn).await?;
-        let (last_authenticated, email) = auth::Entity::find()
-            .left_join(users::Entity)
-            .filter(users::Column::Id.eq(user.id))
-            .select_only()
-            .columns([auth::Column::LastAuthenticated, auth::Column::Email])
-            .into_tuple::<(PrimitiveDateTime, String)>()
-            .one(&self.conn).await?
-            .ok_or(DatabaseError::NotFound(format!("{}", user.id.to_string())))?;
-        Ok(User::new(updated_user_model, last_authenticated, email))
+    async fn get_user_settings(
+        &self,
+        user_id: &Uuid,
+    ) -> Result<user_setting::Model, DatabaseError> {
+        user_setting::Entity::find()
+            .filter(user_setting::Column::UserId.eq(user_id.clone()))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("User".to_string()))
     }
 
-    pub async fn check_client_exists(&self, client: &Client) -> Result<bool, DatabaseError> {
+    pub async fn enable_otp(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+        let settings_model = self.get_user_settings(user_id).await?;
+        let mut active: user_setting::ActiveModel = settings_model.into();
+        active.otp_enabled = ActiveValue::Set(true);
+        active.otp_verified = ActiveValue::Set(true);
+        active.modified_at = ActiveValue::Set(get_time());
+        active.save(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn save_otp_secret(
+        &self,
+        user_id: &Uuid,
+        secret: &String,
+    ) -> Result<(), DatabaseError> {
+        let settings_model = self.get_user_settings(user_id).await?;
+        if !settings_model.otp_verified {
+            let mut active: user_setting::ActiveModel = settings_model.into();
+            active.otp_enabled = ActiveValue::Set(true);
+            active.otp_secret = ActiveValue::Set(Some(secret.clone()));
+            active.modified_at = ActiveValue::Set(get_time());
+            active.save(&self.conn).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn disable_otp(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+        let settings_model = self.get_user_settings(user_id).await?;
+        let mut active: user_setting::ActiveModel = settings_model.into();
+        active.otp_enabled = ActiveValue::Set(false);
+        active.otp_verified = ActiveValue::Set(false);
+        active.otp_secret = ActiveValue::Set(None);
+        active.modified_at = ActiveValue::Set(get_time());
+        active.save(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn get_otp_secret(&self, user_id: &Uuid) -> Result<String, DatabaseError> {
+        let settings_model = self.get_user_settings(user_id).await?;
+        settings_model
+            .otp_secret
+            .ok_or(DatabaseError::NotFound(format!(
+                "OTP secret for {}",
+                user_id.to_string()
+            )))
+    }
+
+    pub async fn enabled_otp(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
+        let settings_model = self.get_user_settings(user_id).await?;
+        Ok(settings_model.otp_enabled && settings_model.otp_verified)
+    }
+
+    pub async fn save_security_codes(
+        &self,
+        user_id: &Uuid,
+        security_codes: &Vec<String>,
+    ) -> Result<(), DatabaseError> {
+        let mut active_models = vec![];
+        for code in security_codes.iter() {
+            let active = otp_security_codes::ActiveModel {
+                id: ActiveValue::NotSet,
+                user_id: ActiveValue::Set(user_id.clone()),
+                code: ActiveValue::Set(code.to_string()),
+            };
+            active_models.push(active);
+        }
+        otp_security_codes::Entity::insert_many(active_models)
+            .exec(&self.conn)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn use_security_code(
+        &self,
+        user_id: &Uuid,
+        security_code: &String,
+    ) -> Result<(), DatabaseError> {
+        let model = otp_security_codes::Entity::find()
+            .filter(
+                Condition::all()
+                    .add(otp_security_codes::Column::UserId.eq(user_id.clone()))
+                    .add(otp_security_codes::Column::Code.eq(security_code.clone())),
+            )
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("OTP security code".to_string()))?;
+        model.delete(&self.conn).await?;
+        Ok(())
+    }
+
+    async fn get_settings_model_for(
+        &self,
+        user_id: &Uuid,
+    ) -> Result<user_setting::Model, DatabaseError> {
+        user_setting::Entity::find()
+            .filter(user_setting::Column::UserId.eq(user_id.clone()))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound(format!(
+                "Settings for {}",
+                user_id.to_string()
+            )))
+    }
+    pub async fn set_session(&self, user_id: &Uuid, duration: i64) -> Result<(), DatabaseError> {
+        let model = self.get_settings_model_for(user_id).await?;
+        let mut active: user_setting::ActiveModel = model.into();
+        active.session_duration_sec = ActiveValue::Set(duration);
+        active.save(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn get_session(&self, user_id: &Uuid) -> Result<i64, DatabaseError> {
+        user_setting::Entity::find()
+            .filter(user_setting::Column::UserId.eq(user_id.clone()))
+            .select_only()
+            .column(user_setting::Column::SessionDurationSec)
+            .into_tuple()
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound(format!(
+                "Settings for {}",
+                user_id.to_string()
+            )))
+    }
+
+    pub async fn set_login(&self, user_id: &Uuid, on: bool) -> Result<(), DatabaseError> {
+        let model = self.get_settings_model_for(user_id).await?;
+        let mut active: user_setting::ActiveModel = model.into();
+        active.login_history = ActiveValue::Set(on);
+        active.save(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn get_login_history(&self, user_id: &Uuid) -> Result<LoginHistory, DatabaseError> {
+        let model = self.get_settings_model_for(user_id).await?;
+        let mut history = vec![];
+        if model.login_history {
+            history = login_history::Entity::find()
+                .filter(login_history::Column::UserId.eq(user_id.clone()))
+                .order_by_desc(login_history::Column::Date)
+                .select_only()
+                .columns([
+                    login_history::Column::Date,
+                    login_history::Column::UserAgent,
+                ])
+                .into_partial_model::<LoginAttempt>()
+                .all(&self.conn)
+                .await?;
+        }
+        Ok(LoginHistory {
+            on: model.login_history,
+            history,
+        })
+    }
+
+    pub async fn update_user_partially(
+        &self,
+        user_id: &Uuid,
+        partial_update: PartialUserUpload,
+    ) -> Result<(), DatabaseError> {
+        let user_model = self.get_user_(user_id).await?;
+        let mut active_user: users::ActiveModel = user_model.into();
+        if let Some(new_name) = partial_update.name {
+            active_user.name = ActiveValue::Set(Some(new_name));
+        }
+        if let Some(username) = partial_update.username {
+            active_user.username = ActiveValue::Set(Some(username));
+        }
+        if let Some(photo) = partial_update.photo {
+            active_user.photo = ActiveValue::Set(Some(photo));
+        }
+        active_user.modified_at = ActiveValue::Set(Some(get_time()));
+        active_user.update(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn try_record_login_history(
+        &self,
+        user_id: &Uuid,
+        time: PrimitiveDateTime,
+        user_agent: String,
+    ) -> Result<(), DatabaseError> {
+        let record = user_setting::Entity::find()
+            .filter(user_setting::Column::UserId.eq(user_id.clone()))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("User settings".to_string()))?;
+        if record.login_history {
+            let new_attempt = login_history::ActiveModel {
+                user_id: ActiveValue::Set(user_id.clone()),
+                user_agent: ActiveValue::Set(user_agent),
+                date: ActiveValue::Set(time),
+                ..Default::default()
+            };
+            new_attempt.save(&self.conn).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn get_client_keys(&self, client_id: &Uuid) -> Result<ClientKeys, DatabaseError> {
+        relying_party::Entity::find_by_id(client_id.clone())
+            .select_only()
+            .columns([
+                relying_party::Column::Id,
+                relying_party::Column::PublicKey,
+                relying_party::Column::Secret,
+                relying_party::Column::AuthMethod,
+            ])
+            .into_partial_model()
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound(format!(
+                "Client keys for {}",
+                client_id.to_string()
+            )))
+    }
+
+    pub async fn authorise_client(
+        &self,
+        client_id: &Uuid,
+        redirect_uri: &String,
+    ) -> Result<bool, DatabaseError> {
         relying_party::Entity::find()
-            .filter(Condition::all()
-                .add(relying_party::Column::Id.eq(client.id().clone()))
-                .add(relying_party::Column::Secret.eq(client.secret.clone()))
-            ).exists(&self.conn)
+            .left_join(verification_status::Entity)
+            .filter(
+                Condition::all()
+                    .add(relying_party::Column::Id.eq(client_id.clone()))
+                    .add(verification_status::Column::Name.eq(VerificationStatus::Accepted)),
+            )
+            .left_join(redirect_uri::Entity)
+            .filter(redirect_uri::Column::Uri.eq(redirect_uri.clone()))
+            .exists(&self.conn)
             .await
             .map_err(DatabaseError::from)
     }
 
-    pub async fn get_client(&self, client: &Client) -> Result<relying_party::Model, DatabaseError> {
-        relying_party::Entity::find_by_id(client.id().clone())
+    pub async fn get_client(
+        &self,
+        client_id: &Uuid,
+    ) -> Result<relying_party::Model, DatabaseError> {
+        relying_party::Entity::find_by_id(client_id.clone())
             .one(&self.conn)
             .await?
             .ok_or(DatabaseError::NotFound("Client".to_string()))
@@ -101,19 +361,22 @@ impl SQLDb {
             .filter(
                 Condition::all()
                     .add(redirect_uri::Column::RpId.eq(client.id().clone()))
-                    .add(redirect_uri::Column::Uri.eq(client.redirect_uri.clone()))
+                    .add(redirect_uri::Column::Uri.eq(client.redirect_uri.clone())),
             )
             .exists(&self.conn)
             .await?;
         if !rp_uri_exists {
-            return  Err(DatabaseError::NotFound("URL".to_string()));
+            return Err(DatabaseError::NotFound("URL".to_string()));
         }
         Ok(())
     }
 
-    pub async fn get_registered_scopes(&self, client: &Client) -> Result<Vec<RegisteredScope>, DatabaseError> {
+    pub async fn get_registered_scopes(
+        &self,
+        client_id: &Uuid,
+    ) -> Result<Vec<RegisteredScope>, DatabaseError> {
         let scopes_res: Vec<_> = rp_claims::Entity::find()
-            .filter(rp_claims::Column::RpId.eq(client.id().clone()))
+            .filter(rp_claims::Column::RpId.eq(client_id.clone()))
             .left_join(scope::Entity)
             .select_only()
             .columns([rp_claims::Column::Purpose, rp_claims::Column::Optional])
@@ -123,32 +386,45 @@ impl SQLDb {
             .await?;
         let mut scopes = vec![];
         for res in scopes_res.into_iter() {
-            scopes.push(
-                RegisteredScope::try_from(res)?
-            )
+            scopes.push(RegisteredScope::from(res))
         }
         Ok(scopes)
     }
 
-    pub async fn get_granted_scopes(&self, consent_id: &Uuid) -> Result<Vec<AcceptedScope>, DatabaseError> {
-        let mut accepted_scopes = vec![];
-        let shared_profile_claims = shared_profile_claims::Entity::load()
-            .with(shared_profile::Entity)
-            .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
-            .with(scope::Entity)
+    pub async fn get_granted_scopes(
+        &self,
+        consent_id: &Uuid,
+    ) -> Result<Vec<AcceptedScope>, DatabaseError> {
+        let shared_profile_claims = shared_profile_claims::Entity::find()
+            .left_join(shared_profile::Entity)
+            .left_join(scope::Entity)
+            .left_join(consent_status::Entity)
+            .filter(
+                Condition::all()
+                    .add(shared_profile::Column::ConsentId.eq(consent_id.clone()))
+                    .add(consent_status::Column::Name.eq(ConsentStatusSeaOrm::Accepted)),
+            )
+            .select_only()
+            .columns([scope::Column::Id, scope::Column::Name])
+            .column(shared_profile_claims::Column::Value)
+            .into_partial_model::<SharedProfileClaimsPartialModel>()
             .all(&self.conn)
             .await?;
-        for shared_profile_claims_model in shared_profile_claims.iter() {
-            accepted_scopes.push(
-                AcceptedScope::try_from(shared_profile_claims_model)?
-            )
-        }
-        Ok(accepted_scopes)
+        Ok(shared_profile_claims
+            .into_iter()
+            .map(|m| AcceptedScope::from(&m))
+            .collect())
     }
 
-    async fn save_scope_types(&self, issued_token_id: &Uuid, granted_scope_type: &HashSet<ScopeType>) -> Result<(), DatabaseError> {
-        let granted_scope_types: Vec<String> =
-            granted_scope_type.into_iter().map(|sc| sc.to_string()).collect();
+    async fn save_scope_types(
+        &self,
+        issued_token_id: &Uuid,
+        granted_scope_type: &HashSet<ScopeType>,
+    ) -> Result<(), DatabaseError> {
+        let granted_scope_types: Vec<String> = granted_scope_type
+            .into_iter()
+            .map(|sc| ScopeTypeSeaOrm::from(*sc).to_string())
+            .collect();
         let scope_models = shared_profile_claims::Entity::find()
             .left_join(scope::Entity)
             .filter(scope::Column::Name.is_in(&granted_scope_types))
@@ -156,31 +432,34 @@ impl SQLDb {
             .await?;
         let mut issued_token_claims_models = vec![];
         for scope_model in scope_models.into_iter() {
-            issued_token_claims_models.push(
-                issued_token_claim::ActiveModel {
-                    id: ActiveValue::NotSet,
-                    issued_token_id: ActiveValue::Set(issued_token_id.clone()),
-                    shared_profile_claim_id: ActiveValue::Set(scope_model.id.clone()),
-                }
-            )
+            issued_token_claims_models.push(issued_token_claim::ActiveModel {
+                id: ActiveValue::NotSet,
+                issued_token_id: ActiveValue::Set(issued_token_id.clone()),
+                shared_profile_claim_id: ActiveValue::Set(scope_model.id.clone()),
+            })
         }
-        issued_token_claim::Entity::insert_many(issued_token_claims_models).exec(&self.conn).await?;
+        issued_token_claim::Entity::insert_many(issued_token_claims_models)
+            .exec(&self.conn)
+            .await?;
         Ok(())
     }
 
-    pub async fn save_oauth_tokens(&self, consent_id: &Uuid, access_token: String, refresh_token: String,
-                                   granted_scope_types: &HashSet<ScopeType>) -> Result<(), DatabaseError> {
-
+    pub async fn save_oauth_tokens(
+        &self,
+        consent_id: &Uuid,
+        access_token: String,
+        refresh_token: String,
+        granted_scope_types: &HashSet<ScopeType>,
+    ) -> Result<(), DatabaseError> {
         let time = get_time();
         let refresh_expire_at = time.checked_add(30.days()).unwrap();
-        let refresh_token_type = token_type::Entity::find().filter(
-            token_type::Column::Name.eq(IssuedTokenType::Refresh)
-        )
+        let refresh_token_type = token_type::Entity::find()
+            .filter(token_type::Column::Name.eq(IssuedTokenType::Refresh))
             .one(&self.conn)
             .await?
             .ok_or(DatabaseError::NotFound("Token type: refresh".to_string()))?;
         let model = issued_token::ActiveModel {
-            id: ActiveValue::NotSet,
+            id: ActiveValue::Set(Uuid::new_v4()),
             consent_id: ActiveValue::Set(consent_id.clone()),
             token_type_id: ActiveValue::Set(refresh_token_type.id.clone()),
             associated_refresh_token_id: Default::default(),
@@ -188,16 +467,17 @@ impl SQLDb {
             created_at: ActiveValue::Set(time),
             expire_at: ActiveValue::Set(refresh_expire_at),
         };
-        let refresh_model_row = issued_token::Entity::insert(model).exec_with_returning(&self.conn).await?;
+        let refresh_model_row = issued_token::Entity::insert(model)
+            .exec_with_returning(&self.conn)
+            .await?;
         let access_expire_at = time.checked_add(5.minutes()).unwrap();
-        let access_token_type = token_type::Entity::find().filter(
-            token_type::Column::Name.eq(IssuedTokenType::Access)
-        )
+        let access_token_type = token_type::Entity::find()
+            .filter(token_type::Column::Name.eq(IssuedTokenType::Access))
             .one(&self.conn)
             .await?
             .ok_or(DatabaseError::NotFound("Token type: access".to_string()))?;
         let access_model = issued_token::ActiveModel {
-            id: ActiveValue::NotSet,
+            id: ActiveValue::Set(Uuid::new_v4()),
             consent_id: ActiveValue::Set(consent_id.clone()),
             token_type_id: ActiveValue::Set(access_token_type.id.clone()),
             associated_refresh_token_id: ActiveValue::Set(Some(refresh_model_row.id.clone())),
@@ -205,49 +485,109 @@ impl SQLDb {
             created_at: ActiveValue::Set(time),
             expire_at: ActiveValue::Set(access_expire_at),
         };
-        access_model.save(&self.conn).await?;
-        self.save_scope_types(&refresh_model_row.id, granted_scope_types).await
+        access_model.insert(&self.conn).await?;
+        self.save_scope_types(&refresh_model_row.id, granted_scope_types)
+            .await
     }
 
-    pub async fn create_consent(&self, user_id: &Uuid, consent: &Consent) -> Result<Uuid, DatabaseError> {
+    fn create_shared_profile_claim(
+        shared_profile_id: &Uuid,
+        scope: &AcceptedScope,
+        status_id: i32,
+        time: PrimitiveDateTime,
+    ) -> shared_profile_claims::ActiveModel {
+        shared_profile_claims::ActiveModel {
+            id: ActiveValue::Set(Uuid::new_v4()),
+            shared_profile_id: ActiveValue::Set(shared_profile_id.clone()),
+            claim_id: ActiveValue::Set(scope.scope_type_id.clone()),
+            status_id: ActiveValue::Set(status_id.clone()),
+            value: ActiveValue::Set(scope.value.clone()),
+            created_at: ActiveValue::Set(time),
+            modified_at: Default::default(),
+        }
+    }
+
+    pub async fn create_consent(
+        &self,
+        user_id: &Uuid,
+        consent: &Consent,
+    ) -> Result<Uuid, DatabaseError> {
         let time = get_time();
-        let expire_at = time.checked_add(30.days()).unwrap();
+        let expire_at = time
+            .checked_add(30.days())
+            .ok_or(DatabaseError::TimeError)?;
         let accepted = consent_status::Entity::find()
-            .filter(consent_status::Column::Name.eq("accepted".to_string())).one(&self.conn).await?
-            .ok_or(DatabaseError::NotFound("Accepted consent status".to_string()))?;
+            .filter(consent_status::Column::Name.eq(ConsentStatusSeaOrm::Accepted))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound(
+                "Accepted consent status".to_string(),
+            ))?;
+        //if consent already exists, delete it
+        if let Some(preexisting_consent) = consent::Entity::find()
+            .filter(
+                Condition::all()
+                    .add(consent::Column::UserId.eq(user_id.clone()))
+                    .add(consent::Column::RpId.eq(consent.rp_id.clone())),
+            )
+            .one(&self.conn)
+            .await?
+        {
+            preexisting_consent.cascade_delete(&self.conn).await?;
+        }
         let consent_active = consent::ActiveModel {
-            id: ActiveValue::NotSet,
+            id: ActiveValue::Set(Uuid::new_v4()),
+            key: ActiveValue::Set(consent.key.clone()),
             rp_id: ActiveValue::Set(consent.rp_id),
             user_id: ActiveValue::Set(user_id.clone()),
             status_id: ActiveValue::Set(accepted.id.clone()),
-            expired: ActiveValue::Set(false),
             expire_at: ActiveValue::Set(expire_at),
             created_at: ActiveValue::Set(time),
         };
-        let consent_model = consent::Entity::insert(consent_active).exec_with_returning(&self.conn).await?;
+        let consent_model = consent::Entity::insert(consent_active)
+            .exec_with_returning(&self.conn)
+            .await?;
         let consent_id = consent_model.id.clone();
         let shared_profile_active = shared_profile::ActiveModel {
-            id: ActiveValue::NotSet,
+            id: ActiveValue::Set(Uuid::new_v4()),
             consent_id: ActiveValue::Set(consent_id.clone()),
             profile_id: ActiveValue::Set(consent.profile_id.clone()),
         };
-        let shared_profile_model = shared_profile::Entity::insert(shared_profile_active).exec_with_returning(&self.conn).await?;
+        let shared_profile_model = shared_profile::Entity::insert(shared_profile_active)
+            .exec_with_returning(&self.conn)
+            .await?;
+        let mut scopes = vec![];
         for sc in consent.scopes.iter() {
-            let scope_active = shared_profile_claims::ActiveModel {
-                id: ActiveValue::NotSet,
-                shared_profile_id: ActiveValue::Set(shared_profile_model.id.clone()),
-                claim_id: ActiveValue::Set(sc.scope_type_id.clone()),
-                status_id: ActiveValue::Set(accepted.id.clone()),
-                value: ActiveValue::Set(sc.value.clone()),
-                created_at: ActiveValue::Set(time),
-                modified_at: Default::default(),
-            };
-            scope_active.save(&self.conn).await?;
+            let scope_active =
+                SQLDb::create_shared_profile_claim(&shared_profile_model.id, sc, accepted.id, time);
+            scopes.push(scope_active);
         }
+        shared_profile_claims::Entity::insert_many(scopes)
+            .exec(&self.conn)
+            .await?;
         Ok(consent_id)
     }
 
-    pub async fn login_user(&self, email: &String) -> Result<LoggedUserModel,DatabaseError> {
+    pub async fn get_consent_if_exists(&self, user_id: &Uuid, client_id: &Uuid) -> Option<Uuid> {
+        consent::Entity::find()
+            .left_join(consent_status::Entity)
+            .filter(
+                Condition::all()
+                    .add(consent::Column::UserId.eq(user_id.clone()))
+                    .add(consent::Column::RpId.eq(client_id.clone()))
+                    .add(consent::Column::ExpireAt.gt(get_time()))
+                    .add(consent_status::Column::Name.eq(ConsentStatusSeaOrm::Accepted)),
+            )
+            .select_only()
+            .column(consent::Column::Id)
+            .into_tuple::<Uuid>()
+            .one(&self.conn)
+            .await
+            .ok()
+            .flatten()
+    }
+
+    pub async fn login_user(&self, email: &String) -> Result<LoggedUserModel, DatabaseError> {
         users::Entity::find()
             .left_join(auth::Entity)
             .filter(auth::Column::Email.eq(email.clone()))
@@ -256,10 +596,15 @@ impl SQLDb {
             .columns([auth::Column::Password, auth::Column::Key])
             .into_model()
             .one(&self.conn)
-            .await?.ok_or(DatabaseError::NotFound("User".to_string()))
+            .await?
+            .ok_or(DatabaseError::NotFound("User".to_string()))
     }
 
-    pub async fn set_last_auth(&self, user_id: &Uuid, time: PrimitiveDateTime) -> Result<(), DatabaseError> {
+    pub async fn set_last_auth(
+        &self,
+        user_id: &Uuid,
+        time: PrimitiveDateTime,
+    ) -> Result<(), DatabaseError> {
         let auth_row = auth::Entity::find()
             .left_join(users::Entity)
             .filter(users::Column::Id.eq(user_id.clone()))
@@ -272,10 +617,18 @@ impl SQLDb {
         Ok(())
     }
 
-    pub async fn get_last_auth(&self, user_id: &Uuid) -> Result<PrimitiveDateTime, DatabaseError> {
+    pub async fn get_last_auth(
+        &self,
+        consent_id: &Uuid,
+    ) -> Result<PrimitiveDateTime, DatabaseError> {
+        let user = consent::Entity::find()
+            .filter(consent::Column::UserId.eq(consent_id.clone()))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("User".to_string()))?;
         auth::Entity::find()
             .left_join(users::Entity)
-            .filter(users::Column::Id.eq(user_id.clone()))
+            .filter(users::Column::Id.eq(user.id.clone()))
             .select_only()
             .column(auth::Column::LastAuthenticated)
             .into_tuple::<PrimitiveDateTime>()
@@ -292,7 +645,12 @@ impl SQLDb {
             .map_err(DatabaseError::from)
     }
 
-    pub async fn register_user(&self, email: &String, password: String, protected_symmetric_key: String) -> Result<Uuid, DatabaseError> {
+    pub async fn register_user(
+        &self,
+        email: &String,
+        password: String,
+        protected_symmetric_key: String,
+    ) -> Result<Uuid, DatabaseError> {
         let now = get_time();
         let auth_id = Uuid::new_v4();
         let auth_active_model = auth::ActiveModel {
@@ -303,10 +661,7 @@ impl SQLDb {
             registered: ActiveValue::Set(now.clone()),
             last_authenticated: ActiveValue::Set(now.clone()),
         };
-        auth_active_model.insert(&self.conn).await.map_err(|err| {
-            println!("err :{err:?}");
-            err
-        })?;
+        auth_active_model.insert(&self.conn).await?;
         let user_id = Uuid::new_v4();
         let user_active_model = users::ActiveModel {
             id: ActiveValue::Set(user_id.clone()),
@@ -314,14 +669,14 @@ impl SQLDb {
             created_at: ActiveValue::Set(now),
             ..Default::default()
         };
-        user_active_model.insert(&self.conn).await.map_err(|err| {
-            println!("err :{err:?}");
-            err
-        })?;
+        user_active_model.insert(&self.conn).await?;
         Ok(user_id)
     }
 
-    pub async fn get_profile_id_from_consent(&self, consent_id: &Uuid) -> Result<Uuid, DatabaseError> {
+    pub async fn get_profile_id_from_consent(
+        &self,
+        consent_id: &Uuid,
+    ) -> Result<Uuid, DatabaseError> {
         shared_profile::Entity::find()
             .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
             .select_only()
@@ -332,16 +687,30 @@ impl SQLDb {
             .ok_or(DatabaseError::NotFound(consent_id.to_string()))
     }
 
-    pub async fn check_consent_exists(&self, consent_id: &Uuid) -> Result<bool, DatabaseError> {
-        consent::Entity::find_by_id(consent_id.clone()).exists(&self.conn).await.map_err(DatabaseError::from)
+    pub async fn check_consent_exists(
+        &self,
+        client_id: &Uuid,
+        consent_id: &Uuid,
+    ) -> Result<bool, DatabaseError> {
+        consent::Entity::find()
+            .filter(
+                Condition::all()
+                    .add(consent::Column::Id.eq(consent_id.clone()))
+                    .add(consent::Column::RpId.eq(client_id.clone())),
+            )
+            .exists(&self.conn)
+            .await
+            .map_err(DatabaseError::from)
     }
 
-    pub async fn user_exists(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
-        users::Entity::find_by_id(user_id.clone()).exists(&self.conn).await.map_err(DatabaseError::from)
-    }
-
-    pub async fn delete_profile(&self, profile_id: Uuid) -> Result<(), DatabaseError> {
-        let profile_model = profile::Entity::find_by_id(profile_id).one(&self.conn).await?
+    pub async fn delete_profile(
+        &self,
+        user_id: &Uuid,
+        profile_id: Uuid,
+    ) -> Result<(), DatabaseError> {
+        let profile_model = self
+            .find_profile(user_id, &profile_id)
+            .await?
             .ok_or(DatabaseError::NotFound("Profile".to_string()))?;
         profile_model.cascade_delete(&self.conn).await?;
         Ok(())
@@ -355,43 +724,50 @@ impl SQLDb {
         Ok(())
     }
 
-    pub async fn get_consent_info(&self, profile_id: Uuid) -> Result<Vec<(Uuid, String)>, DatabaseError> {
-        let consents = shared_profile::Entity::find()
-            .filter(shared_profile::Column::ProfileId.eq(Some(profile_id)))
-            .select_only()
-            .column(shared_profile::Column::ConsentId)
-            .into_tuple::<Uuid>()
-            .all(&self.conn)
-            .await?;
-        consent::Entity::find()
-            .filter(consent::Column::Id.is_in(consents))
-            .left_join(relying_party::Entity)
-            .left_join(consent_status::Entity)
-            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
-            .select_only()
-            .column(consent::Column::Id)
-            .column(relying_party::Column::PublicKey)
-            .into_tuple::<(Uuid, String)>()
-            .all(&self.conn)
-            .await.map_err(DatabaseError::from)
-    }
-
     pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
         let profiles = profile::Entity::load()
             .filter(profile::Column::UserId.eq(user_id.clone()))
             .with((profile_claim::Entity, scope::Entity))
             .with(category::Entity)
+            .order_by_with_nulls(
+                profile::Column::ModifiedAt,
+                Order::Desc,
+                NullOrdering::First,
+            )
+            .order_by_desc(profile::Column::CreatedAt)
             .all(&self.conn)
             .await?;
         let mut user_profiles = vec![];
         for model in profiles.into_iter() {
-            let profile = Profile::try_from(model)?;
+            let shared_with = consent::Entity::find()
+                .filter(consent::Column::UserId.eq(user_id.clone()))
+                .left_join(consent_status::Entity)
+                .filter(
+                    consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted),
+                )
+                .left_join(shared_profile::Entity)
+                .filter(shared_profile::Column::ProfileId.eq(model.id.clone()))
+                .left_join(relying_party::Entity)
+                .select_only()
+                .columns([
+                    relying_party::Column::Id,
+                    relying_party::Column::Name,
+                    relying_party::Column::Logo,
+                ])
+                .into_partial_model::<RelyingPartyUserBrief>()
+                .all(&self.conn)
+                .await?;
+            let mut profile = Profile::try_from(model)?;
+            profile.shared_with = Some(shared_with);
             user_profiles.push(profile);
         }
         Ok(user_profiles)
     }
 
-    pub async fn get_profile_categories_for(&self, user_id: &Uuid) -> Result<Vec<ProfileCategory>, DatabaseError> {
+    pub async fn get_profile_categories_for(
+        &self,
+        user_id: &Uuid,
+    ) -> Result<Vec<ProfileCategory>, DatabaseError> {
         let profiles = profile::Entity::find()
             .filter(profile::Column::UserId.eq(user_id.clone()))
             .left_join(category::Entity)
@@ -400,31 +776,75 @@ impl SQLDb {
             .into_tuple::<String>()
             .all(&self.conn)
             .await?;
-        Ok(profiles.into_iter().map(|p|
+        Ok(profiles
+            .into_iter()
+            .map(|p|
             // can be safely unwrapped
-            ProfileCategory::from_str(&p).unwrap()).collect())
+            ProfileCategory::from_str(&p).unwrap())
+            .collect())
     }
 
-    pub async fn get_profile(&self, profile_id: &Uuid) -> Result<Profile, DatabaseError> {
+    pub async fn get_profile(
+        &self,
+        user_id: &Uuid,
+        profile_id: &Uuid,
+    ) -> Result<Profile, DatabaseError> {
         let profile_model = profile::Entity::load()
-            .filter_by_id(profile_id.clone())
+            .filter(
+                Condition::all()
+                    .add(profile::Column::Id.eq(profile_id.clone()))
+                    .add(profile::Column::UserId.eq(user_id.clone())),
+            )
             .with(category::Entity)
             .with((profile_claim::Entity, scope::Entity))
-            .one(&self.conn).await?
-            .ok_or(DatabaseError::NotFound(format!("Profile {}", profile_id.to_string())))?;
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound(format!(
+                "Profile {}",
+                profile_id.to_string()
+            )))?;
         Profile::try_from(profile_model)
     }
 
-    pub async fn update_profile(&self, profile_id: Uuid, profile: UploadProfile) -> Result<(), DatabaseError> {
+    async fn find_profile(
+        &self,
+        user_id: &Uuid,
+        profile_id: &Uuid,
+    ) -> Result<Option<profile::Model>, DatabaseError> {
+        profile::Entity::find()
+            .filter(
+                Condition::all()
+                    .add(profile::Column::Id.eq(profile_id.clone()))
+                    .add(profile::Column::UserId.eq(user_id.clone())),
+            )
+            .one(&self.conn)
+            .await
+            .map_err(DatabaseError::from)
+    }
+    pub async fn update_profile(
+        &self,
+        user_id: &Uuid,
+        profile_id: Uuid,
+        profile: UploadProfile,
+    ) -> Result<(), DatabaseError> {
         let now = get_time();
         // update profile
-        let profile_model = profile::Entity::find_by_id(profile_id.clone())
+        let profile_model =
+            self.find_profile(user_id, &profile_id)
+                .await?
+                .ok_or(DatabaseError::NotFound(format!(
+                    "Profile {}",
+                    profile_id.to_string()
+                )))?;
+        let mut active_profile: profile::ActiveModel = profile_model.into();
+        let new_category = category::Entity::find()
+            .filter(category::Column::Name.eq(profile.category.to_string()))
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound(format!("Profile {}", profile_id.to_string())))?;
-        let mut active_profile: profile::ActiveModel = profile_model.into();
-        let new_category = category::Entity::find().filter(category::Column::Name.eq(profile.category.to_string())).one(&self.conn).await?
-            .ok_or(DatabaseError::NotFound(format!("Unknown category {}", profile.category.to_string())))?;
+            .ok_or(DatabaseError::NotFound(format!(
+                "Unknown category {}",
+                profile.category.to_string()
+            )))?;
         active_profile.category_id = ActiveValue::Set(new_category.id);
         active_profile.modified_at = ActiveValue::Set(Some(now));
         active_profile.update(&self.conn).await?;
@@ -436,7 +856,10 @@ impl SQLDb {
             .into_partial_model::<ProfileClaimsPartialModel>()
             .all(&self.conn)
             .await?;
-        let profile_claims_d: HashMap<_, _> = profile_claims.into_iter().map(|pr| (pr.claim.id.clone(), pr)).collect();
+        let profile_claims_d: HashMap<_, _> = profile_claims
+            .into_iter()
+            .map(|pr| (pr.claim.id.clone(), pr))
+            .collect();
         let new_profile_claims = profile.get_details_dict();
         let mut to_add: Vec<profile_claim::ActiveModel> = vec![];
         let mut to_delete: HashSet<_> = HashSet::new();
@@ -444,35 +867,47 @@ impl SQLDb {
             match new_profile_claims.get(claim_id) {
                 Some(new_val) => {
                     if new_val != &profile_claim.value {
-                        if let Some(model) = profile_claim::Entity::find_by_id(profile_claim.id).one(&self.conn).await? {
+                        if let Some(model) = profile_claim::Entity::find_by_id(profile_claim.id)
+                            .one(&self.conn)
+                            .await?
+                        {
                             let mut active: profile_claim::ActiveModel = model.into();
                             active.value = ActiveValue::Set(new_val.clone());
                             active.modified_at = ActiveValue::Set(Some(now));
                             active.save(&self.conn).await?;
                         }
                     }
-                },
-                None => { to_delete.insert(profile_claim.id.clone()); },
+                }
+                None => {
+                    to_delete.insert(profile_claim.id.clone());
+                }
             }
         }
         for (new_claim_id, profile_claim_value) in new_profile_claims.iter() {
-            to_add.push(
-                profile_claim::ActiveModel {
-                    id: ActiveValue::Set(Uuid::new_v4()),
-                    profile_id: ActiveValue::Set(profile_id.clone()),
-                    claim_id: ActiveValue::Set(new_claim_id.clone()),
-                    value: ActiveValue::Set(profile_claim_value.clone()),
-                    created_at: ActiveValue::Set(now),
-                    modified_at: Default::default(),
-                }
-            );
+            to_add.push(profile_claim::ActiveModel {
+                id: ActiveValue::Set(Uuid::new_v4()),
+                profile_id: ActiveValue::Set(profile_id.clone()),
+                claim_id: ActiveValue::Set(new_claim_id.clone()),
+                value: ActiveValue::Set(profile_claim_value.clone()),
+                created_at: ActiveValue::Set(now),
+                modified_at: Default::default(),
+            });
         }
-        profile_claim::Entity::insert_many(to_add).exec(&self.conn).await?;
-        profile_claim::Entity::delete_many().filter(profile_claim::Column::Id.is_in(to_delete)).exec(&self.conn).await?;
+        profile_claim::Entity::insert_many(to_add)
+            .exec(&self.conn)
+            .await?;
+        profile_claim::Entity::delete_many()
+            .filter(profile_claim::Column::Id.is_in(to_delete))
+            .exec(&self.conn)
+            .await?;
         Ok(())
     }
 
-    pub async fn create_profile(&self, user_id: &Uuid, new_profile: UploadProfile) -> Result<(), DatabaseError> {
+    pub async fn create_profile(
+        &self,
+        user_id: &Uuid,
+        new_profile: UploadProfile,
+    ) -> Result<Uuid, DatabaseError> {
         // insert category if it does not exist, or get ID otherwise
         let now = get_time();
         let category_op = category::Entity::find()
@@ -486,7 +921,9 @@ impl SQLDb {
                     id: ActiveValue::NotSet,
                     name: ActiveValue::Set(new_profile.category.to_string()),
                 };
-                let category_model = category::Entity::insert(new_category).exec_with_returning(&self.conn).await?;
+                let category_model = category::Entity::insert(new_category)
+                    .exec_with_returning(&self.conn)
+                    .await?;
                 category_model.id
             }
         };
@@ -499,156 +936,62 @@ impl SQLDb {
             created_at: ActiveValue::Set(now),
             modified_at: ActiveValue::Set(None),
         };
-        profile::Entity::insert(profile).exec(&self.conn).await
-            .map_err(|err| {
-                println!("error {err:?}");
-                err
-            })?;
+        profile::Entity::insert(profile).exec(&self.conn).await?;
         // insert profile details
         let mut claims = vec![];
         for det in new_profile.details.iter() {
-            claims.push(
-                profile_claim::ActiveModel {
-                    id: ActiveValue::Set(Uuid::new_v4()),
-                    profile_id: ActiveValue::Set(profile_id.clone()),
-                    claim_id: ActiveValue::Set(det.id.clone()),
-                    value: ActiveValue::Set(det.value.to_string()),
-                    created_at: ActiveValue::Set(now),
-                    modified_at: Default::default(),
-                }
-            );
+            claims.push(profile_claim::ActiveModel {
+                id: ActiveValue::Set(Uuid::new_v4()),
+                profile_id: ActiveValue::Set(profile_id.clone()),
+                claim_id: ActiveValue::Set(det.id.clone()),
+                value: ActiveValue::Set(det.value.to_string()),
+                created_at: ActiveValue::Set(now),
+                modified_at: Default::default(),
+            });
         }
-        profile_claim::Entity::insert_many(claims).exec(&self.conn).await?;
-        Ok(())
-    }
-
-    pub async fn get_consents(&self, user_id: &Uuid) -> Result<Vec<consent::ModelEx>, DatabaseError> {
-        consent::Entity::load()
-            .filter(consent::Column::UserId.eq(user_id.to_string()))
-            .with(consent_status::Entity)
-            .with(relying_party::Entity)
-            .all(&self.conn)
-            .await
-            .map_err(DatabaseError::from)
+        profile_claim::Entity::insert_many(claims)
+            .exec(&self.conn)
+            .await?;
+        Ok(profile_id)
     }
 
     pub async fn delete_consents_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
-        let _ = consent::Entity::delete_many()
-            .filter(consent::Column::UserId.eq(user_id.to_string()))
-            .exec(&self.conn)
+        let consent_models = consent::Entity::find()
+            .filter(consent::Column::UserId.eq(user_id.clone()))
+            .all(&self.conn)
             .await?;
+        for model in consent_models.into_iter() {
+            model.cascade_delete(&self.conn).await?;
+        }
         Ok(())
     }
 
-    pub async fn get_last_access(&self, consent_id: &Uuid) -> Result<Option<PrimitiveDateTime>, DatabaseError> {
-        access_history::Entity::find()
-            .filter(access_history::Column::ConsentId.eq(consent_id.clone()))
-            .group_by(access_history::Column::ConsentId)
-            .order_by_desc(access_history::Column::Datetime)
-            .select_only()
-            .column(access_history::Column::Datetime)
-            .into_tuple::<PrimitiveDateTime>()
-            .one(&self.conn)
-            .await
-            .map_err(DatabaseError::from)
-    }
-
-    pub async fn get_profile_brief(&self, consent_id: &Uuid) -> Result<SharedProfileBrief, DatabaseError> {
-        let mut shared_profile = SharedProfileBrief::default();
-        let claims = shared_profile_claims::Entity::find()
-            .left_join(scope::Entity)
-            .left_join(shared_profile::Entity)
-            .filter(Condition::any()
-                        .add(shared_profile::Column::ConsentId.eq(consent_id.clone()))
-                .add(scope::Column::Name.eq("email".to_string()))
-            )
-            .filter(Condition::any()
-                .add(
-                    Condition::any()
-                        .add(scope::Column::Name.eq("username".to_string()))
-                        .add(scope::Column::Name.eq("name".to_string()))
-                )
-                .add(scope::Column::Name.eq("email".to_string()))
-                .add(scope::Column::Name.eq("photo".to_string()))
-            )
-            .select_only()
-            .column(shared_profile_claims::Column::Value)
-            .columns([scope::Column::Id, scope::Column::Name])
-            .into_partial_model::<SharedProfileClaimsPartialModel>()
-            .all(&self.conn)
-            .await?;
-        for claim in claims {
-            match claim.claim.name {
-                sea_orm_active_enums::ScopeType::ProfileName => shared_profile.username = Some(claim.value.clone()),
-                sea_orm_active_enums::ScopeType::ProfileEmail => shared_profile.email = Some(claim.value.clone()),
-                sea_orm_active_enums::ScopeType::ProfilePhoto => shared_profile.photo = Some(claim.value.clone()),
-                _ => {}
-
-            }
-        }
-        Ok(shared_profile)
-    }
-
-    pub async fn get_access_history_for_consent(&self, consent_id: Uuid) -> Result<AccessHistory, DatabaseError> {
-        let shared_profile = shared_profile::Entity::load()
-            .filter(shared_profile::Column::ConsentId.eq(consent_id.to_string()))
-            .with(profile::Entity)
+    pub async fn update_credentials(
+        &self,
+        user_id: &Uuid,
+        email: &String,
+        password: String,
+        key: &String,
+    ) -> Result<(), DatabaseError> {
+        let model = auth::Entity::find()
+            .left_join(users::Entity)
+            .filter(users::Column::Id.eq(user_id.clone()))
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound(format!("Shared profile for consent {}", consent_id.to_string())))?;
-        let original_profile_id = shared_profile.profile.clone().into_option().and_then(|m| Some(m.id));
-        let shared_claims = self.get_shared_profile_claims_with_original(&consent_id, original_profile_id).await?;
-        let access_history = access_history::Entity::find()
-            .filter(access_history::Column::ConsentId.eq(consent_id.to_string()))
-            .select_only()
-            .column(access_history::Column::Datetime)
-            .into_tuple::<PrimitiveDateTime>()
-            .all(&self.conn)
-            .await?;
-        Ok(
-            AccessHistory {
-                profile: shared_claims,
-                access_dates: access_history,
-            }
-        )
+            .ok_or(DatabaseError::NotFound("Unknown user".to_string()))?;
+        let mut active: auth::ActiveModel = model.into();
+        active.email = ActiveValue::Set(email.to_string());
+        active.password = ActiveValue::Set(password);
+        active.key = ActiveValue::Set(key.clone());
+        active.save(&self.conn).await?;
+        Ok(())
     }
 
-    async fn get_shared_profile_claims_with_original(&self, shared_profile_id: &Uuid,
-                                                     original_profile_id: Option<Uuid>
-    ) -> Result<Vec<SharedProfileWithOriginal>, DatabaseError> {
-        let shared_profile_claim_models = shared_profile_claims::Entity::find()
-            .filter(shared_profile_claims::Column::SharedProfileId.eq(shared_profile_id.clone()))
-            .left_join(scope::Entity)
-            .select_only()
-            .column(shared_profile_claims::Column::Value)
-            .columns([scope::Column::Id, scope::Column::Name])
-            .into_partial_model::<SharedProfileClaimsPartialModel>()
-            .all(&self.conn)
-            .await?;
-        let mut shared_claims = vec![];
-        for shared_profile_claim_model in shared_profile_claim_models.into_iter() {
-            let scope_name: ScopeType = shared_profile_claim_model.claim.name.clone().into();
-            let mut original_value = None;
-            if let Some(original_profile) = &original_profile_id {
-                original_value = profile_claim::Entity::find()
-                    .filter(profile_claim::Column::ProfileId.eq(original_profile.clone()))
-                    .filter(profile_claim::Column::ClaimId.eq(shared_profile_claim_model.claim.id.clone()))
-                    .one(&self.conn)
-                    .await?;
-            }
-            shared_claims.push(
-                SharedProfileWithOriginal {
-                    claim_id: shared_profile_claim_model.claim.id.clone(),
-                    name: scope_name,
-                    shared_value: shared_profile_claim_model.value.clone(),
-                    original_value: original_value.and_then(|model| Some(model.value.clone())),
-                }
-            );
-        }
-        Ok(shared_claims)
-    }
-
-    pub async fn get_consent(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<ConsentFull, DatabaseError> {
+    pub async fn get_consent(
+        &self,
+        user_id: &Uuid,
+        consent_id: &Uuid,
+    ) -> Result<ConsentFull, DatabaseError> {
         let consent = consent::Entity::find()
             .filter(consent::Column::Id.eq(consent_id.clone()))
             .filter(consent::Column::UserId.eq(user_id.clone()))
@@ -656,76 +999,227 @@ impl SQLDb {
             .left_join(consent_status::Entity)
             .left_join(shared_profile::Entity)
             .select_only()
-            .columns([consent::Column::Id, consent::Column::CreatedAt, consent::Column::ExpireAt])
+            .columns([
+                consent::Column::Id,
+                consent::Column::CreatedAt,
+                consent::Column::ExpireAt,
+            ])
             .column(consent_status::Column::Name)
-            .columns([relying_party::Column::Id, relying_party::Column::Name, relying_party::Column::LogoBinary])
-            .columns([shared_profile::Column::Id, shared_profile::Column::ProfileId])
+            .columns([
+                relying_party::Column::Id,
+                relying_party::Column::Name,
+                relying_party::Column::Logo,
+            ])
+            .columns([
+                shared_profile::Column::Id,
+                shared_profile::Column::ProfileId,
+            ])
             .into_partial_model::<ConsentPartialModel>()
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound(format!("Consent id {}", consent_id.to_string())))?;
-        let shared_claims = self.get_shared_profile_claims_with_original(consent_id, consent.shared_profile.profile_id).await?;
+            .ok_or(DatabaseError::NotFound(format!(
+                "Consent id {}",
+                consent_id.to_string()
+            )))?;
+        let shared_profile_claims = shared_profile_claims::Entity::find()
+            .filter(
+                shared_profile_claims::Column::SharedProfileId
+                    .eq(consent.shared_profile.id.clone()),
+            )
+            .select_only()
+            .columns([
+                shared_profile_claims::Column::ClaimId,
+                shared_profile_claims::Column::Value,
+            ])
+            .into_tuple::<(i32, String)>()
+            .all(&self.conn)
+            .await?;
         let consent_status = ConsentStatus::from(&consent.status.name);
         let relying_party = RelyingPartyUserBrief::from(&consent.relying_party);
+        let access_history_ = access_history::Entity::find()
+            .filter(access_history::Column::ConsentId.eq(consent_id.clone()))
+            .order_by_asc(access_history::Column::Datetime)
+            .select_only()
+            .column(access_history::Column::Datetime)
+            .into_tuple::<PrimitiveDateTime>()
+            .all(&self.conn)
+            .await?;
+        let access_history: Vec<_> = access_history_
+            .into_iter()
+            .chunk_by(|val| val.date())
+            .into_iter()
+            .map(|val| AccessHistory {
+                date: val.0,
+                count: val.1.count(),
+            })
+            .collect();
+        let profile = self
+            .get_original_shared_profile(
+                &consent.relying_party.id,
+                &consent.shared_profile.profile_id.unwrap(),
+                shared_profile_claims,
+            )
+            .await?;
         Ok(ConsentFull {
             id: consent.id.clone(),
             status: consent_status,
             relying_party,
             created_at: consent.created_at.clone(),
             expires_at: consent.expire_at.clone(),
-            shared_profile: shared_claims,
+            original_profile: profile,
+            access_history,
         })
     }
 
-    pub async fn get_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentPartialModel>, DatabaseError> {
+    pub async fn save_access(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
+        let new_access = access_history::ActiveModel {
+            id: ActiveValue::NotSet,
+            consent_id: ActiveValue::Set(consent_id.clone()),
+            datetime: ActiveValue::Set(get_time()),
+        };
+        new_access
+            .save(&self.conn)
+            .await
+            .map_err(DatabaseError::from)?;
+        Ok(())
+    }
+
+    pub async fn get_original_shared_profile(
+        &self,
+        rp_id: &Uuid,
+        profile_id: &Uuid,
+        shared_profile_claim_ids: Vec<(i32, String)>,
+    ) -> Result<FlatSharedProfile, DatabaseError> {
+        let ids: Vec<_> = shared_profile_claim_ids.iter().map(|t| t.0).collect();
+        let profile_claims = profile_claim::Entity::find()
+            .filter(profile_claim::Column::ProfileId.eq(profile_id.clone()))
+            .filter(profile_claim::Column::ClaimId.is_in(ids.clone()))
+            .left_join(scope::Entity)
+            .select_only()
+            .columns([profile_claim::Column::Id, profile_claim::Column::Value])
+            .columns([scope::Column::Id, scope::Column::Name])
+            .into_partial_model::<ProfileClaimsPartialModel>()
+            .all(&self.conn)
+            .await?;
+        let optional = rp_claims::Entity::find()
+            .filter(rp_claims::Column::RpId.eq(rp_id.clone()))
+            .left_join(scope::Entity)
+            .filter(scope::Column::Id.is_in(ids))
+            .select_only()
+            .column(scope::Column::Id)
+            .column(rp_claims::Column::Optional)
+            .into_tuple::<(i32, bool)>()
+            .all(&self.conn)
+            .await?;
+        let profile_category = profile::Entity::find_by_id(profile_id.clone())
+            .left_join(category::Entity)
+            .select_only()
+            .column(category::Column::Name)
+            .into_tuple::<String>()
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound(format!(
+                "Category for profile {}",
+                profile_id.to_string()
+            )))?;
+        FlatSharedProfile::new_from_claims(
+            profile_id,
+            profile_category,
+            profile_claims,
+            optional.into_iter().collect(),
+            shared_profile_claim_ids,
+        )
+    }
+
+    pub async fn get_consents_for(
+        &self,
+        user_id: &Uuid,
+    ) -> Result<Vec<ConsentPartialModel>, DatabaseError> {
         consent::Entity::find()
             .filter(consent::Column::UserId.eq(user_id.clone()))
             .left_join(relying_party::Entity)
             .left_join(consent_status::Entity)
             .left_join(shared_profile::Entity)
+            .order_by_asc(consent_status::Column::Id)
             .select_only()
-            .columns([consent::Column::Id, consent::Column::CreatedAt, consent::Column::ExpireAt])
+            .columns([
+                consent::Column::Id,
+                consent::Column::CreatedAt,
+                consent::Column::ExpireAt,
+            ])
             .column(consent_status::Column::Name)
-            .columns([relying_party::Column::Id, relying_party::Column::Name, relying_party::Column::LogoBinary])
-            .columns([shared_profile::Column::Id, shared_profile::Column::ProfileId])
+            .columns([
+                relying_party::Column::Id,
+                relying_party::Column::Name,
+                relying_party::Column::Logo,
+            ])
+            .columns([
+                shared_profile::Column::Id,
+                shared_profile::Column::ProfileId,
+            ])
             .into_partial_model::<ConsentPartialModel>()
             .all(&self.conn)
-            .await.map_err(DatabaseError::from)
+            .await
+            .map_err(DatabaseError::from)
     }
 
-    async fn _get_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<consent::Model, DatabaseError> {
+    async fn _get_consent(
+        &self,
+        user_id: &Uuid,
+        consent_id: Uuid,
+    ) -> Result<consent::Model, DatabaseError> {
         consent::Entity::find()
             .filter(consent::Column::Id.eq(consent_id.clone()))
             .filter(consent::Column::UserId.eq(user_id.clone()))
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound(format!("Consent id {}", consent_id.to_string())))
+            .ok_or(DatabaseError::NotFound(format!(
+                "Consent id {}",
+                consent_id.to_string()
+            )))
     }
 
-    pub async fn revoke_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<(), DatabaseError> {
+    pub async fn revoke_consent(
+        &self,
+        user_id: &Uuid,
+        consent_id: Uuid,
+    ) -> Result<(), DatabaseError> {
         let consent = self._get_consent(user_id, consent_id).await?;
         let mut consent_active: consent::ActiveModel = consent.into();
         let consent_status = consent_status::Entity::find()
             .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Revoked))
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound("Consent status revoked".to_string()))?;
+            .ok_or(DatabaseError::NotFound(
+                "Consent status revoked".to_string(),
+            ))?;
         consent_active.status_id = ActiveValue::Set(consent_status.id);
         consent_active.save(&self.conn).await?;
         Ok(())
     }
 
-    pub async fn update_expiration(&self, user_id: Uuid, consent_id: Uuid, days: u32) -> Result<(), DatabaseError> {
+    pub async fn update_expiration(
+        &self,
+        user_id: Uuid,
+        consent_id: Uuid,
+        days: u32,
+    ) -> Result<(), DatabaseError> {
         let consent = self._get_consent(&user_id, consent_id).await?;
-        let new_expiration_date = consent.created_at.checked_add((days as i64).days())
-            .ok_or(DatabaseError::FailedQuery("Change expiration date".to_string()))?;
+        let new_expiration_date = consent.created_at.checked_add((days as i64).days()).ok_or(
+            DatabaseError::FailedQuery("Change expiration date".to_string()),
+        )?;
         let mut consent_active: consent::ActiveModel = consent.into();
         consent_active.expire_at = ActiveValue::Set(new_expiration_date);
         consent_active.save(&self.conn).await?;
         Ok(())
     }
 
-    pub async fn update_granted_scopes(&self, user_id: &Uuid, consent_id: Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
+    pub async fn update_granted_scopes(
+        &self,
+        user_id: &Uuid,
+        consent_id: Uuid,
+        scopes: Vec<AcceptedScope>,
+    ) -> Result<(), DatabaseError> {
         let consent_exists = consent::Entity::find()
             .filter(consent::Column::Id.eq(consent_id.clone()))
             .filter(consent::Column::UserId.eq(*user_id))
@@ -734,22 +1228,31 @@ impl SQLDb {
             .exists(&self.conn)
             .await?;
         if !consent_exists {
-            return Err(DatabaseError::NotFound(format!("Consent id {}", consent_id.to_string())));
+            return Err(DatabaseError::NotFound(format!(
+                "Consent id {}",
+                consent_id.to_string()
+            )));
         }
         let shared_profile_claims = shared_profile_claims::Entity::find()
             .left_join(shared_profile::Entity)
             .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
             .all(&self.conn)
             .await?;
-        let scopes_hm: HashMap<i32, AcceptedScope> = scopes.into_iter().map(|sc| (sc.scope_type_id.clone(), sc)).collect();
+        let scopes_hm: HashMap<i32, AcceptedScope> = scopes
+            .into_iter()
+            .map(|sc| (sc.scope_type_id.clone(), sc))
+            .collect();
         for shared_profile_claim in shared_profile_claims.into_iter() {
             match scopes_hm.get(&shared_profile_claim.claim_id) {
                 Some(accepted_scope) => {
-                    let mut active: shared_profile_claims::ActiveModel = shared_profile_claim.into();
+                    let mut active: shared_profile_claims::ActiveModel =
+                        shared_profile_claim.into();
                     active.value = ActiveValue::Set(accepted_scope.value.clone());
                     active.save(&self.conn).await?;
-                },
-                None => { shared_profile_claim.delete(&self.conn).await?; }
+                }
+                None => {
+                    shared_profile_claim.delete(&self.conn).await?;
+                }
             }
         }
         Ok(())
@@ -766,8 +1269,13 @@ impl SQLDb {
         if let Some((token_model, Some(token_type_m))) = model {
             match token_type_m.name {
                 IssuedTokenType::Access | IssuedTokenType::ID => {
+                    if let Some(refresh_token_id) = token_model.associated_refresh_token_id {
+                        issued_token::Entity::delete_by_id(refresh_token_id)
+                            .exec(&self.conn)
+                            .await?;
+                    }
                     token_model.delete(&self.conn).await?;
-                },
+                }
                 IssuedTokenType::Refresh => {
                     let id = token_model.id.clone();
                     let _ = token_model.delete(&self.conn).await?;
@@ -781,16 +1289,18 @@ impl SQLDb {
         Ok(())
     }
 
-
-    pub async fn introspect_token(&self, client: &Client, token: &String,
-                                  token_type: &Option<TokenType>
+    pub async fn introspect_token(
+        &self,
+        client: &Client,
+        token: &String,
+        token_type: &Option<TokenType>,
     ) -> Result<Option<TokenInfoModel>, DatabaseError> {
-
         let mut statement = issued_token::Entity::find()
             .filter(issued_token::Column::Token.eq(token.clone()))
             .filter(issued_token::Column::ExpireAt.gt(get_time()));
         if let Some(token_type) = token_type {
-            statement = statement.left_join(token_type::Entity)
+            statement = statement
+                .left_join(token_type::Entity)
                 .filter(token_type::Column::Name.eq(token_type.to_string()))
         }
         statement
@@ -799,36 +1309,28 @@ impl SQLDb {
             .join(JoinType::LeftJoin, consent::Relation::SharedProfile.def())
             .into_partial_model()
             .one(&self.conn)
-            .await.map_err(DatabaseError::from)
+            .await
+            .map_err(DatabaseError::from)
     }
 
-    pub async fn save_id_token(&self, consent_id: &Uuid, token: &String, id_token: &IdToken,
-                               granted_scope_types: &HashSet<ScopeType>
-    ) -> Result<(), DatabaseError> {
-        let created_at = OffsetDateTime::from_unix_timestamp(id_token.iat)?;
-        let expire_at = OffsetDateTime::from_unix_timestamp(id_token.iat)?;
-        let token_type_id = token_type::Entity::find()
-            .filter(token_type::Column::Name.eq("id".to_string()))
+    pub async fn get_consent_key(&self, consent_id: &Uuid) -> Result<String, DatabaseError> {
+        consent::Entity::find_by_id(consent_id.clone())
             .select_only()
-            .column(token_type::Column::Id)
-            .into_tuple::<i32>()
+            .column(consent::Column::Key)
+            .into_tuple::<String>()
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound("Token type: ID".to_string()))?;
-        let token = issued_token::ActiveModel {
-            id: ActiveValue::NotSet,
-            consent_id: ActiveValue::Set(consent_id.clone()),
-            token_type_id: ActiveValue::Set(token_type_id),
-            associated_refresh_token_id: Default::default(),
-            token: ActiveValue::Set(token.clone()),
-            created_at: ActiveValue::Set(get_time_from(created_at)),
-            expire_at: ActiveValue::Set(get_time_from(expire_at)),
-        };
-        let saved = issued_token::Entity::insert(token).exec_with_returning(&self.conn).await?;
-        self.save_scope_types(&saved.id, granted_scope_types).await
+            .ok_or(DatabaseError::NotFound(format!(
+                "key for {} consent",
+                consent_id.to_string()
+            )))
     }
 
-    pub async fn check_refresh_token_exists(&self, client: &Client, token: &String) -> Result<Option<Uuid>, DatabaseError> {
+    pub async fn check_refresh_token_exists(
+        &self,
+        client: &Client,
+        token: &String,
+    ) -> Result<Option<Uuid>, DatabaseError> {
         let model = issued_token::Entity::find()
             .filter(issued_token::Column::Token.eq(token.clone()))
             .left_join(consent::Entity)
@@ -838,12 +1340,15 @@ impl SQLDb {
             .one(&self.conn)
             .await?;
         if let Some(token_model) = model {
-            return Ok(Some(token_model.consent_id.clone()))
+            return Ok(Some(token_model.consent_id.clone()));
         }
         Ok(None)
     }
 
-    pub async fn check_access_token_exists(&self, token: &String) -> Result<Option<Uuid>, DatabaseError> {
+    pub async fn check_access_token_exists(
+        &self,
+        token: &String,
+    ) -> Result<Option<Uuid>, DatabaseError> {
         let model = issued_token::Entity::find()
             .filter(issued_token::Column::Token.eq(token.clone()))
             .left_join(token_type::Entity)
@@ -852,19 +1357,19 @@ impl SQLDb {
             .await
             .map_err(DatabaseError::from)?;
         if let Some(token_model) = model {
-            return Ok(Some(token_model.consent_id.clone()))
+            return Ok(Some(token_model.consent_id.clone()));
         }
         Ok(None)
-
     }
 
     pub async fn delete_oauth_tokens(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
         let tokens = issued_token::Entity::find()
             .filter(issued_token::Column::ConsentId.eq(consent_id.clone()))
             .left_join(token_type::Entity)
-            .filter(Condition::any()
-                .add(token_type::Column::Name.eq(IssuedTokenType::Refresh))
-                .add(token_type::Column::Name.eq(IssuedTokenType::Access))
+            .filter(
+                Condition::any()
+                    .add(token_type::Column::Name.eq(IssuedTokenType::Refresh))
+                    .add(token_type::Column::Name.eq(IssuedTokenType::Access)),
             )
             .all(&self.conn)
             .await?;
@@ -876,11 +1381,17 @@ impl SQLDb {
         Ok(())
     }
 
-    pub async fn get_assigned_scopes(&self, token: &String) -> Result<Vec<sea_orm_active_enums::ScopeType>, DatabaseError> {
+    pub async fn get_assigned_scopes(
+        &self,
+        token: &String,
+    ) -> Result<Vec<sea_orm_active_enums::ScopeType>, DatabaseError> {
         issued_token_claim::Entity::find()
             .left_join(issued_token::Entity)
             .left_join(shared_profile_claims::Entity)
-            .join(JoinType::LeftJoin, shared_profile_claims::Relation::Scope.def())
+            .join(
+                JoinType::LeftJoin,
+                shared_profile_claims::Relation::Scope.def(),
+            )
             .filter(issued_token::Column::Token.eq(token.clone()))
             .select_only()
             .column(scope::Column::Name)
@@ -895,9 +1406,12 @@ impl SQLDb {
         Ok(ProfileScopeIds::from(ids))
     }
 
-    pub async fn delete_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scope_ids: &Vec<i32>) -> Result<(), DatabaseError> {
-        // check if consent was granted by the requesting user
-        let shared_profile = shared_profile::Entity::find()
+    async fn get_shared_profile(
+        &self,
+        user_id: &Uuid,
+        consent_id: &Uuid,
+    ) -> Result<shared_profile::Model, DatabaseError> {
+        shared_profile::Entity::find()
             .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
             .left_join(consent::Entity)
             .filter(consent::Column::UserId.eq(user_id.clone()))
@@ -905,661 +1419,83 @@ impl SQLDb {
             .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound("Consent".to_string()))?;
+            .ok_or(DatabaseError::NotFound("Consent".to_string()))
+    }
+
+    pub async fn change_address_claims(
+        &self,
+        shared_profile_id: &Uuid,
+        claims_to_delete: &Vec<String>,
+    ) -> Result<(), DatabaseError> {
+        if !claims_to_delete.is_empty() {
+            let mut claims_to_delete = claims_to_delete.clone();
+            claims_to_delete.sort();
+            let address_claim = scope::Entity::find()
+                .filter(scope::Column::Name.eq(ScopeTypeSeaOrm::ProfileAddress))
+                .one(&self.conn)
+                .await?
+                .ok_or(DatabaseError::NotFound("Scope address".to_string()))?;
+            let all_claims = claims_to_delete == vec!["city", "country", "street", "street_number"];
+            if let Some(shared_claim) = shared_profile_claims::Entity::find()
+                .filter(
+                    Condition::all()
+                        .add(shared_profile_claims::Column::ClaimId.eq(address_claim.id.clone()))
+                        .add(
+                            shared_profile_claims::Column::SharedProfileId
+                                .eq(shared_profile_id.clone()),
+                        ),
+                )
+                .one(&self.conn)
+                .await?
+            {
+                if all_claims {
+                    shared_claim.delete(&self.conn).await?;
+                } else {
+                    let mut address: Address = serde_json::from_str(&shared_claim.value)?;
+                    if claims_to_delete.contains(&"country".to_string()) {
+                        address.country = None;
+                    }
+                    if claims_to_delete.contains(&"city".to_string()) {
+                        address.city = None;
+                    }
+                    if claims_to_delete.contains(&"street".to_string()) {
+                        address.street = None;
+                    }
+                    if claims_to_delete.contains(&"street_number".to_string()) {
+                        address.street_number = None;
+                    }
+                    let value = serde_json::to_string(&address)?;
+                    let mut active: shared_profile_claims::ActiveModel = shared_claim.into();
+                    active.value = ActiveValue::Set(value);
+                    active.modified_at = ActiveValue::Set(Some(get_time()));
+                    active.save(&self.conn).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn delete_shared_claims(
+        &self,
+        user_id: &Uuid,
+        consent_id: &Uuid,
+        claims: &RevokedClaims,
+    ) -> Result<(), DatabaseError> {
+        // check if consent was granted by the requesting user
+        let shared_profile = self.get_shared_profile(user_id, consent_id).await?;
+        self.change_address_claims(&shared_profile.id, &claims.address_claims)
+            .await?;
         shared_profile_claims::Entity::delete_many()
             .filter(
                 Condition::all()
-                    .add(shared_profile_claims::Column::ClaimId.is_in(scope_ids.clone()))
-                    .add(shared_profile_claims::Column::SharedProfileId.eq(shared_profile.id.clone()))
+                    .add(shared_profile_claims::Column::ClaimId.is_in(claims.ids.clone()))
+                    .add(
+                        shared_profile_claims::Column::SharedProfileId
+                            .eq(shared_profile.id.clone()),
+                    ),
             )
             .exec(&self.conn)
             .await?;
         Ok(())
     }
-
-    pub async fn add_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid, scopes: Vec<AcceptedScope>) -> Result<(), DatabaseError> {
-        let shared_profile = shared_profile::Entity::find()
-            .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
-            .left_join(consent::Entity)
-            .filter(consent::Column::UserId.eq(user_id.clone()))
-            .join(JoinType::LeftJoin, consent::Relation::ConsentStatus.def())
-            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
-            .one(&self.conn)
-            .await?
-            .ok_or(DatabaseError::NotFound("Consent".to_string()))?;
-        let consent_status = consent_status::Entity::find().filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted)).one(&self.conn).await?
-            .ok_or(DatabaseError::NotFound("Consent status: accepted".to_string()))?;
-        let now = get_time();
-        let mut to_insert = vec![];
-        for scope in scopes.into_iter() {
-            to_insert.push(
-                shared_profile_claims::ActiveModel {
-                    id: ActiveValue::Set(Uuid::new_v4()),
-                    shared_profile_id: ActiveValue::Set(shared_profile.id.clone()),
-                    claim_id: ActiveValue::Set(scope.scope_type_id.clone()),
-                    status_id: ActiveValue::Set(consent_status.id.clone()),
-                    value: ActiveValue::Set(scope.value.clone()),
-                    created_at: ActiveValue::Set(now),
-                    modified_at: Default::default(),
-                }
-            )
-        }
-        shared_profile_claims::Entity::insert_many(to_insert).exec(&self.conn).await?;
-        Ok(())
-    }
 }
-
-// #[cfg(test)]
-// mod tests {
-//     use super::*;
-//     use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult};
-//     use crate::data_models::ClaimName;
-//     use crate::database::SQLDb;
-//     use crate::entity::users;
-//
-//     #[actix_web::test]
-//     async fn test_find_user() -> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let time = get_time();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([
-//                 vec![users::Model {
-//                     id: look_up_id.clone(),
-//                     auth_id: Uuid::default(),
-//                     photo: None,
-//                     name: "".to_string(),
-//                     surname: "".to_string(),
-//                     created_at: time.clone(),
-//                     modified_at: None,
-//                 }],
-//             ])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let result = sql_db.get_user(&look_up_id).await?;
-//         let expected = users::Model {
-//             id: look_up_id,
-//             auth_id: Uuid::default(),
-//             photo: None,
-//             name: "".to_string(),
-//             surname: "".to_string(),
-//             created_at: time.clone(),
-//             modified_at: None,
-//         };
-//         assert_eq!(result, expected.into());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_find_user_fails() -> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.get_user(&look_up_id).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_user_not_found() -> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([vec![] as Vec<users::Model>])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.get_user(&look_up_id).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_delete_user_works() -> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let user_model = users::Model{
-//             id: look_up_id.clone(),
-//             auth_id: Uuid::default(),
-//             photo: None,
-//             name: "".to_string(),
-//             surname: "".to_string(),
-//             created_at: get_time(),
-//             modified_at: None,
-//         };
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([vec![user_model.clone()]])
-//             .append_query_results([vec![] as Vec<profile::Model>])
-//             .append_query_results([vec![] as Vec<user_setting::Model>])
-//             .append_exec_results([MockExecResult{ last_insert_id: 0, rows_affected: 2 }])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let res = sql_db.delete_user(look_up_id).await;
-//         println!("{res:?}");
-//         assert!(res.is_ok());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_delete_user_fails() -> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.delete_user(look_up_id).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_delete_unknown_user_fails() -> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([vec![] as Vec<users::Model>]).into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.delete_user(look_up_id).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_update_user() -> Result<(), DatabaseError> {
-//         let user = User {
-//             id: Default::default(),
-//             name: "New Name".to_string(),
-//             surname: "New Surname".to_string(),
-//             last_authenticated: PrimitiveDateTime::MIN,
-//         };
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([
-//                 vec![users::Model {
-//                     id: Default::default(),
-//                     auth_id: Uuid::default(),
-//                     photo: None,
-//                     name: "Old Name".to_string(),
-//                     surname: "Old surname".to_string(),
-//                     created_at: get_time(),
-//                     modified_at: None,
-//                 }]
-//             ])
-//             .append_query_results([
-//                 vec![users::Model {
-//                     id: Default::default(),
-//                     auth_id: Uuid::default(),
-//                     photo: None,
-//                     name: "New Name".to_string(),
-//                     surname: "New Surname".to_string(),
-//                     created_at: get_time(),
-//                     modified_at: None,
-//                 }]
-//             ])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let res = sql_db.update_user(user.clone()).await;
-//         assert!(res.is_ok());
-//         assert_eq!(res.unwrap(), user);
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_update_unknown_user() -> Result<(), DatabaseError> {
-//         let user = User::default();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([vec![] as Vec<users::Model>]).into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.update_user(user).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_update_user_fails() -> Result<(), DatabaseError> {
-//         let user = User::default();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres).into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.update_user(user).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_validate_redirect_url_fails()-> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let client = Client {
-//             id: look_up_id,
-//             secret: "secret".to_string(),
-//             redirect_uri: "redirect".to_string(),
-//         };
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.validate_redirect_url(&client).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_validate_redirect_not_found()-> Result<(), DatabaseError> {
-//         let look_up_id = Uuid::new_v4();
-//         let client = Client {
-//             id: look_up_id,
-//             secret: "secret".to_string(),
-//             redirect_uri: "redirect".to_string(),
-//         };
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([vec![] as Vec<redirect_uri::Model>])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let res = sql_db.validate_redirect_url(&client).await;
-//         assert!(res.is_err());
-//         let error = res.unwrap_err();
-//         assert_eq!(error.to_string(), "URL not found".to_string());
-//         Ok(())
-//     }
-//     #[actix_web::test]
-//     async fn test_validate_redirect_url()-> Result<(), DatabaseError> {
-//         let client = Client::default();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([
-//                 vec![redirect_uri::Model {
-//                     id: 1,
-//                     rp_id: Uuid::default(),
-//                     uri: "some_uri".to_string(),
-//                     created_at: get_time(),
-//                     modified_at: None,
-//                 }],
-//             ]).into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.validate_redirect_url(&client).await.is_ok());
-//         Ok(())
-//     }
-//
-//     // #[actix_web::test]
-//     // async fn test_get_scope_works() -> Result<(), DatabaseError> {
-//     //     let client = Client::default();
-//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//     //         .append_query_results([
-//     //             vec![(rp_claims::Model {
-//     //                     id: 1,
-//     //                     rp_id: client.id.clone(),
-//     //                     claim_id: 2,
-//     //                     optional: false,
-//     //                     purpose: "purpose 1".to_string(),
-//     //                     created_at: get_time(),
-//     //                     modified_at: None,
-//     //                 },
-//     //                   claims::Model {
-//     //                       id: 2,
-//     //                       name: "some_name".to_string(),
-//     //                   }),
-//     //                  //  rp_claims::Model {
-//     //                  //     id: 3,
-//     //                  //     rp_id: client.id.clone(),
-//     //                  //     claim_id: 4,
-//     //                  //     optional: true,
-//     //                  //     purpose: "purpose 2".to_string(),
-//     //                  //     created_at: get_time(),
-//     //                  //     modified_at: None,
-//     //                  // }
-//     //             ]])
-//     //         // .append_query_results([
-//     //         //     vec![,
-//     //         //     ]])
-//     //         .into_connection();
-//     //
-//     //     let sql_db = SQLDb::new(conn.clone());
-//     //     let expected = vec![
-//     //         Scope { id: 2, name: ScopeName::Email, purpose: "purpose 1".to_string(), optional: false },
-//     //         Scope { id: 4, name: ScopeName::Name, purpose: "purpose 2".to_string(), optional: true }
-//     //     ];
-//     //     let res = sql_db.get_scope(&client).await;
-//     //     println!("{:?}", conn.into_transaction_log());
-//     //
-//     //     assert!(res.is_ok());
-//     //     assert_eq!(res.unwrap(), expected);
-//     //     Ok(())
-//     // }
-//
-//     #[actix_web::test]
-//     async fn test_get_scope_fails() -> Result<(), DatabaseError> {
-//         let client = Client::default();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.get_registered_scopes(&client).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_get_available_scopes_works() -> Result<(), DatabaseError> {
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([
-//                 vec![shared_profile_claims::Model {
-//                     id: Uuid::default(),
-//                     shared_profile_id: Uuid::default(),
-//                     status_id: 1,
-//                     claim_id: 2,
-//                     value: "12345678".to_string(),
-//                     created_at: get_time(),
-//                     modified_at: Some(get_time()),
-//                 }]])
-//             .append_query_results([
-//                 vec![scope::Model {
-//                     id: 2,
-//                     name: sea_orm_active_enums::ScopeType::OpenId
-//                 },
-//                      scope::Model {
-//                          id: 4,
-//                          name: sea_orm_active_enums::ScopeType::ProfileEmail
-//                      }],
-//             ]).into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let expected = vec![AcceptedScope{
-//             scope_type_id: 2,
-//             scope_type: ScopeType::Profile(ClaimName::Phone),
-//             value: "12345678".to_string(),
-//         }];
-//         let res = sql_db.get_granted_scopes(&Uuid::default()).await;
-//         println!("{res:?}");
-//         assert!(res.is_ok());
-//         assert_eq!(res.unwrap(), expected);
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_get_available_scopes_fails() -> Result<(), DatabaseError> {
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.get_granted_scopes(&Uuid::default()).await.is_err());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_save_tokens() -> Result<(), DatabaseError> {
-//         let access_token = "access".to_string();
-//         let refresh_token = "access".to_string();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([
-//                 vec![issued_token::Model{
-//                     id: Uuid::default(),
-//                     consent_id: Uuid::default(),
-//                     token_type_id: 0,
-//                     associated_refresh_token_id: None,
-//                     token: "token".to_string(),
-//                     created_at: get_time(),
-//                     expire_at: get_time(),
-//                 },
-//                      issued_token::Model{
-//                          id: Uuid::default(),
-//                          token_type_id: 1,
-//                          associated_refresh_token_id: Some(Uuid::default()),
-//                          consent_id: Uuid::default(),
-//                          token: "token".to_string(),
-//                          created_at: get_time(),
-//                          expire_at: get_time(),
-//                      }]
-//             ])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.save_oauth_tokens(&Uuid::default(), access_token, refresh_token, &HashSet::new()).await.is_ok());
-//         Ok(())
-//     }
-//
-//     // #[actix_web::test]
-//     // async fn test_save_tokens_fails() -> Result<(), DatabaseError> {
-//     //     let access_token = "access".to_string();
-//     //     let refresh_token = "access".to_string();
-//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//     //         .into_connection();
-//     //     let sql_db = SQLDb::new(conn);
-//     //     assert!(sql_db.save_tokens(&Uuid::default(), access_token, refresh_token).await.is_err());
-//     //     Ok(())
-//     // }
-//     //
-//     // #[actix_web::test]
-//     // async fn test_create_consent() -> Result<(), DatabaseError> {
-//     //     let consent_id = Uuid::new_v4();
-//     //     let consent = Consent {
-//     //         rp_id: Uuid::default(),
-//     //         profile_id: Uuid::default(),
-//     //         scopes: vec![AcceptedScope::default()],
-//     //     };
-//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//     //         .append_query_results([
-//     //             vec![consent_status::Model {
-//     //                 id: 1,
-//     //                 name: "accepted".to_string()
-//     //             }]
-//     //         ])
-//     //         .append_query_results([vec![
-//     //             consent::Model {
-//     //                 id: consent_id.clone(),
-//     //                 rp_id: Uuid::default(),
-//     //                 profile_id: Uuid::default(),
-//     //                 status_id: 1,
-//     //                 expired: false,
-//     //                 expire_at: get_time(),
-//     //                 created_at: get_time(),
-//     //             }
-//     //         ]])
-//     //         .append_query_results([vec![
-//     //             shared_profile_claims::Model {
-//     //                 id: Default::default(),
-//     //                 consent_id: Uuid::default(),
-//     //                 claim_id: 0,
-//     //                 value: "value".to_string(),
-//     //                 created_at: get_time(),
-//     //                 modified_at: None,
-//     //             }
-//     //         ]])
-//     //         .into_connection();
-//     //     let sql_db = SQLDb::new(conn);
-//     //     let res = sql_db.create_consent(&consent).await;
-//     //     assert!(res.is_ok());
-//     //     assert_eq!(res.unwrap(), consent_id);
-//     //     Ok(())
-//     // }
-//     //
-//     // #[actix_web::test]
-//     // async fn test_create_consent_fails() -> Result<(), DatabaseError> {
-//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//     //         .append_query_results([
-//     //             vec![consent_status::Model {
-//     //                 id: 1,
-//     //                 name: "accepted".to_string()
-//     //             }]
-//     //         ])
-//     //         .append_query_results([vec![] as Vec<consent::Model>])
-//     //         .into_connection();
-//     //     let sql_db = SQLDb::new(conn);
-//     //     let consent = Consent { rp_id: Uuid::default(), profile_id: Uuid::default(), scopes: vec![], };
-//     //     assert!(sql_db.create_consent(&consent).await.is_err());
-//     //     Ok(())
-//     // }
-//
-//     // #[actix_web::test]
-//     // async fn test_login_user() -> Result<(), DatabaseError> {
-//     //     let user_id = Uuid::new_v4();
-//     //     let email = "user@example.com".to_string();
-//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//     //         .append_query_results([
-//     //             vec![auth::Model {
-//     //                 id: Uuid::default(),
-//     //                 email: email.clone(),
-//     //                 password: "password".to_string(),
-//     //                 key: "secret_key".to_string(),
-//     //             }]
-//     //         ])
-//     //         .append_query_results([
-//     //             vec![users::Model {
-//     //                 id: user_id.clone(),
-//     //                 auth_id: Uuid::default(),
-//     //                 photo: None,
-//     //                 name: "John".to_string(),
-//     //                 surname: "Doe".to_string(),
-//     //                 created_at: get_time(),
-//     //                 modified_at: None,
-//     //             }]
-//     //         ])
-//     //         .into_connection();
-//     //     let sql_db = SQLDb::new(conn);
-//     //     let expected = (user_id, "password".to_string(), "secret_key".to_string());
-//     //     let logged_user = sql_db.login_user(&email).await;
-//     //     assert!(logged_user.is_ok());
-//     //     assert_eq!(logged_user.unwrap(), expected);
-//     //     Ok(())
-//     // }
-//
-//     #[actix_web::test]
-//     async fn test_login_user_fails() -> Result<(), DatabaseError> {
-//         let email = "user@example.com".to_string();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.login_user(&email).await.is_err());
-//         Ok(())
-//     }
-//
-//
-//     #[actix_web::test]
-//     async fn test_register_user() -> Result<(), DatabaseError> {
-//         let user_name = "John".to_string();
-//         let user_surname = "Doe".to_string();
-//         let user_password = "password".to_string();
-//         let user_key = "secret_key".to_string();
-//         let email = "user@example.com".to_string();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([
-//                 vec![auth::Model {
-//                     id: Uuid::default(),
-//                     email: email.clone(),
-//                     password: user_password.clone(),
-//                     key: user_key.clone(),
-//                     registered: get_time(),
-//                     last_authenticated: get_time()
-//                 }]
-//             ])
-//             .append_query_results([
-//                 vec![users::Model {
-//                     id: Uuid::default(),
-//                     auth_id: Uuid::default(),
-//                     photo: None,
-//                     name: user_name.clone(),
-//                     surname: user_surname.clone(),
-//                     created_at: get_time(),
-//                     modified_at: None,
-//                 }]
-//             ])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.register_user(&email, &user_name, &user_surname, user_password, user_key).await.is_ok());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_register_user_fails() -> Result<(), DatabaseError> {
-//         let user_name = "John".to_string();
-//         let user_surname = "Doe".to_string();
-//         let user_password = "password".to_string();
-//         let user_key = "secret_key".to_string();
-//         let email = "user@example.com".to_string();
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.register_user(&email, &user_name, &user_surname, user_password, user_key).await.is_err());
-//         Ok(())
-//     }
-//
-//     // #[actix_web::test]
-//     // async fn test_get_profile_id_from_consent() -> Result<(), DatabaseError> {
-//     //     let profile_id = Uuid::new_v4();
-//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//     //         .append_query_results([
-//     //             vec![consent::Model {
-//     //                 id: Uuid::default(),
-//     //                 rp_id: Uuid::default(),
-//     //                 profile_id: profile_id.clone(),
-//     //                 status_id: 1,
-//     //                 expired: false,
-//     //                 expire_at: get_time(),
-//     //                 created_at: get_time(),
-//     //             }]
-//     //         ])
-//     //         .into_connection();
-//     //     let sql_db = SQLDb::new(conn);
-//     //     let res = sql_db.get_profile_id_from_consent(&Uuid::default()).await;
-//     //     assert!(res.is_ok());
-//     //     assert_eq!(res.unwrap(), profile_id);
-//     //     Ok(())
-//     // }
-//
-//     #[actix_web::test]
-//     async fn test_get_profile_id_from_consent_fails() -> Result<(), DatabaseError> {
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         assert!(sql_db.get_profile_id_from_consent(&Uuid::default()).await.is_err());
-//         Ok(())
-//     }
-//
-//
-//     // #[actix_web::test]
-//     // async fn test_check_consent_exists() -> Result<(), DatabaseError> {
-//     //     let profile_id = Uuid::new_v4();
-//     //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//     //         .append_query_results([
-//     //             vec![consent::Model {
-//     //                 id: Uuid::default(),
-//     //                 rp_id: Uuid::default(),
-//     //                 profile_id: profile_id.clone(),
-//     //                 status_id: 1,
-//     //                 expired: false,
-//     //                 expire_at: get_time(),
-//     //                 created_at: get_time(),
-//     //             }]
-//     //         ])
-//     //         .into_connection();
-//     //     let sql_db = SQLDb::new(conn);
-//     //     let res = sql_db.check_consent_exists(&Uuid::default()).await;
-//     //     assert!(res.is_ok());
-//     //     assert!(res.unwrap());
-//     //     Ok(())
-//     // }
-//
-//     #[actix_web::test]
-//     async fn test_check_consent_not_exists() -> Result<(), DatabaseError> {
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([vec![] as Vec<consent::Model>])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let res = sql_db.check_consent_exists(&Uuid::default()).await;
-//         assert!(res.is_ok());
-//         assert!(!res.unwrap());
-//         Ok(())
-//     }
-//
-//
-//     #[actix_web::test]
-//     async fn test_user_exists() -> Result<(), DatabaseError> {
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([
-//                 vec![users::Model {
-//                     id: Uuid::default(),
-//                     auth_id: Uuid::default(),
-//                     photo: None,
-//                     name: "".to_string(),
-//                     surname: "".to_string(),
-//                     created_at: get_time(),
-//                     modified_at: None,
-//                 }]
-//             ])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let res = sql_db.user_exists(&Uuid::default()).await;
-//         assert!(res.is_ok());
-//         assert!(res.unwrap());
-//         Ok(())
-//     }
-//
-//     #[actix_web::test]
-//     async fn test_user_not_exists() -> Result<(), DatabaseError> {
-//         let conn = MockDatabase::new(DatabaseBackend::Postgres)
-//             .append_query_results([vec![] as Vec<users::Model>])
-//             .into_connection();
-//         let sql_db = SQLDb::new(conn);
-//         let res = sql_db.user_exists(&Uuid::default()).await;
-//         assert!(res.is_ok());
-//         assert!(!res.unwrap());
-//         Ok(())
-//     }
-// }
-//

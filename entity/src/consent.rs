@@ -8,11 +8,14 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     #[serde(skip_deserializing)]
     pub id: Uuid,
+    #[sea_orm(unique_key = "item")]
     pub rp_id: Uuid,
+    #[sea_orm(unique_key = "item")]
     pub user_id: Uuid,
+    #[sea_orm(unique_key = "item")]
     pub status_id: i32,
-    #[sea_orm(default_value = false)]
-    pub expired: bool,
+    #[sea_orm(column_type = "Text")]
+    pub key: String,
     pub expire_at: TimeDateTime,
     pub created_at: TimeDateTime,
     #[sea_orm(

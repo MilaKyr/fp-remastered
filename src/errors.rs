@@ -1,8 +1,10 @@
-use std::env;
-
-use actix_web::{http::{header::ContentType, StatusCode}, HttpResponse, ResponseError};
-use thiserror::Error as ThisError;
+use actix_web::{
+    http::{header::ContentType, StatusCode},
+    HttpResponse, ResponseError,
+};
 use derive_more::derive::Display;
+use std::env;
+use thiserror::Error as ThisError;
 
 #[derive(ThisError, Debug)]
 pub enum SSOError {
@@ -14,16 +16,25 @@ pub enum SSOError {
     InvalidRequest,
     #[error("invalid_grant")]
     InvalidGrant,
-    // #[error("access denied")]
-    // AccessDenied,
-    // #[error("unsupported response type")]
-    // UnsupportedResponseType,
+    #[error("access denied")]
+    AccessDenied,
+    #[error("unsupported response type")]
+    UnsupportedResponseType,
     #[error("unsupported_grant_type")]
     UnsupportedGrantType,
     #[error("unauthorized_client")]
     UnauthorizedClient,
+    #[error("internal server error")]
+    InternalError,
+    #[error("registration parameter not supported")]
+    RegistrationNotSupported,
+    #[error("login required")]
+    LoginRequired,
+    #[error("request not supported")]
+    RequestNotSupported,
+    #[error("request uri not supported")]
+    RequestUriNotSupported,
 }
-
 
 #[derive(ThisError, Debug)]
 pub enum DatabaseError {
@@ -41,8 +52,10 @@ pub enum DatabaseError {
     FailedQuery(String),
     #[error(transparent)]
     TimeRangeError(#[from] time::error::ComponentRange),
-    #[error("Failed saving jwt: {0}")]
-    JwtError(#[from] JwtError)
+    #[error("failed to save jwt: {0}")]
+    JwtError(#[from] JwtError),
+    #[error("time error")]
+    TimeError,
 }
 
 #[derive(ThisError, Debug)]
@@ -69,7 +82,6 @@ pub enum JwtError {
     MissingKid,
 }
 
-
 #[derive(ThisError, Debug)]
 pub enum StateError {
     #[error(transparent)]
@@ -80,12 +92,8 @@ pub enum StateError {
     PasswordHashError(argon2::password_hash::Error),
     #[error("Failed to create a user hash")]
     HashIsNull,
-    #[error("Failed to generate a token")]
-    TokenGenerationError,
     #[error(transparent)]
     UuidError(#[from] uuid::Error),
-    #[error("{0} not supported")]
-    NotSupported(String),
     #[error(transparent)]
     EnvError(#[from] env::VarError),
     #[error(transparent)]
@@ -96,36 +104,44 @@ pub enum StateError {
     JwtError(#[from] JwtError),
     #[error(transparent)]
     SerdeError(#[from] serde_json::Error),
-
+    #[error(transparent)]
+    OtpError(#[from] totp_rs::TotpUrlError),
+    #[error(transparent)]
+    OtpSecretError(#[from] totp_rs::SecretParseError),
+    #[error("OTP verification failed")]
+    OtpFailed,
+    #[error("OTP failed: {0}")]
+    OtpTimeError(#[from] std::time::SystemTimeError),
 }
-
-
 
 #[derive(Debug, Display, derive_more::derive::Error)]
-pub enum ApiError {
-    #[display("internal error")]
-    InternalError,
-
-    #[display("bad request")]
-    BadClientData,
-
-    #[display("unauthorized")]
-    Unauthorized,
-
-    #[display("session expired")]
-    SessionExpired,
-
-    #[display("already registered")]
-    UserAlreadyRegistered,
+pub enum TokenError {
+    #[display("invalid_request")]
+    InvalidRequest,
+    #[display("invalid_client")]
+    InvalidClient,
+    #[display("invalid_grant")]
+    InvalidGrant,
+    #[display("unsupported_grant_type")]
+    UnsupportedGrantType,
+    #[display("invalid_scope")]
+    InvalidScope,
+    #[display("unsupported_token_type")]
+    UnsupportedTokenType,
+    #[display("server_error")]
+    ServerError,
 }
-impl ResponseError for ApiError {
+
+impl ResponseError for TokenError {
     fn status_code(&self) -> StatusCode {
         match *self {
-            ApiError::InternalError => StatusCode::INTERNAL_SERVER_ERROR,
-            ApiError::BadClientData => StatusCode::BAD_REQUEST,
-            ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
-            ApiError::SessionExpired => StatusCode::UNAUTHORIZED,
-            ApiError::UserAlreadyRegistered => StatusCode::CONFLICT,
+            TokenError::InvalidRequest
+            | TokenError::InvalidGrant
+            | TokenError::UnsupportedGrantType
+            | TokenError::InvalidScope
+            | TokenError::UnsupportedTokenType => StatusCode::BAD_REQUEST,
+            TokenError::InvalidClient => StatusCode::UNAUTHORIZED,
+            TokenError::ServerError => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 
@@ -136,34 +152,80 @@ impl ResponseError for ApiError {
     }
 }
 
+#[derive(Debug, Display, derive_more::derive::Error)]
+pub enum ApiError {
+    #[display("internal error")]
+    InternalError,
+
+    #[display("not found")]
+    NotFound,
+
+    #[display("bad request")]
+    BadClientData,
+
+    #[display("unauthorized")]
+    Unauthorized,
+
+    #[display("already registered")]
+    UserAlreadyRegistered,
+
+    #[display("forbidden")]
+    Forbidden,
+}
+impl ResponseError for ApiError {
+    fn status_code(&self) -> StatusCode {
+        match *self {
+            ApiError::InternalError => StatusCode::INTERNAL_SERVER_ERROR,
+            ApiError::BadClientData => StatusCode::BAD_REQUEST,
+            ApiError::NotFound => StatusCode::NOT_FOUND,
+            ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
+            ApiError::UserAlreadyRegistered => StatusCode::CONFLICT,
+            ApiError::Forbidden => StatusCode::FORBIDDEN,
+        }
+    }
+
+    fn error_response(&self) -> HttpResponse {
+        HttpResponse::build(self.status_code())
+            .insert_header(ContentType::html())
+            .body(self.to_string())
+    }
+}
 
 impl From<StateError> for ApiError {
     fn from(value: StateError) -> Self {
         match value {
+            StateError::DatabaseError(DatabaseError::NotFound(_)) => ApiError::NotFound,
             StateError::DatabaseError(_) => ApiError::InternalError,
-            StateError::HashIsNull |
-                StateError::TokenGenerationError |
-                StateError::TimestampError => ApiError::InternalError,
+            StateError::HashIsNull | StateError::TimestampError => ApiError::InternalError,
             StateError::PasswordHashError(_) => ApiError::InternalError,
+            StateError::OtpError(_) => ApiError::InternalError,
+            StateError::OtpSecretError(_) => ApiError::InternalError,
+            StateError::SerdeError(_) => ApiError::InternalError,
             StateError::UuidError(_) => ApiError::BadClientData,
             StateError::Request(RequestError::Unauthorised) => ApiError::Unauthorized,
-            StateError::Request(RequestError::UserAlreadyRegistered) => ApiError::UserAlreadyRegistered,
-            StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => ApiError::Unauthorized,
-            StateError::Request(RequestError::Sso(SSOError::InvalidClient)) => ApiError::Unauthorized,
+            StateError::Request(RequestError::UserAlreadyRegistered) => {
+                ApiError::UserAlreadyRegistered
+            }
+            StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => {
+                ApiError::Unauthorized
+            }
+            StateError::Request(RequestError::Sso(SSOError::InvalidClient)) => {
+                ApiError::Unauthorized
+            }
             StateError::Request(_) => ApiError::BadClientData,
-            StateError::NotSupported(_) => ApiError::BadClientData,
             StateError::EnvError(_) => ApiError::InternalError,
             StateError::ParsingError(_) => ApiError::InternalError,
             StateError::JwtError(_) => ApiError::InternalError,
-            StateError::SerdeError(_) => ApiError::InternalError,
+            StateError::OtpFailed => ApiError::Forbidden,
+            StateError::OtpTimeError(_) => ApiError::Forbidden,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sea_orm::DbErr;
     use super::*;
+    use sea_orm::DbErr;
 
     #[test]
     fn test_api_error_server() {
@@ -184,27 +246,15 @@ mod tests {
     }
 
     #[test]
-    fn test_api_error_session_expired() {
-        let err = ApiError::SessionExpired;
-        assert_eq!(err.status_code(), StatusCode::UNAUTHORIZED);
-    }
-
-    #[test]
-    fn test_api_error_response_expired() {
-        let err = ApiError::SessionExpired;
-        let response = err.error_response();
-        assert!(response.status().is_client_error());
-        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-        assert_eq!(format!("{:?}", response.body()), "BoxBody(Bytes(b\"session expired\"))");
-    }
-
-    #[test]
     fn test_api_error_response_unauthorized() {
         let err = ApiError::Unauthorized;
         let response = err.error_response();
         assert!(response.status().is_client_error());
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-        assert_eq!( format!("{:?}", response.body()), "BoxBody(Bytes(b\"unauthorized\"))");
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"unauthorized\"))"
+        );
     }
 
     #[test]
@@ -213,7 +263,10 @@ mod tests {
         let response = err.error_response();
         assert!(response.status().is_client_error());
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert_eq!( format!("{:?}", response.body()), "BoxBody(Bytes(b\"bad request\"))");
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"bad request\"))"
+        );
     }
 
     #[test]
@@ -222,12 +275,16 @@ mod tests {
         let response = err.error_response();
         assert!(response.status().is_server_error());
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        assert_eq!( format!("{:?}", response.body()), "BoxBody(Bytes(b\"internal error\"))");
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"internal error\"))"
+        );
     }
 
     #[test]
     fn test_state_error_to_api_error_sql_error() {
-        let state_err = StateError::DatabaseError(DatabaseError::SQLError(DbErr::UpdateGetPrimaryKey));
+        let state_err =
+            StateError::DatabaseError(DatabaseError::SQLError(DbErr::UpdateGetPrimaryKey));
         let api_error: ApiError = state_err.into();
         assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
     }
@@ -249,13 +306,6 @@ mod tests {
     #[test]
     fn test_state_error_to_api_error_null_hash_error() {
         let state_err = StateError::HashIsNull;
-        let api_error: ApiError = state_err.into();
-        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
-    }
-
-    #[test]
-    fn test_state_error_to_api_error_token_gen_error() {
-        let state_err = StateError::TokenGenerationError;
         let api_error: ApiError = state_err.into();
         assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
     }

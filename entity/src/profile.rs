@@ -35,7 +35,6 @@ pub struct Model {
     pub profile_claims: HasMany<crate::profile_claim::Entity>,
     #[sea_orm(has_many)]
     pub shared_profile: HasMany<crate::shared_profile::Entity>,
-
 }
 
 impl ActiveModelBehavior for ActiveModel {}

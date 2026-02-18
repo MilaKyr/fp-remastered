@@ -1,7 +1,7 @@
+use crate::data_models::scope::SsoClaims;
+use crate::data_models::AcceptedScope;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use crate::data_models::AcceptedScope;
-use crate::data_models::scope::SsoClaims;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default, Clone)]
 pub struct UserInfoResponse {
@@ -9,7 +9,6 @@ pub struct UserInfoResponse {
     #[serde(flatten)]
     scopes: SsoClaims,
 }
-
 
 impl UserInfoResponse {
     pub fn new(sub: String, scopes: &Vec<AcceptedScope>) -> Self {
