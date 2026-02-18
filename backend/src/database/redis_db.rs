@@ -49,13 +49,16 @@ impl SSODb {
             conn.hset::<&str, &str, &str, ()>(&JWK_KID_KEY, &key_type.to_string(), kid)
                 .await?;
         }
-        let old_keys: String = conn
+        let value: Option<String> = conn
             .getset(JWKS_KEY, jwks_json)
             .await
             .map_err(|err| DatabaseError::RedisError(err))?;
-        conn.set_ex(&OLD_JWKS_KEY, old_keys, JWKS_EXPIRATION_SEC)
-            .await
-            .map_err(|err| DatabaseError::RedisError(err))
+        if let Some(keys) = value {
+                conn.set_ex(&OLD_JWKS_KEY, keys, JWKS_EXPIRATION_SEC)
+                    .await
+                    .map_err(|err| DatabaseError::RedisError(err))?;
+        }
+        Ok(())
     }
 
     pub async fn get_jwks_kids(&self) -> Result<HashMap<KeyType, String>, DatabaseError> {
