@@ -1,0 +1,16 @@
+use crate::errors::ApiError;
+use crate::state::AppState;
+use actix_identity::Identity;
+use std::str::FromStr;
+use uuid::Uuid;
+
+pub async fn verify_user(user: &Option<Identity>, state: &AppState) -> Result<Uuid, ApiError> {
+    let user = user.as_ref().ok_or(ApiError::Unauthorized)?;
+    let identity = user.id().map_err(|_| ApiError::Unauthorized)?;
+    let user_id = Uuid::from_str(&identity).map_err(|_| ApiError::Unauthorized)?;
+    state
+        .use_exists(&user_id)
+        .await
+        .map_err(|_| ApiError::Unauthorized)?;
+    Ok(user_id)
+}

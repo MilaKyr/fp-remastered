@@ -7,3 +7,6 @@ curl.sh
 /postgres/**
 /data/**
 *.txt
+.env
+/ecdsa
+/rsa

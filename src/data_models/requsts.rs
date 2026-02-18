@@ -1,158 +1,234 @@
-use std::collections::HashSet;
-use std::fmt;
-use serde::{de, Deserialize, Deserializer, Serialize};
-use crate::data_models::pkce::PKCE;
-use crate::errors::{AuthRequestUserError};
+use crate::data_models::pkce::{PKCEMethod, PKCE};
+use crate::data_models::utils::transform_scopes;
+use crate::data_models::ScopeType;
+use crate::data_models::{Client, TokenType};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::fmt::{Display, Formatter};
+use std::str::FromStr;
 use utoipa::ToSchema;
-use crate::data_models::Client;
-
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Copy, Clone, ToSchema)]
-pub enum ScopeName {
-    #[serde(alias = "open_id")]
-    OpenId,
-    #[serde(alias = "photo")]
-    Photo,
-    #[serde(alias = "title")]
-    Title,
-    #[serde(alias = "name")]
-    Name,
-    #[serde(alias = "surname")]
-    Surname,
-    #[serde(alias = "occupation")]
-    Occupation,
-    #[serde(alias = "date_of_birth")]
-    DateOfBirth,
-    #[serde(alias = "company")]
-    Company,
-    #[serde(alias = "email")]
-    Email,
-    #[serde(alias = "address")]
-    Address,
-    #[serde(alias = "phone_number")]
-    Phone
-}
-
-impl ScopeName {
-    pub fn decode(name: &String) -> Self {
-        match name.as_str() {
-            "open_id" => ScopeName::OpenId,
-            "photo" => ScopeName::Photo,
-            "title" => ScopeName::Title,
-            "name" => ScopeName::Name,
-            "surname" => ScopeName::Surname,
-            "email" => ScopeName::Email,
-            "phone" => ScopeName::Phone,
-            "occupation" => ScopeName::Occupation,
-            "company" => ScopeName::Company,
-            "date_of_birth" => ScopeName::DateOfBirth,
-            "address" => ScopeName::Address,
-            _ => unreachable!()
-        }
-    }
-
-    pub fn encode(&self) -> String {
-        match self {
-            ScopeName::OpenId => "open_id".to_string(),
-            ScopeName::Photo  => "photo".to_string(),
-            ScopeName::Title => "title".to_string(),
-            ScopeName::Name  => "name".to_string(),
-            ScopeName::Surname => "surname".to_string(),
-            ScopeName::Email => "email".to_string(),
-            ScopeName::Phone => "phone".to_string(),
-            ScopeName::Occupation => "occupation".to_string(),
-            ScopeName::Company => "company".to_string(),
-            ScopeName::DateOfBirth => "date_of_birth".to_string(),
-            ScopeName::Address => "address".to_string(),
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema)]
-pub struct Scope {
-    pub id: i32,
-    pub name: ScopeName,
-    pub purpose: String,
-    pub optional: bool
-}
-
-impl Scope {
-    pub fn try_from(id: i32, name: String, purpose: String, optional: bool) -> Result<Scope, AuthRequestUserError> {
-        let scope_name = ScopeName::decode(&name);
-        Ok(Self {
-            id,
-            name: scope_name,
-            purpose,
-            optional
-        })
-    }
-}
+use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub enum ResponseType {
-    #[serde(rename = "code")]
+    #[serde(alias = "code")]
     #[default]
     Code,
 }
 
+impl FromStr for ResponseType {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "code" => Ok(ResponseType::Code),
+            _ => Err(()),
+        }
+    }
+}
+
+impl Display for ResponseType {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ResponseType::Code => write!(f, "code"),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum ResponseMode {
+    #[default]
+    #[serde(alias = "query")]
+    Query,
+    #[serde(alias = "fragment")]
+    Fragment,
+}
+impl Display for ResponseMode {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ResponseMode::Query => write!(f, "query"),
+            ResponseMode::Fragment => write!(f, "fragment"),
+        }
+    }
+}
+
+impl FromStr for ResponseMode {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let response_mode = match s {
+            "query" => ResponseMode::Query,
+            "fragment" => ResponseMode::Fragment,
+            _ => ResponseMode::Query,
+        };
+        Ok(response_mode)
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
+pub enum DisplayType {
+    #[serde(alias = "page")]
+    #[default]
+    Page,
+    #[serde(alias = "popup")]
+    Popup,
+    #[serde(alias = "touch")]
+    Touch,
+    #[serde(alias = "wap")]
+    Wap,
+}
+
+#[derive(Serialize, Deserialize, Debug, Copy, Clone, ToSchema, PartialEq, Eq, Hash)]
+#[serde(untagged)]
+pub enum PromptType {
+    #[serde(alias = "none")]
+    None,
+    #[serde(alias = "login")]
+    Login,
+    #[serde(alias = "consent")]
+    Consent,
+    #[serde(alias = "unknown")]
+    Unknown,
+}
+
+impl FromStr for PromptType {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "none" => Ok(PromptType::None),
+            "login" => Ok(PromptType::Login),
+            "consent" => Ok(PromptType::Consent),
+            _ => Ok(PromptType::Unknown),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, ToSchema)]
+pub struct TokenInfoRequest {
+    pub(crate) token: String,
+    pub(crate) token_type: Option<TokenType>,
+    pub(crate) client: Option<Client>,
+}
+
+#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub struct AuthRequest {
     response_type: ResponseType,
-    pub(crate) client: Client,
-    #[serde(deserialize_with = "deserialize_scope")]
-    scope: Vec<ScopeName>,
+    #[serde(flatten)]
+    pub(crate) client: Option<Client>,
+    id_scope: Option<String>,
+    scope: Option<String>,
+    #[serde(flatten)]
     pkce: PKCE,
     pub state: Option<String>,
     pub nonce: Option<String>,
-    response_mode: Option<String>,
-    max_age: Option<u32>,
+    pub max_age: Option<u64>,
+    pub display: Option<DisplayType>,
+    pub prompt: Option<Vec<PromptType>>,
     id_token_hint: Option<String>,
     acr_values: Option<Vec<String>>,
+    pub client_assertion_type: Option<String>,
+    pub client_assertion: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
+pub struct AuthGetRequest {
+    pub response_type: ResponseType,
+    pub client_id: Uuid,
+    pub redirect_uri: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::unwrap_or_skip"
+    )]
+    pub id_scope: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::unwrap_or_skip"
+    )]
+    pub scope: Option<String>,
+    #[serde(flatten)]
+    pub pkce: PKCE,
+    pub state: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::unwrap_or_skip"
+    )]
+    pub nonce: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::unwrap_or_skip"
+    )]
+    pub max_age: Option<u64>,
+    pub display: Option<DisplayType>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::unwrap_or_skip"
+    )]
+    pub prompt: Option<Vec<PromptType>>,
+    pub response_mode: Option<ResponseMode>,
+}
 
-impl AuthRequest {
+impl From<&HashMap<String, String>> for AuthGetRequest {
+    fn from(value: &HashMap<String, String>) -> Self {
+        let max_age = value.get("max_age").and_then(|v| v.parse::<u64>().ok());
+        let display = value
+            .get("display")
+            .and_then(|v| serde_json::from_str::<DisplayType>(v).ok());
+        let prompt = value.get("prompt").and_then(|v| {
+            let mut res = vec![];
+            for prom in v.split_ascii_whitespace() {
+                if let Some(prompt_type) = serde_json::from_str::<PromptType>(&prom).ok() {
+                    res.push(prompt_type);
+                }
+            }
+            Some(res)
+        });
+        let response_mode = value
+            .get("response_mode")
+            .and_then(|v| serde_json::from_str::<ResponseMode>(v).ok());
+        let response_type = value
+            .get("response_type")
+            .and_then(|v| serde_json::from_str::<ResponseType>(v).ok())
+            .unwrap_or(ResponseType::Code);
+
+        Self {
+            response_type,
+            client_id: Uuid::from_str(value.get("client_id").unwrap()).unwrap(),
+            redirect_uri: value.get("redirect_uri").cloned().unwrap(),
+            id_scope: value.get("id_scope").cloned(),
+            scope: value.get("scope").cloned(),
+            pkce: PKCE {
+                code_challenge: value.get("code_challenge").cloned().unwrap(),
+                code_challenge_method: PKCEMethod::S256,
+            },
+            state: value.get("state").cloned().unwrap(),
+            nonce: value.get("nonce").cloned(),
+            response_mode,
+            max_age,
+            display,
+            prompt,
+        }
+    }
+}
+impl AuthGetRequest {
     pub fn pkce(&self) -> PKCE {
         self.pkce.clone()
     }
 
     pub fn is_openid(&self) -> bool {
-        for sc in self.scope.iter() {
-            if sc == &ScopeName::OpenId {
-                return true
-            }
-        }
-        false
-    }
-    pub fn scope(&self) -> HashSet<String> {
-        self.scope.iter().map(|sc| sc.encode()).collect()
-    }
-}
-
-fn deserialize_scope<'de, D>(deserializer: D) -> Result<Vec<ScopeName>, D::Error>
-where
-    D: Deserializer<'de>,{
-    struct VecScope;
-
-    impl<'de> de::Visitor<'de> for VecScope {
-        type Value = Vec<ScopeName>;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-            formatter.write_str("a string containing sequence of scopes")
-        }
-
-        fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-        where
-            E: de::Error,
-        {
-
-            let mut res = vec![];
-            for sc in v.split_terminator(",") {
-                let scope = ScopeName::decode(&sc.to_string());
-                res.push(scope);
-            }
-
-            Ok(res)
+        match &self.scope {
+            None => false,
+            Some(scope) => scope.contains("open_id"),
         }
     }
-    deserializer.deserialize_any(VecScope)
+
+    pub fn oidc_scope(&self) -> HashSet<ScopeType> {
+        transform_scopes(&self.id_scope)
+    }
 }
