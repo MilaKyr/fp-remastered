@@ -5,6 +5,7 @@ use jwk_kit::jwk::{create_jwks, Jwk, Jwks};
 use rand::{rng, Rng};
 use std::collections::HashMap;
 use std::env::current_dir;
+use std::fs;
 use std::fs::write;
 use std::path::PathBuf;
 
@@ -15,7 +16,10 @@ impl Jwt {
     fn get_path_to_private(key_type: &KeyType) -> Result<PathBuf, JwtError> {
         let current_dir = current_dir()?;
         let key_path = key_type.path();
-        Ok(current_dir.join(format!("{}-private.pem", &key_path)))
+        let full_path = current_dir.join(format!("{}-private.pem", &key_path));
+        let prefix = full_path.parent().ok_or(JwtError::CreateDirectoryFailed)?;
+        fs::create_dir_all(prefix)?;
+        Ok(full_path)
     }
 
     fn get_path_to_public(key_type: &KeyType) -> Result<PathBuf, JwtError> {

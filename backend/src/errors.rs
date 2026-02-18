@@ -80,6 +80,8 @@ pub enum JwtError {
     UnknownKeyType,
     #[error("Missing kid")]
     MissingKid,
+    #[error("Failed to create a directory")]
+    CreateDirectoryFailed,
 }
 
 #[derive(ThisError, Debug)]

@@ -126,7 +126,8 @@ fn init(cfg: &mut web::ServiceConfig) {
                     .service(get_client_info)
                     .service(get_client_basic),
             ),
-    );
+    )
+        .service(healthcheck);
 }
 
 #[actix_web::main]
@@ -181,7 +182,7 @@ async fn main() -> std::io::Result<()> {
         redis::Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
 
     let state = AppState::new(db.clone(), client);
-    // state.generate_and_save_jwks().await.expect("Failed to save jwks");
+    state.generate_and_save_jwks().await.expect("Failed to save jwks");
     let api_host = env::var("API_HOST").expect("Failed to find API_HOST in .env");
     let api_port = env::var("API_PORT")
         .expect("Failed to find API_PORT in .env")
@@ -192,7 +193,6 @@ async fn main() -> std::io::Result<()> {
         .parse::<u64>()
         .expect("KEEP_ALIVE_SEC should be u64");
 
-    println!("Listening on http://{}:{}", api_host, api_port);
     Migrator::up(&db, None)
         .await
         .expect("Failed to run migration");

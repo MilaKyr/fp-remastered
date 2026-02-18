@@ -27,7 +27,7 @@ use crate::errors::ApiError;
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_web::web::{Data, Json};
-use actix_web::{get, post, HttpResponse, Responder};
+use actix_web::{get, HttpResponse, Responder};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use utoipa::ToSchema;
@@ -50,9 +50,9 @@ pub struct RegistrationCredentials {
 pub struct ClientQuery {
     client_id: Uuid,
 }
-#[post("/echo")]
-pub async fn echo(req_body: String) -> impl Responder {
-    HttpResponse::Ok().body(req_body)
+#[get("/health")]
+pub async fn healthcheck() -> impl Responder {
+    HttpResponse::Ok().finish()
 }
 
 #[utoipa::path(get,
