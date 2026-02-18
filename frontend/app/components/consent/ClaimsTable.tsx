@@ -1,0 +1,270 @@
+import { Stack, Table, Text, Checkbox, Avatar, Tooltip} from "@mantine/core";
+import { ApiProfile } from "@/app/components/profiles/types";
+import { ClaimStructure, ClientClaims, SharedProfileAPI } from "@/app/(auth)/utils";
+import React from "react";
+
+function checkSelected(selectedClaims: Set<string>, scopes: ClientClaims): boolean {
+    for (const [key, value] of  Object.entries(scopes)) {
+        const lookup = key === "date_of_birth" ? "date of birth" : key;
+        if (lookup === "address") {
+            let allAddress = selectedClaims.has("address_country") &&
+            selectedClaims.has("address_city") &&
+            selectedClaims.has("address_street") &&
+            selectedClaims.has("address_number");
+            if (!allAddress && value.optional) {
+                return false;
+            }
+        } else {
+            if ((!selectedClaims.has(lookup)) && value.optional) {
+                return false;
+            }
+        }
+        
+    }
+    return true;
+}
+
+
+export const ClaimsTable = (props: {
+    clientName: string,
+    selectedProfile: ApiProfile | SharedProfileAPI,
+    scopes: ClientClaims,
+    selectedClaims:  Set<string>,
+    setSelectedClaims: (claims: Set<string>) => void,
+}) => {
+    // main button to check/uncheck everything
+    const [selectedAll, setSelectedAll] = React.useState(checkSelected(props.selectedClaims, props.scopes));
+    
+
+    const onClick = (checked: boolean, name: string) => {
+
+        if (checked) {
+            let newselected = new Set([...props.selectedClaims, name]);
+            props.setSelectedClaims(newselected);
+            setSelectedAll(checkSelected(newselected, props.scopes));
+        } else {
+            let newselected = new Set([...props.selectedClaims]);
+            newselected.delete(name);
+            props.setSelectedClaims(newselected);
+            setSelectedAll(checkSelected(newselected, props.scopes));
+        }
+    }
+
+    const Row = (props: {
+        disabled: boolean,
+        scope: ClaimStructure | undefined,
+        name: string,
+        checked: boolean,
+        ProfileValue: React.ReactElement | undefined | null,
+    }) => {
+        if (!props.scope) {
+            return null;
+        }
+        let nameKey = props.name.toLocaleLowerCase();
+        return (
+            <Table.Tr >
+                <Table.Td>
+                    <Stack gap={1}>
+                        <Text>{props.name}</Text>
+                        <Text size="sm" c="dimmed">{props.scope.purpose}</Text>
+                    </Stack>
+                </Table.Td>
+                {props.ProfileValue && <Table.Td>{props.ProfileValue}</Table.Td>}
+                <Table.Td>
+                    {
+                        props.scope.optional ? (
+                            <Checkbox
+                                defaultChecked={props.checked}
+                                disabled={!props.scope.optional || props.disabled}
+                                onClick={(event) => onClick(event.currentTarget.checked, nameKey)}>
+                            </Checkbox>
+                        ) : (
+                            <Tooltip label="This information is mandatory">
+                                <Checkbox
+                                    defaultChecked={!props.scope.optional}
+                                    disabled={!props.scope.optional}
+                                    onClick={(event) => onClick(event.currentTarget.checked, nameKey)}>
+                                </Checkbox>
+                            </Tooltip>
+                        )
+                    }
+
+                </Table.Td>
+            </Table.Tr>
+        )
+    }
+
+    return (
+        <>
+        <Table highlightOnHover withRowBorders={false}>
+            <Table.Thead>
+                <Table.Tr>
+                <Table.Th></Table.Th>
+                <Table.Th></Table.Th>
+                <Table.Th >
+                    {props.selectedProfile && (
+                        <>
+                        <Tooltip label={selectedAll ? "Remove all" : "Select all"}>
+                            <Checkbox 
+                            checked={selectedAll}
+                            variant="transparent" onClick={() => {
+                                if (selectedAll) {
+                                    props.setSelectedClaims(new Set());
+                                } else {
+                                    const selectedClaims = new Set(
+                                        [...Object.keys(props.scopes), ...["address_country", "address_city",
+                                            "address_street", "address_number", "date of birth"
+                                        ]]
+                                    );
+                                    props.setSelectedClaims(selectedClaims);
+                                }
+                                setSelectedAll(!selectedAll);
+
+                            }}>
+                                
+                            </Checkbox>
+                           
+                        </Tooltip>
+                         </>
+                    )} </Table.Th>
+                </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+            <Row
+                scope={props.scopes.photo}
+                name="Photo"
+                checked={props.selectedClaims.has("photo") && props.selectedProfile?.photo !== undefined}
+                disabled={props.selectedProfile?.photo === undefined}
+                ProfileValue={props.selectedProfile && <Avatar src={props.selectedProfile?.photo?.value.startsWith("http") ? props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} /> }
+            />
+
+            <Row
+                scope={props.scopes.name}
+                name="Name"
+                checked={props.selectedClaims.has("name") && props.selectedProfile?.name !== undefined}
+                disabled={!props.selectedProfile?.name}
+                ProfileValue={props.selectedProfile && <Text>{props.selectedProfile?.name?.value}</Text> }
+            />
+
+            <Row
+                scope={props.scopes.surname}
+                name="Surname"
+                checked={props.selectedClaims.has("surname") && props.selectedProfile?.surname !== undefined}
+                disabled={!props.selectedProfile?.surname}
+                ProfileValue={props.selectedProfile && <Text>{props.selectedProfile?.surname?.value}</Text>}
+            />
+
+            <Row
+                scope={props.scopes.date_of_birth}
+                name="Date of birth"
+                checked={props.selectedClaims.has("date of birth") && props.selectedProfile?.date_of_birth !== undefined}
+                disabled={props.selectedProfile?.date_of_birth === undefined}
+                ProfileValue={(props.selectedProfile ) && <Text>{props.selectedProfile.date_of_birth ? new Date(props.selectedProfile.date_of_birth?.value).toDateString(): undefined}</Text>}
+            />
+
+
+            <Row
+                scope={props.scopes.username}
+                name="Username"
+                checked={props.selectedClaims.has("username")  && props.selectedProfile?.username !== undefined}
+                disabled={props.selectedProfile?.username === undefined}
+                ProfileValue={props.selectedProfile && <Text>{props.selectedProfile?.username?.value}</Text>}
+            />
+    
+            <Row
+                scope={props.scopes.email}
+                name="Email"
+                checked={props.selectedClaims.has("email") && props.selectedProfile?.email !== undefined}
+                disabled={props.selectedProfile?.email === undefined}
+                ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.email?.value}</Text>}
+            />
+
+
+            {props?.scopes.address && <Table.Tr>
+                <Table.Td>
+                    <Stack gap={1}>
+                    <Text>Address</Text>
+                    <Text size="sm" c="dimmed">{props.scopes.address.purpose}</Text>
+                    </Stack>
+                </Table.Td>
+                {props.selectedProfile && <Table.Td></Table.Td>}
+                <Table.Td>
+                
+                </Table.Td>
+            </Table.Tr>
+            }
+
+        
+
+            {props?.scopes.address && <Table.Tr>
+                <Table.Td>
+                    <Stack pl={15}>
+                        <Text>Country</Text>
+                    </Stack>
+                </Table.Td>
+                {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.country}</Text></Table.Td>}
+                <Table.Td>
+                    <Checkbox
+                        disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
+                        checked={(!props.scopes.address.optional || props.selectedClaims.has( "address_country")) && props.selectedProfile?.address !== undefined}
+                        onClick={(event) => onClick(event.currentTarget.checked, "address_country")}>
+                    </Checkbox>
+                </Table.Td>
+            </Table.Tr>
+            }
+
+            {props?.scopes.address && <Table.Tr>
+                <Table.Td>
+                    <Stack pl={15}>
+                        <Text>City</Text>
+                    </Stack>
+                </Table.Td>
+                {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.city}</Text></Table.Td>}
+                <Table.Td>
+                    <Checkbox
+                        disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
+                        checked={(!props.scopes.address.optional || props.selectedClaims.has("address_city")) && props.selectedProfile?.address?.value?.city !== undefined}
+                        onClick={(event) => onClick(event.currentTarget.checked, "address_city")}>
+                    </Checkbox>
+                </Table.Td>
+            </Table.Tr>
+            }
+
+            {props?.scopes.address && <Table.Tr>
+                <Table.Td>
+                    <Stack pl={15}>
+                        <Text>Street name</Text>
+                    </Stack>
+                </Table.Td>
+                {props.selectedProfile  && <Table.Td><Text>{props.selectedProfile.address?.value.street}</Text></Table.Td>}
+                <Table.Td>
+                    <Checkbox
+                        disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
+                        checked={(!props.scopes.address.optional || props.selectedClaims.has("address_street") )&& props.selectedProfile?.address?.value?.street !== undefined}
+                        onClick={(event) => onClick(event.currentTarget.checked, "address_street")}>
+                    </Checkbox>
+                </Table.Td>
+            </Table.Tr>
+            }
+
+             {props?.scopes.address && <Table.Tr>
+                <Table.Td>
+                    <Stack  pl={15}>
+                        <Text>Street number</Text>
+                    </Stack>
+                </Table.Td>
+                {props.selectedProfile  && <Table.Td><Text>{props.selectedProfile.address?.value.street_number}</Text></Table.Td>}
+                <Table.Td>
+                    <Checkbox
+                        disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
+                        checked={(!props.scopes.address.optional || props.selectedClaims.has("address_number")) && props.selectedProfile?.address?.value?.street_number !== undefined}
+                        onClick={(event) => onClick(event.currentTarget.checked, "address_number")}>
+                    </Checkbox>
+                </Table.Td>
+            </Table.Tr>
+            }
+        </Table.Tbody>
+        </Table>
+        </>
+    )
+}
