@@ -54,7 +54,7 @@ impl SSODb {
             .await
             .map_err(|err| DatabaseError::RedisError(err))?;
         if let Some(keys) = value {
-                conn.set_ex(&OLD_JWKS_KEY, keys, JWKS_EXPIRATION_SEC)
+                conn.set_ex::<_, _, ()>(&OLD_JWKS_KEY, keys, JWKS_EXPIRATION_SEC)
                     .await
                     .map_err(|err| DatabaseError::RedisError(err))?;
         }
