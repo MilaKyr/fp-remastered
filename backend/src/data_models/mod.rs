@@ -1,0 +1,88 @@
+pub mod access_history;
+pub mod claim;
+pub mod consent;
+pub mod key_type;
+mod otp;
+pub mod pkce;
+pub mod profile;
+pub mod relying_party;
+pub mod requsts;
+pub mod scope;
+pub mod settings;
+pub mod token;
+pub mod user;
+pub mod user_info;
+mod utils;
+
+use base64::prelude::*;
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use std::fmt::{Display, Formatter};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+pub use access_history::*;
+pub use claim::*;
+pub use consent::*;
+pub use key_type::KeyType;
+pub use otp::*;
+pub use pkce::PKCE;
+pub use profile::*;
+pub use relying_party::RelyingPartyUserBrief;
+pub use scope::*;
+pub use scope::{RegisteredScope, ScopeQueryResult};
+pub use settings::*;
+pub use token::*;
+pub use user::{LoggedUserModel, User};
+pub use user_info::*;
+pub use utils::{is_validate_scope, transform_scopes};
+
+#[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]
+pub struct Client {
+    #[serde(alias = "client_id")]
+    pub(crate) id: Uuid,
+    #[serde(alias = "client_secret")]
+    pub(crate) secret: String,
+    pub(crate) redirect_uri: String,
+}
+
+impl Client {
+    pub fn id(&self) -> &Uuid {
+        &self.id
+    }
+}
+
+impl Display for Client {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let raw = format!("{}", self.id.to_string());
+        write!(f, "{}", BASE64_STANDARD.encode(raw.into_bytes()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_client_id() {
+        let id = Uuid::new_v4();
+        let client = Client {
+            id: id.clone(),
+            ..Default::default()
+        };
+        assert_eq!(client.id().to_string(), id.to_string());
+    }
+
+    #[test]
+    fn test_client_to_string() {
+        let id = Uuid::new_v4();
+        let secret = "some_secret".to_string();
+        let client = Client {
+            id: id.clone(),
+            secret: secret.clone(),
+            ..Default::default()
+        };
+        let expected = BASE64_STANDARD.encode(format!("{}:{}", id, secret).into_bytes());
+        assert_eq!(client.to_string(), expected);
+    }
+}

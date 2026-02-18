@@ -1,0 +1,12 @@
+/target
+video_presentation.md
+.examples/**
+.idea
+*.jpg
+curl.sh
+/postgres/**
+/data/**
+*.txt
+.env
+/ecdsa
+/rsa

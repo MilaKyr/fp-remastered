@@ -1,0 +1,62 @@
+use crate::data_models::{IdToken, KeyType};
+use crate::errors::JwtError;
+use jsonwebtoken::{encode, Header};
+use jwk_kit::jwk::{create_jwks, Jwk, Jwks};
+use rand::{rng, Rng};
+use std::collections::HashMap;
+use std::env::current_dir;
+use std::fs::write;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub struct Jwt {}
+
+impl Jwt {
+    fn get_path_to_private(key_type: &KeyType) -> Result<PathBuf, JwtError> {
+        let current_dir = current_dir()?;
+        let key_path = key_type.path();
+        Ok(current_dir.join(format!("{}-private.pem", &key_path)))
+    }
+
+    fn get_path_to_public(key_type: &KeyType) -> Result<PathBuf, JwtError> {
+        let current_dir = current_dir()?;
+        let key_path = key_type.path();
+        Ok(current_dir.join(format!("{}-public.pem", &key_path)))
+    }
+
+    fn save_keypair(key_type: &KeyType) -> Result<String, JwtError> {
+        let (private_pem, public_pem) = key_type.new_keypair()?;
+        let private_path = Jwt::get_path_to_private(&key_type)?;
+        let public_path = Jwt::get_path_to_public(&key_type)?;
+        write(private_path, &private_pem)?;
+        write(public_path, &public_pem)?;
+        Ok(public_pem)
+    }
+
+    fn generate_key(key_type: KeyType) -> Result<Jwk, JwtError> {
+        let public_pem = Jwt::save_keypair(&key_type)?;
+        key_type.build(public_pem)
+    }
+
+    pub fn generate_keys() -> Result<Jwks, JwtError> {
+        let rsa_jwk = Jwt::generate_key(KeyType::RSA)?;
+        let ecdsa_jwk = Jwt::generate_key(KeyType::ECDSA)?;
+        Ok(create_jwks(vec![rsa_jwk, ecdsa_jwk]))
+    }
+
+    pub fn encode(
+        id_token: &IdToken,
+        token_kids: HashMap<KeyType, String>,
+    ) -> Result<String, JwtError> {
+        let key_type = if rng().random::<bool>() {
+            KeyType::RSA
+        } else {
+            KeyType::ECDSA
+        };
+        let private_key_path = Jwt::get_path_to_private(&key_type)?;
+        let key = key_type.get_encoding_key(private_key_path)?;
+        let mut header = Header::new(key_type.algorithm());
+        header.kid = token_kids.get(&key_type).cloned();
+        encode(&header, id_token, &key).map_err(JwtError::from)
+    }
+}
