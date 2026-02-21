@@ -17,6 +17,7 @@
   "scopes_supported":[
 	"open_id",
 	"photo",
+	"gender",
 	"title",
 	"name",
 	"surname",
@@ -27,9 +28,7 @@
 	"email",
 	"address",
 	"phone",
-	"offline_access",
-	"auth_time",
-	"default"
+	"auth_time"
   ],
   "response_types_supported":[
 	"code"

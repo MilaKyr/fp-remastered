@@ -63,7 +63,7 @@ pub async fn register(
     payload: Json<RegistrationCredentials>,
     state: Data<AppState>,
 ) -> Result<impl Responder, ApiError> {
-    let _ = state.register(payload.into_inner()).await?;
+    state.register(payload.into_inner()).await?;
     Ok(HttpResponse::Ok().finish())
 }
 

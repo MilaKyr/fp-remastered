@@ -36,19 +36,15 @@ pub struct Model {
 
 #[async_trait]
 impl ActiveModelBehavior for ActiveModel {
-    fn new() -> Self {
-        Self {
-            id: ActiveValue::Set(Uuid::new_v4()),
-            ..ActiveModelTrait::default()
-        }
-    }
 
     // Inserts default settings when new user is created
     async fn after_save<C>(model: Model, db: &C, insert: bool) -> Result<Model, DbErr>
     where
         C: ConnectionTrait,
     {
+        println!("after save");
         if insert {
+            println!("insert! with model {model:?}");
             let user_settings = crate::user_setting::ActiveModel {
                 id: ActiveValue::NotSet,
                 user_id: ActiveValue::Set(model.id.clone()),

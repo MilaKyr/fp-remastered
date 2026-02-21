@@ -16,6 +16,8 @@ pub struct Model {
     pub status_id: i32,
     #[sea_orm(column_type = "Text")]
     pub value: String,
+    #[sea_orm(column_type = "Text")]
+    pub original_value: String,
     pub created_at: TimeDateTime,
     #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,

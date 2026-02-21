@@ -25,7 +25,10 @@ impl Jwt {
     fn get_path_to_public(key_type: &KeyType) -> Result<PathBuf, JwtError> {
         let current_dir = current_dir()?;
         let key_path = key_type.path();
-        Ok(current_dir.join(format!("{}-public.pem", &key_path)))
+        let full_path = current_dir.join(format!("{}-public.pem", &key_path));
+        let prefix = full_path.parent().ok_or(JwtError::CreateDirectoryFailed)?;
+        fs::create_dir_all(prefix)?;
+        Ok(full_path)
     }
 
     fn save_keypair(key_type: &KeyType) -> Result<String, JwtError> {

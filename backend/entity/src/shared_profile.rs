@@ -11,7 +11,7 @@ pub struct Model {
     #[sea_orm(unique_key = "item")]
     pub consent_id: Uuid,
     #[sea_orm(nullable)]
-    pub profile_id: Option<Uuid>,
+    pub profile_id: Uuid,
     #[sea_orm(
         belongs_to,
         from = "profile_id",

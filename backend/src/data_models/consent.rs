@@ -4,7 +4,7 @@ use crate::database::postgres::partial_models::SharedProfileClaimsPartialModel;
 use crate::errors::DatabaseError;
 use entity::shared_profile_claims;
 use serde::{Deserialize, Serialize};
-use time::PrimitiveDateTime;
+use time::{Date};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -37,6 +37,7 @@ pub struct AcceptedScope {
     pub scope_type_id: i32,
     pub scope_type: ScopeType,
     pub value: String,
+    pub original_value: String,
 }
 
 impl From<&SharedProfileClaimsPartialModel> for AcceptedScope {
@@ -45,6 +46,7 @@ impl From<&SharedProfileClaimsPartialModel> for AcceptedScope {
             scope_type_id: value.claim.id.clone(),
             scope_type: value.claim.name.into(),
             value: value.value.clone(),
+            original_value: value.original_value.clone()
         }
     }
 }
@@ -65,6 +67,7 @@ impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
             scope_type_id: value.claim_id.clone(),
             scope_type,
             value: value.value.clone(),
+            original_value: value.original_value.clone(),
         })
     }
 }
@@ -73,7 +76,7 @@ impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
 pub struct Consent {
     pub rp_id: Uuid,
     pub key: String,
-    pub profile_id: Option<Uuid>,
+    pub profile_id: Uuid,
     pub scopes: Vec<AcceptedScope>,
 }
 
@@ -84,9 +87,9 @@ pub struct ConsentFull {
     #[serde(rename(serialize = "rp"))]
     pub relying_party: RelyingPartyUserBrief,
     #[serde(rename(serialize = "createdAt"))]
-    pub created_at: PrimitiveDateTime,
+    pub created_at: Date,
     #[serde(rename(serialize = "expiresAt"))]
-    pub expires_at: PrimitiveDateTime,
+    pub expires_at: Date,
     #[serde(rename(serialize = "originalProfile"))]
     pub original_profile: FlatSharedProfile,
     #[serde(rename(serialize = "accessHistory"))]
@@ -100,18 +103,18 @@ pub struct ConsentItem {
     #[serde(rename(serialize = "rp"))]
     pub relying_party: RelyingPartyUserBrief,
     #[serde(rename(serialize = "createdAt"))]
-    pub created_at: PrimitiveDateTime,
+    pub created_at: Date,
     #[serde(rename(serialize = "expiresAt"))]
-    pub expires_at: PrimitiveDateTime,
+    pub expires_at: Date,
     #[serde(rename(serialize = "sharedProfileId"))]
     pub shared_profile_id: Uuid,
     #[serde(rename(serialize = "originalProfileId"))]
-    pub original_profile_id: Option<Uuid>,
+    pub original_profile_id: Uuid,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ExpireAfter {
-    pub days: u32,
+    pub new_date: Date,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

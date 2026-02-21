@@ -22,6 +22,7 @@ use std::collections::HashSet;
 use time::OffsetDateTime;
 use totp_rs::{Algorithm, Secret, TOTP};
 use uuid::Uuid;
+use crate::smtp::SMTP;
 
 #[derive(Debug, Clone)]
 pub struct AppState {
@@ -151,6 +152,14 @@ impl AppState {
         credentials: &LoginCredentials,
         user_agent: String,
     ) -> Result<LoggedUserResponse, StateError> {
+        if let Some(id_token) = credentials.id_token.as_ref() {
+            let (id, key) = self.db.register_user(id_token).await?;
+            return Ok(LoggedUserResponse {
+                id: id.clone(),
+                key,
+                otp_enabled: false,
+            });
+        }
         let logged_user = self
             .db
             .login_user(&credentials.email)
@@ -176,19 +185,20 @@ impl AppState {
     pub async fn register(
         &self,
         registration: RegistrationCredentials,
-    ) -> Result<Uuid, StateError> {
+    ) -> Result<(), StateError> {
         if self.db.check_email_exists(&registration.email).await? {
             return Err(StateError::Request(RequestError::UserAlreadyRegistered));
         }
         let password = Crypto::hash_password(registration.master_password_hash.as_bytes())?;
-        self.db
-            .register_user(
-                &registration.email,
-                password,
-                registration.protected_symmetric_key,
-            )
-            .await
-            .map_err(StateError::from)
+        let id_token = Crypto::generate_token(150);
+        let reg = RegistrationCredentials {
+            email: registration.email.clone(),
+            master_password_hash: password,
+            protected_symmetric_key: registration.protected_symmetric_key.clone(),
+        };
+        self.db.save_temporary_registration(&id_token, reg).await?;
+        SMTP::send(&registration.email, &id_token).await?;
+        Ok(())
     }
 
     pub async fn create_oidc_token(
@@ -492,7 +502,7 @@ impl AppState {
         expire_after: ExpireAfter,
     ) -> Result<(), StateError> {
         self.db
-            .update_expiration(user_id, consent_id, expire_after.days)
+            .update_expiration(user_id, consent_id, expire_after.new_date)
             .await
             .map_err(StateError::from)
     }

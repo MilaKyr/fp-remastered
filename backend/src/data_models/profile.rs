@@ -215,7 +215,6 @@ impl TryFrom<Profile> for FlatProfile {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub struct FlatSharedProfile {
     pub id: Uuid,
-    pub category: ProfileCategory,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<FlatSharedProfileDetail>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -242,54 +241,25 @@ pub struct FlatSharedProfile {
     pub address: Option<FlatSharedProfileDetail>,
 }
 
-fn merge_addresses(profile_address: Address, shared_address: Address) -> Address {
-    let mut fin = Address::default();
-    if shared_address.country.is_some() {
-        fin.country = profile_address.country;
-    }
-    if shared_address.city.is_some() {
-        fin.city = profile_address.city;
-    }
-    if shared_address.street.is_some() {
-        fin.street = profile_address.street;
-    }
-    if shared_address.street_number.is_some() {
-        fin.street_number = profile_address.street_number;
-    }
-    fin
-}
-
 impl FlatSharedProfile {
     pub fn new_from_claims(
         id: &Uuid,
-        category: String,
-        profile_claims: Vec<ProfileClaimsPartialModel>,
+        shared_profile_claims: Vec<SharedProfileClaimsPartialModel>,
         optional: HashMap<i32, bool>,
-        shared_profile_claim_ids: Vec<(i32, String)>,
     ) -> Result<Self, DatabaseError> {
         let mut res = Self {
             id: id.clone(),
-            category: ProfileCategory::from_str(&category).unwrap(), // should never fail
             ..Default::default()
         };
-        for detail in profile_claims.into_iter() {
+        for detail in shared_profile_claims.into_iter() {
             let detail_type = ClaimName::try_from(detail.claim.name)
                 .map_err(|_| DatabaseError::NotFound("claim name".to_string()))?;
             if let Some(opt) = optional.get(&detail.claim.id) {
                 let val = if detail_type == ClaimName::Address {
-                    let address: Address = serde_json::from_str(&detail.value)?;
-                    let position = shared_profile_claim_ids
-                        .iter()
-                        .position(|v| v.0 == detail.claim.id)
-                        .ok_or(DatabaseError::FailedQuery(
-                            "Address should be both in shared and profile claims".to_string(),
-                        ))?;
-                    let shared_address =
-                        serde_json::from_str(&shared_profile_claim_ids[position].1)?;
-
-                    ClaimValue::Address(merge_addresses(address, shared_address))
+                    let address: Address = serde_json::from_str(&detail.original_value)?;
+                    ClaimValue::Address(address)
                 } else {
-                    ClaimValue::String(detail.value.to_string())
+                    ClaimValue::String(detail.original_value.to_string())
                 };
                 let shared_detail = FlatSharedProfileDetail {
                     id: detail.claim.id,

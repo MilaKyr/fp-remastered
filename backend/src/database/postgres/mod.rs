@@ -31,7 +31,7 @@ use sea_orm::{
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use time::ext::NumericalDuration;
-use time::PrimitiveDateTime;
+use time::{Date, PrimitiveDateTime};
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
@@ -502,6 +502,7 @@ impl SQLDb {
             claim_id: ActiveValue::Set(scope.scope_type_id.clone()),
             status_id: ActiveValue::Set(status_id.clone()),
             value: ActiveValue::Set(scope.value.clone()),
+            original_value: ActiveValue::Set(scope.original_value.clone()),
             created_at: ActiveValue::Set(time),
             modified_at: Default::default(),
         }
@@ -514,7 +515,7 @@ impl SQLDb {
     ) -> Result<Uuid, DatabaseError> {
         let time = get_time();
         let expire_at = time
-            .checked_add(30.days())
+            .checked_add(90.days())
             .ok_or(DatabaseError::TimeError)?;
         let accepted = consent_status::Entity::find()
             .filter(consent_status::Column::Name.eq(ConsentStatusSeaOrm::Accepted))
@@ -541,8 +542,8 @@ impl SQLDb {
             rp_id: ActiveValue::Set(consent.rp_id),
             user_id: ActiveValue::Set(user_id.clone()),
             status_id: ActiveValue::Set(accepted.id.clone()),
-            expire_at: ActiveValue::Set(expire_at),
-            created_at: ActiveValue::Set(time),
+            expire_at: ActiveValue::Set(expire_at.date()),
+            created_at: ActiveValue::Set(time.date()),
         };
         let consent_model = consent::Entity::insert(consent_active)
             .exec_with_returning(&self.conn)
@@ -648,8 +649,8 @@ impl SQLDb {
     pub async fn register_user(
         &self,
         email: &String,
-        password: String,
-        protected_symmetric_key: String,
+        password: &String,
+        protected_symmetric_key: &String,
     ) -> Result<Uuid, DatabaseError> {
         let now = get_time();
         let auth_id = Uuid::new_v4();
@@ -1026,12 +1027,14 @@ impl SQLDb {
                 shared_profile_claims::Column::SharedProfileId
                     .eq(consent.shared_profile.id.clone()),
             )
+            .left_join(scope::Entity)
             .select_only()
+            .columns([scope::Column::Id, scope::Column::Name])
             .columns([
-                shared_profile_claims::Column::ClaimId,
                 shared_profile_claims::Column::Value,
+                shared_profile_claims::Column::OriginalValue,
             ])
-            .into_tuple::<(i32, String)>()
+            .into_partial_model::<SharedProfileClaimsPartialModel>()
             .all(&self.conn)
             .await?;
         let consent_status = ConsentStatus::from(&consent.status.name);
@@ -1053,13 +1056,19 @@ impl SQLDb {
                 count: val.1.count(),
             })
             .collect();
-        let profile = self
-            .get_original_shared_profile(
-                &consent.relying_party.id,
-                &consent.shared_profile.profile_id.unwrap(),
-                shared_profile_claims,
-            )
+        let optional = rp_claims::Entity::find()
+            .filter(rp_claims::Column::RpId.eq(consent.relying_party.id.clone()))
+            .left_join(scope::Entity)
+            .select_only()
+            .column(scope::Column::Id)
+            .column(rp_claims::Column::Optional)
+            .into_tuple::<(i32, bool)>()
+            .all(&self.conn)
             .await?;
+        let profile = FlatSharedProfile::new_from_claims(
+            &consent.shared_profile.profile_id,
+            shared_profile_claims,
+            optional.into_iter().collect())?;
         Ok(ConsentFull {
             id: consent.id.clone(),
             status: consent_status,
@@ -1082,53 +1091,6 @@ impl SQLDb {
             .await
             .map_err(DatabaseError::from)?;
         Ok(())
-    }
-
-    pub async fn get_original_shared_profile(
-        &self,
-        rp_id: &Uuid,
-        profile_id: &Uuid,
-        shared_profile_claim_ids: Vec<(i32, String)>,
-    ) -> Result<FlatSharedProfile, DatabaseError> {
-        let ids: Vec<_> = shared_profile_claim_ids.iter().map(|t| t.0).collect();
-        let profile_claims = profile_claim::Entity::find()
-            .filter(profile_claim::Column::ProfileId.eq(profile_id.clone()))
-            .filter(profile_claim::Column::ClaimId.is_in(ids.clone()))
-            .left_join(scope::Entity)
-            .select_only()
-            .columns([profile_claim::Column::Id, profile_claim::Column::Value])
-            .columns([scope::Column::Id, scope::Column::Name])
-            .into_partial_model::<ProfileClaimsPartialModel>()
-            .all(&self.conn)
-            .await?;
-        let optional = rp_claims::Entity::find()
-            .filter(rp_claims::Column::RpId.eq(rp_id.clone()))
-            .left_join(scope::Entity)
-            .filter(scope::Column::Id.is_in(ids))
-            .select_only()
-            .column(scope::Column::Id)
-            .column(rp_claims::Column::Optional)
-            .into_tuple::<(i32, bool)>()
-            .all(&self.conn)
-            .await?;
-        let profile_category = profile::Entity::find_by_id(profile_id.clone())
-            .left_join(category::Entity)
-            .select_only()
-            .column(category::Column::Name)
-            .into_tuple::<String>()
-            .one(&self.conn)
-            .await?
-            .ok_or(DatabaseError::NotFound(format!(
-                "Category for profile {}",
-                profile_id.to_string()
-            )))?;
-        FlatSharedProfile::new_from_claims(
-            profile_id,
-            profile_category,
-            profile_claims,
-            optional.into_iter().collect(),
-            shared_profile_claim_ids,
-        )
     }
 
     pub async fn get_consents_for(
@@ -1202,14 +1164,11 @@ impl SQLDb {
         &self,
         user_id: Uuid,
         consent_id: Uuid,
-        days: u32,
+        new_date: Date,
     ) -> Result<(), DatabaseError> {
         let consent = self._get_consent(&user_id, consent_id).await?;
-        let new_expiration_date = consent.created_at.checked_add((days as i64).days()).ok_or(
-            DatabaseError::FailedQuery("Change expiration date".to_string()),
-        )?;
         let mut consent_active: consent::ActiveModel = consent.into();
-        consent_active.expire_at = ActiveValue::Set(new_expiration_date);
+        consent_active.expire_at = ActiveValue::Set(new_date);
         consent_active.save(&self.conn).await?;
         Ok(())
     }

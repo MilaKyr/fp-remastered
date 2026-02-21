@@ -30,8 +30,6 @@ pub struct Model {
     )]
     pub users: HasOne<crate::users::Entity>,
     #[sea_orm(has_many)]
-    pub profile_tags: HasMany<crate::profile_tag::Entity>,
-    #[sea_orm(has_many)]
     pub profile_claims: HasMany<crate::profile_claim::Entity>,
     #[sea_orm(has_many)]
     pub shared_profile: HasMany<crate::shared_profile::Entity>,

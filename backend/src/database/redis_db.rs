@@ -7,6 +7,7 @@ use redis::{AsyncCommands, ExistenceCheck, HashFieldExpirationOptions, SetExpiry
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use uuid::Uuid;
+use crate::routes::RegistrationCredentials;
 
 const JWKS_EXPIRATION_SEC: u64 = 2 * 86400;
 const JWKS_KEY: &'static str = "jwks";
@@ -30,6 +31,23 @@ impl SSODb {
             .await
             .map_err(|err| DatabaseError::RedisError(err))
     }
+
+    pub async fn save_temporary_registration(&self, token: &String, credentials: RegistrationCredentials) -> Result<(), DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let registration = serde_json::to_string(&credentials)?;
+        conn.set::<_, _, ()>(token.clone(), registration).await?;
+        Ok(())
+    }
+
+    pub async fn get_temporary_registered(&self, token: &String) -> Result<RegistrationCredentials, DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let registration: Option<String> = conn.get_del(token.clone()).await?;
+        if let Some(prev_reg) = registration {
+            return serde_json::from_str::<RegistrationCredentials>(&prev_reg).map_err(DatabaseError::from)
+        }
+        Err(DatabaseError::NotFound("No one registered".to_string()))
+    }
+
 
     pub async fn get_jwks(&self) -> Result<Jwks, DatabaseError> {
         let mut conn = self.new_connection().await?;

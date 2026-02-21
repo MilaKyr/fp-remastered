@@ -37,6 +37,7 @@ use uuid::Uuid;
 pub struct LoginCredentials {
     pub email: String,
     pub master_password_hash: String,
+    pub id_token: Option<String>
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

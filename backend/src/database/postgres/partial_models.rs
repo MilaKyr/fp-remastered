@@ -1,7 +1,7 @@
 use entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, OidcAuthMethod, ScopeType};
-use sea_orm::prelude::TimeDateTime;
+use sea_orm::prelude::{TimeDateTime};
 use sea_orm::DerivePartialModel;
-use time::PrimitiveDateTime;
+use time::{Date, PrimitiveDateTime};
 use uuid::Uuid;
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
@@ -28,6 +28,7 @@ pub struct SharedProfileClaimsPartialModel {
     #[sea_orm(nested)]
     pub claim: ClaimPartialModel,
     pub value: String,
+    pub original_value: String,
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
@@ -56,14 +57,14 @@ pub struct ConsentStatusPartialModel {
 #[sea_orm(entity = "entity::shared_profile::Entity")]
 pub struct SharedProfilePartialModel {
     pub id: Uuid,
-    pub profile_id: Option<Uuid>,
+    pub profile_id: Uuid,
 }
 #[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "entity::consent::Entity")]
 pub struct ConsentPartialModel {
     pub id: Uuid,
-    pub expire_at: TimeDateTime,
-    pub created_at: TimeDateTime,
+    pub expire_at: Date,
+    pub created_at: Date,
     #[sea_orm(nested)]
     pub status: ConsentStatusPartialModel,
     #[sea_orm(nested)]

@@ -114,6 +114,8 @@ pub enum StateError {
     OtpFailed,
     #[error("OTP failed: {0}")]
     OtpTimeError(#[from] std::time::SystemTimeError),
+    #[error("Mail faild: {0}")]
+    MailError(#[from] reqwest::Error)
 }
 
 #[derive(Debug, Display, derive_more::derive::Error)]
@@ -200,6 +202,7 @@ impl From<StateError> for ApiError {
             StateError::DatabaseError(_) => ApiError::InternalError,
             StateError::HashIsNull | StateError::TimestampError => ApiError::InternalError,
             StateError::PasswordHashError(_) => ApiError::InternalError,
+            StateError::MailError(_) => ApiError::InternalError,
             StateError::OtpError(_) => ApiError::InternalError,
             StateError::OtpSecretError(_) => ApiError::InternalError,
             StateError::SerdeError(_) => ApiError::InternalError,

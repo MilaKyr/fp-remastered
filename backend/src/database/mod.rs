@@ -18,8 +18,9 @@ pub use redis_db::SSODb;
 use sea_orm::DatabaseConnection;
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
-use time::{OffsetDateTime, PrimitiveDateTime};
+use time::{Date, OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
+use crate::routes::RegistrationCredentials;
 
 #[derive(Debug, Clone)]
 pub struct Database {
@@ -404,10 +405,10 @@ impl Database {
         &self,
         user_id: Uuid,
         consent_id: Uuid,
-        days: u32,
+        new_date: Date,
     ) -> Result<(), DatabaseError> {
         self.sql_db
-            .update_expiration(user_id, consent_id, days)
+            .update_expiration(user_id, consent_id, new_date)
             .await
     }
 
@@ -428,6 +429,10 @@ impl Database {
                 original_profile_id: model.shared_profile.profile_id.clone(),
             })
             .collect())
+    }
+
+    pub async fn save_temporary_registration(&self, token: &String, credentials: RegistrationCredentials) -> Result<(), DatabaseError> {
+        self.sso_db.save_temporary_registration(token, credentials).await
     }
 
     pub async fn get_profile_id_from_consent(
@@ -451,13 +456,13 @@ impl Database {
 
     pub async fn register_user(
         &self,
-        email: &String,
-        password: String,
-        protected_symmetric_key: String,
-    ) -> Result<Uuid, DatabaseError> {
-        self.sql_db
-            .register_user(email, password, protected_symmetric_key)
-            .await
+        id_token: &String,
+    ) -> Result<(Uuid, String), DatabaseError> {
+        let temporary_saved = self.sso_db.get_temporary_registered(id_token).await?;
+        let id = self.sql_db
+            .register_user(&temporary_saved.email, &temporary_saved.master_password_hash, &temporary_saved.protected_symmetric_key)
+            .await?;
+        Ok((id, temporary_saved.protected_symmetric_key.clone()))
     }
 
     pub async fn delete_profile(

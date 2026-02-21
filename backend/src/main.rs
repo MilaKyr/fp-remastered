@@ -5,6 +5,7 @@ mod errors;
 mod jwt;
 mod routes;
 mod state;
+mod smtp;
 
 use crate::routes::sso::auth::{authorize_client, authorize_client_get};
 use crate::routes::token::get_token;

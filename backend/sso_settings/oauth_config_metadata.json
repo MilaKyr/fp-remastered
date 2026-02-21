@@ -10,6 +10,7 @@
 	"open_id",
 	"photo",
 	"title",
+	"gender",
 	"name",
 	"surname",
 	"username",
@@ -19,9 +20,7 @@
 	"email",
 	"address",
 	"phone",
-	"offline_access",
-	"auth_time",
-	"default"
+	"auth_time"
   ],
   "response_types_supported":[
 	"code"

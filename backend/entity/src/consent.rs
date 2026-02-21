@@ -16,8 +16,8 @@ pub struct Model {
     pub status_id: i32,
     #[sea_orm(column_type = "Text")]
     pub key: String,
-    pub expire_at: TimeDateTime,
-    pub created_at: TimeDateTime,
+    pub expire_at: TimeDate,
+    pub created_at: TimeDate,
     #[sea_orm(
         belongs_to,
         from = "status_id",
