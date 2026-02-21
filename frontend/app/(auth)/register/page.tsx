@@ -41,7 +41,7 @@ export default function RegistrationForm() {
   const [success, setSuccess] = React.useState<boolean>(false);
   const [orangeWarning, setOrangeWarning] = React.useState<boolean>(false);
   const [banWarning, setBanWarning] = React.useState<boolean>(false);
-
+  const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
 
   const estimatePassStrength = () => {
     let pass = form.getValues().password;
@@ -83,9 +83,11 @@ export default function RegistrationForm() {
   }
 
   const submit = async (values: { email: string; password: string; confirmPassword: string; }) => {
+    setLoadingBtn(true);
     const breached = await checkBreach(values.password);
     if (breached) {
       form.setErrors({ "password": "The password is breached! Create another one" });
+      setLoadingBtn(false);
       return;
     }
     nprogress.start();
@@ -107,10 +109,12 @@ export default function RegistrationForm() {
       });
     if (response.status === 409) {
       form.setErrors({ email: 'Email already exists!' })
+      setLoadingBtn(false);
       return;
     }
     setSuccess(true);
     nprogress.complete();
+    setLoadingBtn(false);
   }
 
   const submitThrottler = useThrottledCallback(async (values:
@@ -205,7 +209,7 @@ export default function RegistrationForm() {
         <Button variant="filled" size="md" component={Link} href={"/login"}>Log in</Button>
         </Group>
       </Header>
-      {false ? (
+      {!success ? (
         <Container size={420} my={40}>
           <Title ta="center" >
             Welcome to NoOne!
@@ -260,6 +264,7 @@ export default function RegistrationForm() {
 
               </Group>
               <Button
+                loading={loadingBtn}
                 fullWidth
                 disabled={tooMuchReq}
                 mt="xl"

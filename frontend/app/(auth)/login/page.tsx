@@ -1,6 +1,5 @@
 'use client';
 import React, { useCallback } from "react";
-import { AuthHeader } from "@/app/components/header/AuthHeader";
 import {
   Button,
   Checkbox,
@@ -27,6 +26,7 @@ import { cleanSearchParams } from "@/app/(auth)/login/utils";
 import { Footer } from "@/app/components/Footer";
 import { Header } from "@/app/components/header/Header";
 import Link from "next/link";
+import { nprogress } from "@mantine/nprogress";
 
 
 export default function LoginForm() {
@@ -39,6 +39,7 @@ export default function LoginForm() {
   const [orangeWarning, setOrangeWarning] = React.useState<boolean>(false);
   const [banWarning, setBanWarning] = React.useState<boolean>(false);
   const [tooMuchReq, setTooMuchReq] = React.useState<boolean>(false);
+  const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     async function init() {
@@ -68,6 +69,8 @@ export default function LoginForm() {
   });
 
   const handleSubmit = async (values: { email: string, password: string; remember: boolean }) => {
+    setLoadingBtn(true);
+    nprogress.start()
     const masterKeyHash = await getMasterKeyHash(values.password, values.email);
     let token: string | null | undefined;
     if (searchParams.has("token")) {
@@ -83,10 +86,16 @@ export default function LoginForm() {
         } else {
           router.push(callbackUrl + "?" + createQueryString());
         }
+        nprogress.complete();
+         setLoadingBtn(false);
       })
       .catch((err) => {
         form.setErrors({ "password": "Login failed; Invalid email or password.", "email": "Login failed; Invalid email or password." })
+        nprogress.complete();
+        setLoadingBtn(false);
       });
+      
+     
   }
 
 
@@ -179,6 +188,7 @@ export default function LoginForm() {
                 />
               </Group>
               <Button
+                loading={loadingBtn}
                 fullWidth
                 mt="xl"
                 radius="md"
