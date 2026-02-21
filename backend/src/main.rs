@@ -241,7 +241,6 @@ async fn main() -> std::io::Result<()> {
                     .allow_any_header()
                     .allowed_origin("https://noone.click")
                     .allowed_origin("https://noone-m3fs.onrender.com")
-                    .allowed_origin("http://127.0.0.1:3000")
                     .supports_credentials(),
             )
     })
