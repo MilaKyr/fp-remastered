@@ -237,9 +237,9 @@ async fn main() -> std::io::Result<()> {
             )
             .wrap(
                 Cors::default()
-                    .allow_any_method()
+                    .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
-                    .allow_any_origin()
+                    .allowed_origin("https://noone.click")
                     .supports_credentials(),
             )
     })
