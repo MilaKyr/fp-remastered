@@ -2,6 +2,7 @@ import { Avatar, Stack, Table, Text, Title } from "@mantine/core"
 import { ClaimStructure, Client, SharedProfileAPI } from "@/app/(auth)/utils"
 import { UseFormReturnType } from "@mantine/form"
 import { SharedClaims } from "@/app/components/consent/SharedData"
+import { base64Image } from "@/app/components/utils";
 
 const ShowData = (props: {
     client: Client,
@@ -78,7 +79,7 @@ const ShowPrevData = (props: {
                            name="Photo"
                            checked={props.selectedClaims.has("photo") && props.selectedProfile?.photo !== undefined}
                            disabled={props.selectedProfile?.photo === undefined}
-                           ProfileValue={props.selectedProfile && <Avatar src={props.selectedProfile?.photo?.value.startsWith("http") ? props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} /> }
+                           ProfileValue={props.selectedProfile && props.selectedProfile?.photo && <Avatar src={base64Image(props.selectedProfile?.photo?.value)} /> }
                        />
            
                        <Row

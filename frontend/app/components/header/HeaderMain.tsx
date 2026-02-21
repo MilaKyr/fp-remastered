@@ -12,10 +12,14 @@ export const HeaderMain = () => {
 
   return (
     <>
-      <Group justify="space-between" h="100%" px="md">
+      <Group
+          h={92}
+          justify="space-around"
+          px="md"
+          style={{ backgroundColor: '#191919' }}
+        >
         <Link href="/" >
           <Image
-            height={48}
             w="auto"
             fit="contain"
             src='/logoHorisontal-1.png' />
@@ -30,17 +34,17 @@ export const HeaderMain = () => {
           <ActionIcon
             onClick={() => setColorScheme(computedColorScheme === 'light' ? 'dark' : 'light')}
             variant="default"
-            size="lg"
+            size="xl"
             aria-label="Toggle color scheme"
           >{
               computedColorScheme === 'light' ? <IconSun /> : <IconMoon />
             }
           </ActionIcon>
-          <Button leftSection={<IconBrandGithub size={20} />} variant="default">
+          <Button size="md" leftSection={<IconBrandGithub size={20} />} variant="default">
             Github
           </Button>
-          <Button autoContrast variant="filled" component={Link} href="/login">Login</Button>
-          <Button autoContrast variant="outline" component={Link} href="/register">Register</Button>
+          <Button size="md" autoContrast variant="filled" component={Link} href="/login">Login</Button>
+          <Button size="md" autoContrast variant="outline" component={Link} href="/register">Register</Button>
         </Flex>
       </Group>
     </>

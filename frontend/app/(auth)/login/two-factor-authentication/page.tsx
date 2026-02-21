@@ -8,6 +8,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import { AuthHeader } from "@/app/components/header/AuthHeader";
 import { useDisclosure } from "@mantine/hooks";
+import { cleanSearchParams } from "@/app/(auth)/login/utils";
+import { Footer } from "@/app/components/Footer";
 
 export default function TwoFactorAuth() {
     const router = useRouter();
@@ -22,14 +24,7 @@ export default function TwoFactorAuth() {
         }
     })
 
-    const createQueryString = useCallback(() => {
-        const params = new URLSearchParams(searchParams.toString())
-        params.delete("callbackUrl")
-        params.delete("login_required")
-        return params.toString()
-    },
-        [searchParams]
-    )
+    const createQueryString = useCallback(() => cleanSearchParams(searchParams.toString()), [searchParams])
 
     async function validate(values: { code: string }) {
         nprogress.start();
@@ -52,8 +47,6 @@ export default function TwoFactorAuth() {
         }
     }
 
-
-
     return (
         <>
             <AuthHeader button={{ name: "Sign up", link: "/register" }} />
@@ -74,18 +67,16 @@ export default function TwoFactorAuth() {
                                     <PinInput {...codeForm.getInputProps('code')} length={isCode ? 5 : 6} />
                                 </FocusTrap>
                                 <Button type="submit">Confirm</Button>
-
-
                             </Stack>
                         </form>
                         <Group justify="flex-end" align="flex-end" gap={2}>
-                            <Text size="xs" variant="transparent">Don't have a smatphone?</Text>
+                            <Text size="xs" variant="transparent">Don't have a smartphone?</Text>
                             <UnstyledButton onClick={toggle}><Text td="underline" size="xs">Use recovery code instead</Text></UnstyledButton>
                         </Group>
-
                     </Stack>
                 </Paper>
             </Container>
+            <Footer/>
         </>
     )
 }

@@ -7,6 +7,8 @@ import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { encryptRandomProfile } from "@/app/actions/crypto";
 import { createNewProfile } from "@/app/(auth)/utils";
 import { faker } from '@faker-js/faker';
+import { base64Image } from "@/app/components/utils";
+
 
 export const RandomProfile = (props: { fields?: string[], onSelect: (id: string) => void }) => {
 
@@ -59,7 +61,7 @@ export const RandomProfile = (props: { fields?: string[], onSelect: (id: string)
                                 w={64}
                                 h={64}
                                 name={user?.name?.first}
-                                src={user?.picture?.thumbnail.startsWith("http") ? user?.picture?.thumbnail : `data:image/jpeg;base64,${user?.picture?.thumbnail}`}
+                                src={user?.picture && base64Image(user?.picture?.thumbnail)}
                                 alt="Profile image"
                             />
                         </Stack>

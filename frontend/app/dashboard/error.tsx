@@ -21,7 +21,7 @@ export default function Error({
   return (
     <Stack pt={20} justify='center' align='center'>
       <Title>Oops...</Title>
-      <Image src={theme === "light" ? "/500-light.png" : "/500-dark.png"} />
+      <Image w="auto" src={theme === "light" ? "/500-light.png" : "/500-dark.png"} />
       <Text size="xl">Something went wrong, but we're working on it!</Text>
       <Button
         onClick={

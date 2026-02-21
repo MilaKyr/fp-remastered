@@ -150,7 +150,6 @@ const Navbar = (props: Props) => {
           links={[
             { label: 'My account', link: '/dashboard/settings/account', selected: 4 },
             { label: 'Security', link: '/dashboard/settings/security', selected: 5 },
-            // {label: 'Single-Sign On', link: '/dashboard/settings/sso', selected: 6},
           ]}
           buttonName='Settings'
           Icon={IconSettings}

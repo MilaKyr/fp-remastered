@@ -15,6 +15,7 @@ import { IconInfoTriangle } from "@tabler/icons-react";
 import { nprogress } from "@mantine/nprogress";
 import { useRouter } from "next/navigation";
 import { modals } from "@mantine/modals";
+import { base64Image } from "@/app/components/utils";
 
 export default function Account() {
     const router = useRouter();
@@ -114,26 +115,29 @@ export default function Account() {
     }
 
     const updatePersonal = async (values: { username: string, name: string, photo: string }) => {
-        if (values.username.length > 0) {
-            const decrypted = await encryptValue(values.username);
+        let originalValues = JSON.stringify(values);
+        let newValues = JSON.parse(originalValues);
+        if (newValues.username.length > 0) {
+            const decrypted = await encryptValue(newValues.username);
             if (decrypted) {
-                values.username = decrypted;
+                newValues.username = decrypted;
             }
         }
-        if (values.name.length > 0) {
-            const decrypted = await encryptValue(values.name);
+        if (newValues.name.length > 0) {
+            const decrypted = await encryptValue(newValues.name);
             if (decrypted) {
-                values.name = decrypted;
+                newValues.name = decrypted;
             }
         }
-        if (values.photo.length > 0) {
-            const decrypted = await encryptValue(values.photo);
+        if (newValues.photo.length > 0) {
+            const decrypted = await encryptValue(newValues);
             if (decrypted) {
-                values.photo = decrypted;
+                newValues.photo = decrypted;
             }
         }
+    
         try {
-            await updateUser(values);
+            await updateUser(newValues);
             notifications.show({
                 color: 'green',
                 title: 'Done!',
@@ -261,7 +265,7 @@ export default function Account() {
                                 <Avatar
                                     size={"lg"}
                                     name={getUserName(user!)}
-                                    src={`data:image/jpeg;base64,${avatar}`}
+                                    src={base64Image(avatar)}
                                 />
                                 <PhotoFieldSecondary setFile={acceptFile} form={form} />
                             </Group>
@@ -312,9 +316,6 @@ export default function Account() {
                     legend: { color: '#e03131' },
                 }}
             >
-
-
-
                 <Group justify="space-between">
                     <Button onClick={() => openDeleteAccountModal()} variant="filled" color="red">Delete account</Button>
                     <Button onClick={() => openDeleteConsentsModal()} variant="outline" color="red">Purge consents</Button>

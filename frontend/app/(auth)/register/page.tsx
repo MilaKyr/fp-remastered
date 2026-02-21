@@ -14,6 +14,8 @@ import {
   TextInput,
   Title,
   Stack,
+  Image,
+  Space,
 } from '@mantine/core';
 import * as crypto from 'node:crypto';
 import { useForm, isEmail, hasLength, matchesField } from '@mantine/form';
@@ -23,6 +25,10 @@ import zxcvbn from "zxcvbn";
 import { getMasterKeyHash, createEncryptedKey } from "@/app/actions/crypto";
 import { useThrottledCallback } from '@tanstack/react-pacer'
 import { PasswordStrength } from "@/app/components/password/PasswordStrength";
+import { nprogress } from "@mantine/nprogress";
+import { Footer } from "@/app/components/Footer";
+import { Header } from "@/app/components/header/Header";
+import Link from "next/link";
 
 
 export default function RegistrationForm() {
@@ -82,6 +88,7 @@ export default function RegistrationForm() {
       form.setErrors({ "password": "The password is breached! Create another one" });
       return;
     }
+    nprogress.start();
     const masterKeyHash = await getMasterKeyHash(values.password, values.email);
     const protectedSymmetricKey = await createEncryptedKey(values.password, values.email);
     const toSend = {
@@ -103,6 +110,7 @@ export default function RegistrationForm() {
       return;
     }
     setSuccess(true);
+    nprogress.complete();
   }
 
   const submitThrottler = useThrottledCallback(async (values:
@@ -186,8 +194,18 @@ export default function RegistrationForm() {
 
   return (
     <>
-      <AuthHeader button={{ name: "Log in", link: "/login" }} />
-      {!success ? (
+      <Header >
+        <Group align="center" justify="space-between">
+        <Link href="/" >
+          <Image
+            w="auto"
+            fit="contain"
+            src='/logoHorisontal-1.png' />
+        </Link>
+        <Button variant="filled" size="md" component={Link} href={"/login"}>Log in</Button>
+        </Group>
+      </Header>
+      {false ? (
         <Container size={420} my={40}>
           <Title ta="center" >
             Welcome to NoOne!
@@ -196,7 +214,7 @@ export default function RegistrationForm() {
             <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
               <TextInput
                 label="Email"
-                placeholder="you@mantine.dev"
+                placeholder="you@noone.click"
                 required
                 radius="md"
                 key={form.key('email')}
@@ -253,17 +271,31 @@ export default function RegistrationForm() {
         </Container>
       ) : (
 
-        <Stack align="center" justify="center" style={{ margin: 20 }}>
+        <Stack align="center" justify="center" px={64} py={120}>
+          <Stack align="flex-start" justify="flex-start">
 
-          <Group gap={10}>
-            <FaCheckCircle size={32} color={"green"} />
-            <Text size={"xl"}>A link to activate your account has been emailed to the address provided.</Text>
+          
+          <Group gap={80} align="center" justify="flex-start">
+            <Image
+              w="auto"
+              src={"/email_opened.png"}
+            />
+            <Stack gap={32}>
+              <Stack gap={24}>
+
+              
+              <Title>Activate Your Account</Title>
+              <Text>We’ve sent an activation link to {form.values.email} — please check your inbox (and spam folder, just in case!).</Text>
+              <Text>Click the link in the email to activate your NoOne account.</Text>
+              <Text><Text fw={700} component="span">Didn’t get the email?</Text> You might already have a NoOne account with this email.</Text>
+              <Text>Try <Text component="a" href={"/login"}>logging</Text> in to update your profile — or give it another go in a few minutes. Sometimes it’s just a small technical hiccup!</Text>
+            </Stack>
+            </Stack>
           </Group>
-
+          </Stack>
         </Stack>
-
-
       )}
+      <Footer fixed />
     </>
   )
 }

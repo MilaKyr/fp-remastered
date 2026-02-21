@@ -31,3 +31,10 @@ export function getUserName(user: DashboardUser): string {
   }
   return user.email;
 }
+
+export function base64Image(image: string): string {
+  if (image.startsWith("http") || image.startsWith("data:image")) {
+    return image;
+  }
+  return `data:image/png;base64,${image}`;
+}

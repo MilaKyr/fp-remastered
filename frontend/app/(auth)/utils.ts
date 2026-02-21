@@ -1,5 +1,4 @@
 import wretch from "wretch";
-import Cookies from "js-cookie";
 import { ApiProfile, UploadProfile } from "@/app/components/profiles/types";
 import { DashboardUser, ClientInfo } from "@/app/components/dashboard/types";
 
@@ -24,12 +23,14 @@ export interface ClientClaims {
   photo: ClaimStructure,
   gender: ClaimStructure,
   occupation: ClaimStructure,
+  phone: ClaimStructure,
   company: ClaimStructure,
   surname: ClaimStructure,
   email: ClaimStructure,
   username: ClaimStructure,
   date_of_birth: ClaimStructure,
   address: ClaimStructure,
+  title: ClaimStructure,
 }
 
 
@@ -121,8 +122,8 @@ const register = (email: string, username: string, password: string) => {
   return api.post({ email, username, password }, "/api/register/");
 };
 
-const login = (email: string, master_password_hash: string) => {
-  return api.post({ email: email, master_password_hash: master_password_hash }, "/api/login")
+const login = (email: string, master_password_hash: string, token?: string | null | undefined) => {
+  return api.post({ email: email, master_password_hash: master_password_hash, id_token: token }, "/api/login")
    .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -359,6 +360,10 @@ export async function deleteProfile(id: string): Promise<any> {
 
 export async function revokeConsent(id: string): Promise<any> {
   return api.delete(`/api/consent/${id}`);
+}
+
+export async function setNewExpirationDate(id: string, new_date: string) {
+  return api.patch({new_date}, `/api/consent/expiration/${id}`)
 }
 
 export async function updateSharedProfile(id: string): Promise<any> {

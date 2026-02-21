@@ -7,7 +7,7 @@ import {
 } from "@mantine/core";
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
 import { getClient, getMyProfiles, Client, newConsent, getOauthRedirect, UnauthorisedError, ResourceNotFoundError, ServerError, cancelConsent, logout } from "@/app/(auth)/utils";
-import { createSymmetricKey, decryptProfiles, encrypt } from "@/app/actions/crypto";
+import { createSymmetricKey, decryptProfiles, encrypt, encryptConsent } from "@/app/actions/crypto";
 import { ApiProfile } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useDisclosure, useForceUpdate, useViewportSize } from "@mantine/hooks";
@@ -108,123 +108,18 @@ export default function OAuth() {
             logout();
         }
         init();
-
     }, [])
 
     const cancel = async () => {
         const data: { redirect: string } = await cancelConsent(searchParams.toString());
-        window.location.href = data.redirect;
+        router.push(data.redirect);
     }
 
 
     const submitConsent = async () => {
-        if (client) {
-            let toSend = {
-                rp_id: client?.rp.id,
-                profile_id: selectedProfile?.id,
-            };
-            const binaryDerString = Buffer.from(client.rp.key, 'base64');
-            const key = await window.crypto.subtle.importKey(
-                "spki",
-                binaryDerString,
-                {
-                    name: "RSA-OAEP",
-                    hash: "SHA-256",
-                },
-                true,
-                ["encrypt", "wrapKey"],
-            );
-            let aeskey = await createSymmetricKey();
-            let encryptedAeskey = await window.crypto.subtle.wrapKey("raw", aeskey, key, { name: 'RSA-OAEP' });
-            const toAddKey = Buffer.from(encryptedAeskey).toString("base64");
-            let selectedScopes = [];
-            if (selectedProfile) {
-                if ((!client?.scopes.name.optional || selectedClaims.has("name")) && selectedProfile.name) {
-
-                    selectedScopes.push({
-                        scope_type_id: client?.scopes.name.id,
-                        scope_type: "name",
-                        value: await encrypt(selectedProfile.name.value, aeskey),
-                    });
-                }
-                if ((!client?.scopes.photo.optional || selectedClaims.has("photo")) && selectedProfile.photo) {
-                    selectedScopes.push({
-                        scope_type_id: client?.scopes.photo.id,
-                        scope_type: "photo",
-                        value: await encrypt(selectedProfile.photo.value, aeskey)
-                    });
-                }
-                if ((!client?.scopes.email.optional || selectedClaims.has("email")) && selectedProfile.email) {
-                    selectedScopes.push({
-                        scope_type_id: client?.scopes.email.id,
-                        scope_type: "email",
-                        value: await encrypt(selectedProfile.email.value, aeskey)
-                    });
-                }
-                if ((!client?.scopes.username.optional || selectedClaims.has("username")) && selectedProfile.username) {
-                    selectedScopes.push({
-                        scope_type_id: client?.scopes.username.id,
-                        scope_type: "username",
-                        value: await encrypt(selectedProfile.username.value, aeskey)
-                    });
-                }
-                if ((!client?.scopes.date_of_birth.optional || selectedClaims.has("date of birth")) && selectedProfile.date_of_birth) {
-                    selectedScopes.push({
-                        scope_type_id: client?.scopes.date_of_birth.id,
-                        scope_type: "date_of_birth",
-                        value: await encrypt(selectedProfile.date_of_birth.value, aeskey)
-                    });
-                }
-                if ((!client?.scopes.address.optional ||
-                    selectedClaims.has("address_country") ||
-                    selectedClaims.has("address_city") ||
-                    selectedClaims.has("address_street") ||
-                    selectedClaims.has("address_number")
-                ) && selectedProfile.address) {
-                    let address: {
-                        country: string | undefined;
-                        city: string | undefined;
-                        street: string | undefined;
-                        street_number: string | undefined;
-                    } = {
-                        country: undefined,
-                        city: undefined,
-                        street: undefined,
-                        street_number: undefined
-                    };
-                    if (selectedClaims.has("address_country") && selectedProfile.address.value.country) {
-                        let encryptedCountry = await encrypt(selectedProfile.address.value.country, aeskey);
-                        address.country = encryptedCountry;
-                    }
-                    if (selectedClaims.has("address_city") && selectedProfile.address.value.city) {
-                        let encryptedCity = await encrypt(selectedProfile.address.value.city, aeskey);
-                        address.city = encryptedCity;
-                    }
-                    if (selectedClaims.has("address_street") && selectedProfile.address.value.street) {
-                        let encryptedStreet = await encrypt(selectedProfile.address.value.street, aeskey);
-                        address.street = encryptedStreet;
-                    }
-
-                    if (selectedClaims.has("address_number") && selectedProfile.address.value.street_number) {
-                        let encryptedNumber = await encrypt(selectedProfile.address.value.street_number, aeskey);
-                        address.street_number = encryptedNumber;
-                    }
-
-                    if (address.country ||
-                        address.city ||
-                        address.street ||
-                        address.street_number
-                    ) {
-                        selectedScopes.push({
-                            scope_type_id: client?.scopes.address.id,
-                            scope_type: "address",
-                            value: JSON.stringify(address)
-                        });
-                    }
-                }
-            }
-            (toSend as any).scopes = selectedScopes;
-            (toSend as any).key = toAddKey;
+        if (client && selectedProfile) {
+            const toSend = await encryptConsent(client.rp.id, client.rp.key,
+                selectedProfile, client.scopes, selectedClaims);
             let authCode = await newConsent(toSend);
             if (authCode) {
                 await getRedirect();
@@ -243,7 +138,6 @@ export default function OAuth() {
         let out: string[] = [];
         if (client) {
             const fields = Object.keys(client?.scopes);
-
             fields.forEach((field) => {
                 if (field == "username") {
                     out.push("login");

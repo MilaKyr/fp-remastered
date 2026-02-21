@@ -1,13 +1,28 @@
 import crypto, { KeyObject } from "crypto";
 import hkdf from "js-crypto-hkdf";
 import { ApiProfile, UploadProfile, FormValues, ScopeIds } from "@/app/components/profiles/types";
-import { getScopeIds, SharedProfileAPI } from "@/app/(auth)/utils";
+import { ClientClaims, getScopeIds, SharedProfileAPI } from "@/app/(auth)/utils";
 import { DashboardUser } from "@/app/components/dashboard/types";
 import { RandomProfile } from "@/app/components/profiles/random";
 
+
+export interface ConsentClaim {
+    scope_type_id: number,
+    scope_type: string,
+    value: string,
+    original_value: string,
+}
+
+export interface newConsent {
+    rp_id: string;
+    profile_id: string;
+    key?: string;
+    scopes?: ConsentClaim[],
+}
+
 async function getMasterKey(password: string, email: string): Promise<Buffer<ArrayBuffer>> {
     return new Promise(function (resolve, reject) {
-        crypto.pbkdf2(password, email, 100000, 64, 'sha512', (err, derivedKey) => {
+        crypto.pbkdf2(password, email, 600000, 64, 'sha512', (err, derivedKey) => {
             if (err) reject(err);
             resolve(derivedKey)
         })
@@ -16,7 +31,7 @@ async function getMasterKey(password: string, email: string): Promise<Buffer<Arr
 
 async function hashMasterKey(key: Buffer<ArrayBuffer>, password: string): Promise<Buffer<ArrayBuffer>> {
     return new Promise(function (resolve, reject) {
-        crypto.pbkdf2(key, password, 100000, 64, 'sha256', (err, derivedKey) => {
+        crypto.pbkdf2(key, password, 600000, 64, 'sha256', (err, derivedKey) => {
             if (err) reject(err);
             resolve(derivedKey)
         })
@@ -114,7 +129,7 @@ export async function encryptValues(plaintexts: string[]): Promise<string[] | un
         const stretchedMasterKey = Buffer.from(storedStretchedMasterKey, "hex");
         let decryptedKey = await decryptSymmetricKey(stretchedMasterKey, userKey);
         let ciphertexts = [];
-        for (var i=0; i < plaintexts.length; i++) {
+        for (var i = 0; i < plaintexts.length; i++) {
             ciphertexts.push(
                 await encrypt(plaintexts[i], decryptedKey)
             )
@@ -221,7 +236,7 @@ export async function decryptSymmetricKey(
 }
 
 
-export async function decryptProfiles(profiles: ApiProfile[] ): Promise<ApiProfile [] | null> {
+export async function decryptProfiles(profiles: ApiProfile[]): Promise<ApiProfile[] | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
     if (storedStretchedMasterKey && userKey) {
@@ -274,24 +289,31 @@ export async function decryptSharedProfile(profile: SharedProfileAPI): Promise<S
 }
 
 async function decryptUser(user: DashboardUser, key: CryptoKey): Promise<DashboardUser> {
+    console.log!("here!", user.photo);
     if (user.name) {
         let decrypted = await decrypt(user.name, key);
         if (decrypted) {
             user.name = decrypted;
         }
+        console.log!("user.name!", user.name);
     }
     if (user.username) {
         let decrypted = await decrypt(user.username, key);
         if (decrypted) {
             user.username = decrypted;
         }
+        console.log!("user.username!", user.username);
     }
     if (user.photo) {
+        console.log!("decrypted.photo!");
         let decrypted = await decrypt(user.photo, key);
+        console.log!("decrypted.photo!", decrypted);
         if (decrypted) {
             user.photo = decrypted;
         }
+        console.log!("user.photo!", user.photo);
     }
+
     return user;
 }
 
@@ -406,7 +428,6 @@ export async function decryptProfileWithKey(profile: ApiProfile, key: CryptoKey)
 }
 
 export async function decryptSharedProfileWithKey(profile: SharedProfileAPI, key: CryptoKey): Promise<SharedProfileAPI> {
-
     if (profile.name) {
         let decrypted = await decrypt(profile.name.value, key);
         if (decrypted) {
@@ -530,11 +551,11 @@ function getProfileCategory(category: string, other: string): string | { Other: 
 
 export async function getScopeInformation(): Promise<ScopeIds> {
     let storedScopes = localStorage.getItem("scopeIds");
-    if (storedScopes === null) { 
+    if (storedScopes === null) {
         let scopes = await getScopeIds();
         localStorage.setItem("scopeIds", JSON.stringify(scopes));
         return scopes;
-    } 
+    }
     return JSON.parse(storedScopes);
 }
 
@@ -548,7 +569,6 @@ export async function encryptProfile(values: FormValues, profileImg: File | null
             "category": getProfileCategory(values.category, values.categoryOther),
             "details": []
         };
-
         if (values.gender && values.gender.length > 0) {
             let encryptedGender = await encrypt(values.gender, decryptedKey);
             profile.details.push(
@@ -756,46 +776,227 @@ export async function encryptRandomProfile(values: RandomProfile): Promise<Uploa
         };
         if (values.location) {
             let address: {
-            country: string | undefined;
-            city: string | undefined;
-            street: string | undefined;
-            street_number: string | undefined;
-        } = {
-            country: undefined,
-            city: undefined,
-            street: undefined,
-            street_number: undefined
-        };
-        if (values.location.country) {
-            let encryptedCountry = await encrypt(values.location.country, decryptedKey);
-            address.country = encryptedCountry;
-        }
-        if (values.location.city) {
-            let encryptedCity = await encrypt(values.location.city, decryptedKey);
-            address.city = encryptedCity;
-        }
-        if (values.location.street.name ) {
-            let encryptedStreet = await encrypt(values.location.street.name, decryptedKey);
-            address.street = encryptedStreet;
+                country: string | undefined;
+                city: string | undefined;
+                street: string | undefined;
+                street_number: string | undefined;
+            } = {
+                country: undefined,
+                city: undefined,
+                street: undefined,
+                street_number: undefined
+            };
+            if (values.location.country) {
+                let encryptedCountry = await encrypt(values.location.country, decryptedKey);
+                address.country = encryptedCountry;
+            }
+            if (values.location.city) {
+                let encryptedCity = await encrypt(values.location.city, decryptedKey);
+                address.city = encryptedCity;
+            }
+            if (values.location.street.name) {
+                let encryptedStreet = await encrypt(values.location.street.name, decryptedKey);
+                address.street = encryptedStreet;
+            }
+
+            if (values.location.street.number) {
+                let encryptedNumber = await encrypt(values.location.street.number.toString(), decryptedKey);
+                address.street_number = encryptedNumber;
+            }
+
+            if (address.country ||
+                address.city ||
+                address.street ||
+                address.street_number
+            ) {
+                profile.details.push(
+                    { "id": scopes.address, "value": JSON.stringify(address) }
+                )
+            }
         }
 
-        if (values.location.street.number) {
-            let encryptedNumber = await encrypt(values.location.street.number.toString(), decryptedKey);
-            address.street_number = encryptedNumber;
-        }
-
-        if (address.country ||
-            address.city ||
-            address.street ||
-            address.street_number
-        ) {
-            profile.details.push(
-                { "id": scopes.address, "value": JSON.stringify(address) }
-            )
-        }
-        }
-        
         return profile;
     }
     return null;
+}
+
+
+
+export async function encryptConsent(
+    rpId: string,
+    clientKey: string,
+    selectedProfile: ApiProfile, 
+    scopes: ClientClaims,
+    selectedClaims: Set<string>,
+    
+): Promise<newConsent> {
+    let decryptedKey = await decryptKeyFromStorage();
+    let toSend: newConsent = {
+        rp_id: rpId,
+        profile_id: selectedProfile.id,
+    };
+    const binaryDerString = Buffer.from(clientKey, 'base64');
+    const key = await window.crypto.subtle.importKey(
+        "spki",
+        binaryDerString,
+        {
+            name: "RSA-OAEP",
+            hash: "SHA-256",
+        },
+        true,
+        ["encrypt", "wrapKey"],
+    );
+    let aeskey = await createSymmetricKey();
+    let encryptedAeskey = await window.crypto.subtle.wrapKey("raw", aeskey, key, { name: 'RSA-OAEP' });
+    const toAddKey = Buffer.from(encryptedAeskey).toString("base64");
+    let selectedScopes = [];
+    if (selectedProfile && decryptedKey) {
+        if ((!scopes.name.optional || selectedClaims.has("name")) && selectedProfile.name) {
+
+            selectedScopes.push({
+                scope_type_id: scopes.name.id,
+                scope_type: "name",
+                value: await encrypt(selectedProfile.name.value, aeskey),
+                original_value: await encrypt(selectedProfile.name.value, decryptedKey)
+            });
+        }
+        if ((!scopes.photo.optional || selectedClaims.has("photo")) && selectedProfile.photo) {
+            selectedScopes.push({
+                scope_type_id: scopes.photo.id,
+                scope_type: "photo",
+                value: await encrypt(selectedProfile.photo.value, aeskey),
+                original_value: await encrypt(selectedProfile.photo.value, decryptedKey)
+            });
+        }
+        if ((!scopes.email.optional || selectedClaims.has("email")) && selectedProfile.email) {
+            selectedScopes.push({
+                scope_type_id: scopes.email.id,
+                scope_type: "email",
+                value: await encrypt(selectedProfile.email.value, aeskey),
+                original_value: await encrypt(selectedProfile.email.value, decryptedKey)
+            });
+        }
+        if ((!scopes.phone.optional || selectedClaims.has("phone")) && selectedProfile.phone) {
+            selectedScopes.push({
+                scope_type_id: scopes.phone.id,
+                scope_type: "phone",
+                value: await encrypt(selectedProfile.phone.value, aeskey),
+                original_value: await encrypt(selectedProfile.phone.value, decryptedKey)
+            });
+        }
+        if ((!scopes.title.optional || selectedClaims.has("title")) && selectedProfile.title) {
+            selectedScopes.push({
+                scope_type_id: scopes.title.id,
+                scope_type: "title",
+                value: await encrypt(selectedProfile.title.value, aeskey),
+                original_value: await encrypt(selectedProfile.title.value, decryptedKey)
+            });
+        }
+        if ((!scopes.username.optional || selectedClaims.has("username")) && selectedProfile.username) {
+            selectedScopes.push({
+                scope_type_id: scopes.username.id,
+                scope_type: "username",
+                value: await encrypt(selectedProfile.username.value, aeskey),
+                original_value: await encrypt(selectedProfile.username.value, decryptedKey)
+            });
+        }
+        if ((!scopes.occupation.optional || selectedClaims.has("occupation")) && selectedProfile.occupation) {
+            selectedScopes.push({
+                scope_type_id: scopes.occupation.id,
+                scope_type: "occupation",
+                value: await encrypt(selectedProfile.occupation.value, aeskey),
+                original_value: await encrypt(selectedProfile.occupation.value, decryptedKey)
+            });
+        }
+        if ((!scopes.company.optional || selectedClaims.has("company")) && selectedProfile.company) {
+            selectedScopes.push({
+                scope_type_id: scopes.company.id,
+                scope_type: "company",
+                value: await encrypt(selectedProfile.company.value, aeskey),
+                original_value: await encrypt(selectedProfile.company.value, decryptedKey)
+            });
+        }
+        if ((!scopes.surname.optional || selectedClaims.has("surname")) && selectedProfile.surname) {
+            selectedScopes.push({
+                scope_type_id: scopes.surname.id,
+                scope_type: "surname",
+                value: await encrypt(selectedProfile.surname.value, aeskey),
+                original_value: await encrypt(selectedProfile.surname.value, decryptedKey)
+            });
+        }
+        if ((!scopes.date_of_birth.optional || selectedClaims.has("date of birth")) && selectedProfile.date_of_birth) {
+            selectedScopes.push({
+                scope_type_id: scopes.date_of_birth.id,
+                scope_type: "date_of_birth",
+                value: await encrypt(selectedProfile.date_of_birth.value, aeskey),
+                original_value: await encrypt(selectedProfile.date_of_birth.value, decryptedKey)
+            });
+        }
+        if ((!scopes.address.optional ||
+            selectedClaims.has("address_country") ||
+            selectedClaims.has("address_city") ||
+            selectedClaims.has("address_street") ||
+            selectedClaims.has("address_number")
+        ) && selectedProfile.address) {
+            let originalAddress: {
+                country: string | undefined;
+                city: string | undefined;
+                street: string | undefined;
+                street_number: string | undefined;
+            } = {
+                country: undefined,
+                city: undefined,
+                street: undefined,
+                street_number: undefined
+            };
+            let address: {
+                country: string | undefined;
+                city: string | undefined;
+                street: string | undefined;
+                street_number: string | undefined;
+            } = {
+                country: undefined,
+                city: undefined,
+                street: undefined,
+                street_number: undefined
+            };
+            if (selectedClaims.has("address_country") && selectedProfile.address.value.country) {
+                let encryptedCountry = await encrypt(selectedProfile.address.value.country, aeskey);
+                address.country = encryptedCountry;
+                originalAddress.country = await encrypt(selectedProfile.address.value.country, decryptedKey);
+            }
+            if (selectedClaims.has("address_city") && selectedProfile.address.value.city) {
+                let encryptedCity = await encrypt(selectedProfile.address.value.city, aeskey);
+                address.city = encryptedCity;
+                originalAddress.city = await encrypt(selectedProfile.address.value.city, decryptedKey);
+            }
+            if (selectedClaims.has("address_street") && selectedProfile.address.value.street) {
+                let encryptedStreet = await encrypt(selectedProfile.address.value.street, aeskey);
+                address.street = encryptedStreet;
+                originalAddress.street = await encrypt(selectedProfile.address.value.street, decryptedKey);
+            }
+
+            if (selectedClaims.has("address_number") && selectedProfile.address.value.street_number) {
+                let encryptedNumber = await encrypt(selectedProfile.address.value.street_number, aeskey);
+                address.street_number = encryptedNumber;
+                originalAddress.street_number = await encrypt(selectedProfile.address.value.street_number, decryptedKey);
+            }
+
+            if (address.country ||
+                address.city ||
+                address.street ||
+                address.street_number
+            ) {
+                selectedScopes.push({
+                    scope_type_id: scopes.address.id,
+                    scope_type: "address",
+                    value: JSON.stringify(address),
+                    original_value: JSON.stringify(originalAddress)
+                });
+            }
+        }
+    }
+    (toSend as newConsent).scopes = selectedScopes;
+    (toSend as newConsent).key = toAddKey;
+    return toSend;
 }

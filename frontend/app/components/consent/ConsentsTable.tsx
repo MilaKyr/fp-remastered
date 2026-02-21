@@ -2,24 +2,20 @@
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import {
-    Text, Table, Avatar, Group, Button, Center, UnstyledButton, ActionIcon,
+    Text, Table, Avatar, Group, Button, Center, UnstyledButton,
     LoadingOverlay,
     Stack,
     Title
 } from "@mantine/core";
-import { IconBan, IconCancel, IconCheck, IconChevronDown, IconChevronUp, IconEdit, IconSelector, IconX } from "@tabler/icons-react";
+import { IconBan, IconCheck, IconChevronDown, IconChevronUp, IconSelector, IconX } from "@tabler/icons-react";
 import { ConsentAPI, getConsents, ResourceNotFoundError, revokeConsent, ServerError, UnauthorisedError } from "@/app/(auth)/utils";
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DangerAction, DangerButton } from "../buttons/DangerButton";
 import { nprogress } from "@mantine/nprogress";
+import { base64Image } from "@/app/components/utils";
+import { modals } from "@mantine/modals";
 dayjs.extend(relativeTime);
-
-interface RevokeConsent {
-    id: string;
-    index: number;
-}
 
 interface ThProps {
     children: React.ReactNode;
@@ -59,8 +55,9 @@ function sortData(
             if (sortBy === 'createdAt' || sortBy === 'expiresAt') {
                 return new Date(b[sortBy]).valueOf() - new Date(a[sortBy]).valueOf();
             }
+
             if (sortBy === "rp") {
-                return (a[sortBy].name).localeCompare(b[sortBy].name);
+                return (b[sortBy].name).localeCompare(a[sortBy].name);
             }
             return b[sortBy]!.localeCompare(a[sortBy]!);
         }
@@ -70,7 +67,6 @@ function sortData(
         if (sortBy === "rp") {
             return (a[sortBy].name).localeCompare(b[sortBy].name);
         }
-        a 
         return a[sortBy]!.localeCompare(b[sortBy]!);
     });
 
@@ -83,7 +79,6 @@ export default function ConsentsTable() {
     const router = useRouter();
     const [consents, setConsents] = React.useState<ConsentAPI[]>([]);
     const [sortedData, setSortedData] = React.useState<ConsentAPI[]>([]);
-    const selected = React.useRef<RevokeConsent | undefined>(null);
     const [sortBy, setSortBy] = React.useState<keyof ConsentAPI | null>(null);
     const [reverseSortDirection, setReverseSortDirection] = React.useState(false);
     const [isLoading, setLoading] = React.useState(true);
@@ -113,17 +108,11 @@ export default function ConsentsTable() {
         nprogress.complete();
     }, [])
 
-    const select = (index: number, id: string) => {
-        selected.current = { id, index };
-        open();
-    }
 
-    const revoke = async () => {
+    const revoke = async (consentId: string) => {
         nprogress.start();
-        if (selected.current) {
-            await revokeConsent(selected.current.id);
-            init();
-        }
+        await revokeConsent(consentId);
+        init();
         nprogress.complete();
     }
 
@@ -132,18 +121,41 @@ export default function ConsentsTable() {
             const reversed = field === sortBy ? !reverseSortDirection : false;
             setReverseSortDirection(reversed);
             setSortBy(field);
-            setSortedData(sortData(consents, { sortBy: field, reversed }));
+            setSortedData([...sortData(consents, { sortBy: field, reversed })]);
         }
 
     };
 
-    const rows = sortedData.map((consent, index) => (
+    const openRevokeConsentModal = (consentId: string, rpName: string) =>
+        modals.openConfirmModal({
+            title: 'Revoke consent',
+            centered: true,
+            children: (
+                <Text size="sm">
+                    Are you sure you want to delete your consent? You'll no longer be able to login on {rpName} using current profile.
+                </Text>
+            ),
+            labels: { confirm: 'Delete my consent', cancel: "No, don't delete it" },
+            confirmProps: { color: 'red' },
+            onConfirm: async () => {
+                nprogress.start();
+                try {
+                    await revoke(consentId);
+                } finally {
+                    await init();
+                }
+                await init();
+                nprogress.complete();
+            },
+        });
+
+    const rows = sortedData.map((consent) => (
         <Table.Tr key={consent.id}>
             <Table.Td>
                 <UnstyledButton component={Link} href={`/dashboard/consent/${consent.id}`}>
                     <Group><Avatar
                         name={consent.rp.name}
-                        src={`data:image/jpeg;base64,${consent.rp.logo}`} />
+                        src={base64Image(consent.rp.logo)} />
                         <Text>{consent.rp.name}</Text>
                     </Group>
                 </UnstyledButton>
@@ -154,42 +166,21 @@ export default function ConsentsTable() {
                     consent.status == 'Denied' ? <IconBan size={18} color={"red"} /> : <IconX size={18} color={"red"} />}<Text size={'sm'}>{consent.status}</Text></Group>
             </Table.Td>
             <Table.Td>{
-                consent.expiresAt ? dayjs(consent.expiresAt).from(dayjs('2026-01-26')) : ''}</Table.Td>
+                consent.expiresAt && consent.status == 'Accepted' ? dayjs(consent.expiresAt).from(dayjs()) : ''}</Table.Td>
             <Table.Td>
 
-                {consent.status === 'Accepected' ? (
+                {consent.status === 'Accepted' ? (
                     <>
                         <Group visibleFrom="sm">
                             <Button
                                 component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>
                                 Edit </Button>
 
-                            <DangerButton
-                                modalButtonLabel="I want to revoke"
-                                description="If you revoke it, you would need to authorise yourselfe some other way!"
-                                modalTitle=""
-                                onClick={revoke}
-                                buttonLabel="Revoke"
-                            />
-                        </Group>
-
-                        <Group hiddenFrom="sm">
-                            <ActionIcon
-                                component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>
-                                <IconEdit /> </ActionIcon>
-
-
-                            <DangerAction
-                                modalButtonLabel="I want to revoke"
-                                description="If you revoke it, you would need to authorise yourself some other way!"
-                                modalTitle=""
-                                onClick={() => select(index, consent.id)}
-                                buttonLabel="Revoke"
-                                Icon={<IconCancel />}
-                            />
+                            <Button onClick={() => openRevokeConsentModal(consent.id, consent.rp.name)} variant="outline" color="red">Revoke consent</Button>
                         </Group>
                     </>
-                ) : null}
+                ) : <Button component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View</Button>
+                }
 
             </Table.Td>
         </Table.Tr>

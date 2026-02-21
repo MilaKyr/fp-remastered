@@ -23,12 +23,9 @@ import { createNewProfile, getProfile, updateProfile } from "@/app/(auth)/utils"
 import { FormValues } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useRouter } from "next/navigation";
+import { base64Image } from "@/app/components/utils";
 
-
-const DEFAULT_IMG = "/f57784d1-8437-4934-9766-cabdb709df23.jpg";
 const titles = ['Mrs.', 'Mr.', 'Ms.', 'Dr.', 'Madam', 'Prof.'];
-
-
 
 export function ProfileForm(props: {
   id?: string,
@@ -36,10 +33,11 @@ export function ProfileForm(props: {
   buttons: React.ReactElement,
   onSelect?: (id: string) => void
 }) {
+  const id = Math.floor(Math.random() * (11-1) + 1);
   const router = useRouter();
   const { data: categories, error, isLoading: loadingCategories } = useSWR("/api/config/profile_categories", fetcher);
   const [countries, setCountries] = React.useState<string[]>();
-  const [profileImgShow, setProfileImgShow] = React.useState<string>(DEFAULT_IMG);
+  const [profileImgShow, setProfileImgShow] = React.useState<string>('');
   const [profileImgDefault, setProfileImgDefault] = React.useState<boolean>(true);
   const [profileImg, setProfileImg] = React.useState<File>();
   const [defaultImg, seDefaultImg] = React.useState<{ file: File, url: string }>();
@@ -57,13 +55,17 @@ export function ProfileForm(props: {
         countries_.push(country.name.common);
       });
       setCountries(countries_);
+      initImg();
     }
 
     async function initImg() {
-      let blob = await fetch(DEFAULT_IMG).then(r => r.blob());
+
+      const img = `/profile/${id}.png`;
+      let blob = await fetch(img).then(r => r.blob());
       const file = new File([blob], "default_image");
       setProfileImg(file);
-      seDefaultImg({ file: file, url: DEFAULT_IMG });
+      seDefaultImg({ file: file, url: img });
+      setProfileImgShow(img);
       setLoading(false);
     }
 
@@ -90,7 +92,7 @@ export function ProfileForm(props: {
           company: decrypted.company?.value || '',
         });
         if (decrypted.photo) {
-          const base64Response = await fetch(`data:image/jpeg;base64,${decrypted.photo.value}`);
+          const base64Response = await fetch(base64Image(decrypted.photo.value));
           const blob = await base64Response.blob();
           var file = new File([blob], "photo");
           setProfileImg(file);

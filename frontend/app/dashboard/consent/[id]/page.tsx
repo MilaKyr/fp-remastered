@@ -20,12 +20,13 @@ import { DatePicker } from '@mantine/dates';
 import { AreaChart } from '@mantine/charts';
 import InfoIcon from "@/app/components/InfoIcon";
 import { useForm } from "@mantine/form";
-import { Client, ConsentDetailAPI, deleteSharedClaims, getClient, getConsent, ResourceNotFoundError, revokeConsent, ServerError, UnauthorisedError } from "@/app/(auth)/utils";
+import { Client, ConsentDetailAPI, deleteSharedClaims, getClient, getConsent, ResourceNotFoundError, revokeConsent, ServerError, setNewExpirationDate, UnauthorisedError } from "@/app/(auth)/utils";
 import { decryptSharedProfile } from "@/app/actions/crypto";
 import { ShowData, ShowPrevData } from "@/app/components/consent/ShowData";
 import { modals } from "@mantine/modals";
 import { nprogress } from "@mantine/nprogress";
 import Link from "next/link";
+import { base64Image } from "@/app/components/utils";
 dayjs.extend(relativeTime);
 
 
@@ -43,6 +44,7 @@ export default function ConsentPage() {
     async function init() {
         try {
             let consent = await getConsent(consentId);
+            console.log("consent.originalProfile", consent.originalProfile);
             const decrypted = await decryptSharedProfile(consent.originalProfile);
             if (decrypted) {
                 consent.originalProfile = decrypted;
@@ -144,6 +146,10 @@ export default function ConsentPage() {
             let removeAddressFields = submitAddress(addressForm.values);
             try {
                 await deleteSharedClaims(consentId, revokedScopes, removeAddressFields);
+                if (form.values.expire_at.length > 0) {
+                    dayjs(consent.expiresAt)
+                    await setNewExpirationDate(consentId, form.values.expire_at);
+                }
 
             } catch (err) {
             }
@@ -181,7 +187,7 @@ export default function ConsentPage() {
         <>
             <form onSubmit={form.onSubmit(submit)}>
                 <Group justify="space-between" align="center">
-                    <Group align="center" gap={5}><Avatar src={`data:image/jpeg;base64,${consent?.rp.logo}`} /><Title>{consent?.rp.name}</Title></Group>
+                    <Group align="center" gap={5}><Avatar src={consent && consent.rp.logo && base64Image(consent?.rp.logo)} /><Title>{consent?.rp.name}</Title></Group>
                     <Badge size="md" defaultChecked color={consent?.status === "Accepted" ? "#40c057" : "#868e96"}>{consent?.status === "Accepted" ? "Active" : "Revoked"}</Badge>
                 </Group>
                 <Divider my={20} />
@@ -193,12 +199,14 @@ export default function ConsentPage() {
                             <Stack gap={6}>
                                 <Group>
                                     <IconClock size={16} />
-                                    <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs('2026-01-26')) : ''}</Text>
+                                    <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                 </Group>
                                 <Group gap={2} w="100%" justify="flex-start" align="flex-start">
 
                                     <DatePicker
                                         minDate={dayjs().add(1, "day").toString()}
+                                        defaultValue={new Date(consent?.expiresAt)}
+                                        defaultDate={new Date(consent?.expiresAt)}
                                         key={form.key('expire_at')}
                                         {...form.getInputProps('expire_at')}
                                     />
@@ -207,11 +215,11 @@ export default function ConsentPage() {
                                     </ActionIcon>
                                 </Group>
                             </Stack>
-                        ) : (
+                        ) : consent?.expiresAt && (
                             <Group gap={0}>
                                 <Group>
                                     <IconClock size={16} />
-                                    <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs('2026-01-26')) : ''}</Text>
+                                    <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                 </Group>
                                 <Group gap={0} justify="flex-start">
                                     <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>

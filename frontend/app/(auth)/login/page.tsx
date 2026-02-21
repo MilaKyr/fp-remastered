@@ -13,6 +13,7 @@ import {
   Title,
   Avatar,
   Stack,
+  Image,
 } from '@mantine/core';
 import { useForm, isEmail } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
@@ -22,6 +23,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AuthActions, getClientBasic } from "@/app/(auth)/utils";
 import { ClientInfo } from "@/app/components/dashboard/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
+import { cleanSearchParams } from "@/app/(auth)/login/utils";
+import { Footer } from "@/app/components/Footer";
+import { Header } from "@/app/components/header/Header";
+import Link from "next/link";
 
 
 export default function LoginForm() {
@@ -48,14 +53,7 @@ export default function LoginForm() {
 
   }, [])
 
-  const createQueryString = useCallback(() => {
-    const params = new URLSearchParams(searchParams.toString())
-    params.delete("callbackUrl")
-    params.delete("login_required")
-    return params.toString()
-  },
-    [searchParams]
-  )
+  const createQueryString = useCallback(() => cleanSearchParams(searchParams.toString()), [searchParams])
 
   const form = useForm({
     mode: "controlled",
@@ -71,7 +69,11 @@ export default function LoginForm() {
 
   const handleSubmit = async (values: { email: string, password: string; remember: boolean }) => {
     const masterKeyHash = await getMasterKeyHash(values.password, values.email);
-    login(values.email, masterKeyHash)
+    let token: string | null | undefined;
+    if (searchParams.has("token")) {
+      token = searchParams.get("token");
+    }
+    login(values.email, masterKeyHash, token)
       .json(async (user) => {
         const stretched = await getStretchedhMasterKey(values.password, values.email);
         localStorage.setItem("stretchedMasterKey", Buffer.from(stretched).toString("hex"));
@@ -128,7 +130,19 @@ export default function LoginForm() {
 
   return (
     <>
-      {!client && <AuthHeader button={{ name: "Sign up", link: "/register" }} />}
+      {!client && (
+        <Header >
+          <Group align="center" justify="space-between">
+          <Link href="/" >
+            <Image
+              w="auto"
+              fit="contain"
+              src='/logoHorisontal-1.png' />
+          </Link>
+          <Button variant="filled" size="md" component={Link} href={"/register"}>Sign up</Button>
+          </Group>
+        </Header>
+      )}
       <Container size={420} my={40}>
         {client ? (
           <Stack justify="center" align="center" gap={4}>
@@ -138,16 +152,13 @@ export default function LoginForm() {
           </Stack>) : (
           <Title ta="center">Welcome back to No1!</Title>
         )}
-
-
-
         <form onSubmit={form.onSubmit(submitThrottler)}>
           <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
             <>
               <TextInput
                 withAsterisk
                 label="Email"
-                placeholder="you@mantine.dev"
+                placeholder="you@noone.click"
                 required
                 key={form.key('email')}
                 {...form.getInputProps('email')}
@@ -175,11 +186,9 @@ export default function LoginForm() {
                 type={"submit"}>
                 Log in
               </Button></>
-
-
-
           </Paper>
         </form>
+        <Footer fixed />
       </Container>
     </>
   )

@@ -8,7 +8,7 @@ import {
 import dayjs from "dayjs";
 import React from "react";
 import { SharedCompany } from "@/app/components/profiles/types";
-
+import { base64Image } from "@/app/components/utils";
 
 interface Props {
     id: string;
@@ -50,7 +50,7 @@ export const ProfilePreview = (props: Props) => {
         mt={5}
         ml={5}
         size={"xl"}
-        src={(props.photo && props.photo.startsWith("http")) ? props.photo : `data:image/jpeg;base64,${props.photo}`}
+        src={props.photo && base64Image(props.photo)}
         alt="No image"
         ></Avatar>
     )
@@ -183,7 +183,7 @@ export const ProfilePreview = (props: Props) => {
                         <Avatar.Group spacing="sm">
                         { props.sharedWith && props.sharedWith.map((rp) => (
                              <Tooltip key={rp.name} label={rp.name} withArrow>
-                                 <Avatar src={`data:image/jpeg;base64,${rp.logo}`} radius="xl" />
+                                 <Avatar bga={"white"} src={`${rp.logo}`} radius="xl" />
                              </Tooltip>
                         ))}
                     </Avatar.Group>

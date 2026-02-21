@@ -1,4 +1,5 @@
 import { Avatar, Flex, Stack, Image, Title } from "@mantine/core"
+import { base64Image } from "@/app/components/utils"
 
 export const ConsentHeader = (props: { clientLogo: string, clientName: string }) => (
     <Stack justify="center" align="center" style={{ margin: 20 }}>
@@ -17,7 +18,7 @@ export const ConsentHeader = (props: { clientLogo: string, clientName: string })
             <Avatar
                 h={150}
                 w={150}
-                src={`data:image/png;base64,${props.clientLogo}`}
+                src={base64Image(props.clientLogo)}
             />
         </Flex>
         <Title>Allow access for {props.clientName} </Title>

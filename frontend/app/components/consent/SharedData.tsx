@@ -3,6 +3,7 @@ import { ApiProfile } from "@/app/components/profiles/types";
 import { ClaimStructure, ClientClaims, SharedProfileAPI } from "@/app/(auth)/utils";
 import React from "react";
 import { UseFormReturnType } from "@mantine/form";
+import { base64Image } from "@/app/components/utils";
 
 export const SharedClaims = (props: {
     addressForm: UseFormReturnType<any>,
@@ -88,7 +89,7 @@ export const SharedClaims = (props: {
                         name="Photo"
                         checked={props.selectedClaims.has("photo") && props.selectedProfile?.photo !== undefined}
                         disabled={props.selectedProfile?.photo === undefined}
-                        ProfileValue={props.selectedProfile && <Avatar src={props.selectedProfile?.photo?.value.startsWith("http") ? props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} />}
+                        ProfileValue={props.selectedProfile && props.selectedProfile.photo && <Avatar src={base64Image(props.selectedProfile?.photo?.value)} />}
                     />
 
                     <Row

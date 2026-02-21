@@ -14,7 +14,6 @@ export default function Home() {
   const router = useRouter();
   const [userData, setUserData] = React.useState<DashboardType | undefined>();
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
-
   React.useEffect(() => {
     async function init() {
       try {

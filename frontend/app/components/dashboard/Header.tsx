@@ -7,12 +7,11 @@ const Header = () => {
 
   return (
     <AppShell.Header
-      style={{ backgroundColor: '#191919', paddingLeft: 10 }}>
-      <Container size="lg">
-        <Group justify="space-between">
+    px={128}
+    style={{ backgroundColor: '#191919',}}>
+        <Group align="center" justify="space-between">
           <Link href={`/`} >
             <Image
-              height={75}
               w="auto"
               fit="contain"
               src='/logoHorisontal-1.png' />
@@ -26,8 +25,6 @@ const Header = () => {
             {colorScheme === 'light' ? <IconSun stroke={1.5} /> : <IconMoon stroke={1.5} />}
           </ActionIcon>
         </Group>
-      </Container>
-
     </AppShell.Header>
   )
 };
