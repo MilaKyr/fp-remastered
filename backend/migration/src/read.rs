@@ -7,7 +7,7 @@ use std::path::{PathBuf};
 use serde::Deserialize;
 
 use uuid::Uuid;
-use entity::sea_orm_active_enums::{ScopeType, OidcAuthMethod, ConsentStatus};
+use entity::sea_orm_active_enums::{ScopeType, OidcAuthMethod, ConsentStatus, VerificationStatus};
 use crate::errors::SeedingError;
 
 use argon2::{
@@ -25,7 +25,7 @@ pub struct RpClaim {
 #[derive(Deserialize, Debug)]
 pub struct RP {
     pub name: String,
-    pub status: String,
+    pub status: VerificationStatus,
     pub logo_name: String,
     pub auth_method: OidcAuthMethod,
     pub contact_email: String,

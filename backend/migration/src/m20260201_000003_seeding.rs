@@ -48,7 +48,7 @@ impl MigrationTrait for Migration {
             let id = Uuid::new_v4();
             rp_ids.insert(rp.name.clone(), id.clone());
             let (_, public_key_pem) = generate_rsa_keypair_pem(2048).expect("Failed to generate rsa keypair");
-            let status_id = if rp.status == "accepted".to_string() { accepted.id } else {in_review.id};
+            let status_id = if rp.status == entity::sea_orm_active_enums::VerificationStatus::Accepted { accepted.id } else {in_review.id};
 
             let logo = to_base64(Path::new(
                 &current_dir.join("migration/data").join(&format!("rp_logos/{}", rp.logo_name))).to_str().unwrap());

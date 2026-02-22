@@ -7,7 +7,7 @@
 	  "auth_method": "PrivateKeyJwt",
 	  "contact_email": "contact@overly.com",
 	  "secret": "r6ikXMOwZvk1lGLtuAH6K4NqEaMzHvQx",
-	  "public_key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl/9Tbwg+shhU1X1sFBdNEtcklNQXPvYX6wCVGKxstDf8DxcpUsx00yw/a0QZ0jU1WA75mIJqOKZr+mm3IJAY912AXlcnoY5efOpbt2FxrvXgfMkvce1ngxnSgi5dHspA4vmFYPY59+j/AeqnJQMTvtALWfd29neqtSaVmQ1Yrw1R4k3uyZ58zDzUFnG/sDO8XTnMO5ZwZsOIkzPtNK7DMZywVqpSDe6Uc4s9W+kSws2IGrXvTOOC427uqEiwED8VCD3ojzlcwq/fRj49CjMCAMxMiBfbzsyCSgobm8DgrR4miQh+gerqgXJd3YfSDo9n+t6Jk9Hj/SRgEYK+UK8WUQIDAQAB",
+	  "public_key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn/X0Mv2iO+JqfUWWCbKjvS4v9T+rDcrDDC6NtagCFPyaNT1LywRsyNGuM7I8MeuzTrOkwsBeXi15nYbvz3Hvic7t2rNkN+APkJQbyb54Oubj1pjd1PtuZXoZZT/BzxwnrnWmbPoMi/NjeSdMKqnrnrnlxeVGONE74/e/7rgugSe9VS6eU2d96d0n79GE6uu7YzKb6xQJntjHJcrgV2ZBB9wrtqiXDFxvFs0Pzyq43Jpm/wweI49TbdAvK3gaIE92FE0awId7DoNKLAD5FgQG2mhlThX2iIvP+ho/vNiixOmfTGPtb9BL0JBTl682p5nIGBzYnXC2KZUR+o085WmhYwIDAQAB",
 	  "documents": [
 		"service_description_example.pdf"
 	  ],
@@ -39,7 +39,7 @@
 	  "auth_method": "ClientSecretJwt",
 	  "contact_email": "contact@sharpview.com",
 	  "secret": "NltfC7umhwKgOUPoS7IUb4dawNID9KSz",
-	  "public_key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8tVmvoemKsGHuVd/NyxJIG6cKEas1PnZGfPruN4Cf0DdqkNh8iFJR44bK09LpIZhvWv9f3uzLtoSLl6aQ/Jt66dNofXNv/3Tm1B3yAucbNyhVv6LUow+wgBmvj2yVav9N7EePboafVA7lTXSYeWAXN1wHP6Bz9VTDKum6mAxopwkl0g5Z99uR4uDZ3e0lqomzSTbuBR0et6yKaz8qPAxdByN9qU5XROaILl0CqV/sFH+KgjxhOYHnll9/7nZ3Xjl95LG7G9LbsaKaTBAR7dyfsYkJvHlMxaf/F1J/uxsYqDkOjHebjM6NodSiIef8EHYZhzk86uYXvtGoMfgSsEtMQIDAQAB",
+	  "public_key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApJTMFyPQey4YPhWGdFtd4U0L7tSiCyobGwwv5P680GlWaoYGPw0dfhllWjrQHyLCKKIE75SZJ/iP5nzKhr4v8UN7Ls+VslxIFVtWuUsA/QisMPXBt0HaYLSv2BmeNqmFXS/XkK0DSKDcDU7BsexqUKvbjgIjRGh7vPNxZkMwjiXv3iIB/ErDuQvM49b1oe1QkY7sX3hFHfsL2nQ90vNftIp6bUNxj4CXIn/OewZQEM+h2TEO5B7GOkUzdn2CmiwckO6GgKmDkRrwELn7kettbWBWmbWWCz4elYdjOsyBzswfZURjggjm6FL8DEJyVT1fThNOqXtnEZ/LhUyARqqCAQIDAQAB",
 	  "documents": [
 		"service_description_example.pdf"
 	  ],
@@ -107,7 +107,7 @@
 	},
 	{
 	  "name": "Itsy",
-	  "status": "in_review",
+	  "status": "InReview",
 	  "logo_name": "itsy.png",
 	  "auth_method": "ClientSecretBasic",
 	  "contact_email": "contact@itsy.com",

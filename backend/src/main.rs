@@ -240,7 +240,6 @@ async fn main() -> std::io::Result<()> {
                     .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
                     .allowed_origin("https://noone.click")
-                    .allowed_origin("https://noone-m3fs.onrender.com")
                     .supports_credentials(),
             )
     })

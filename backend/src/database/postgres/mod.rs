@@ -622,14 +622,13 @@ impl SQLDb {
         &self,
         consent_id: &Uuid,
     ) -> Result<PrimitiveDateTime, DatabaseError> {
-        let user = consent::Entity::find()
-            .filter(consent::Column::UserId.eq(consent_id.clone()))
+        let consent = consent::Entity::find_by_id(consent_id.clone())
             .one(&self.conn)
             .await?
             .ok_or(DatabaseError::NotFound("User".to_string()))?;
         auth::Entity::find()
             .left_join(users::Entity)
-            .filter(users::Column::Id.eq(user.id.clone()))
+            .filter(users::Column::Id.eq(consent.user_id.clone()))
             .select_only()
             .column(auth::Column::LastAuthenticated)
             .into_tuple::<PrimitiveDateTime>()
@@ -681,7 +680,7 @@ impl SQLDb {
         shared_profile::Entity::find()
             .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
             .select_only()
-            .column(shared_profile::Column::ConsentId)
+            .column(shared_profile::Column::ProfileId)
             .into_tuple()
             .one(&self.conn)
             .await?

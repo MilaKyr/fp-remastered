@@ -120,6 +120,7 @@ pub async fn redirect(
 ) -> std::result::Result<impl Responder, ApiError> {
     let user_id = verify_user(&user, &state).await?;
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
+    let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
     let q = query.into_inner();
     if state
         .authorised_client(&q.client_id, &q.redirect_uri)
@@ -137,7 +138,7 @@ pub async fn redirect(
         }
     }
     Ok(Json(FrontendRedirect::new(
-        "http://127.0.0.1:3000/notFound".to_string(),
+        format!("{frontend_url}/notFound"),
     )))
 }
 
@@ -149,6 +150,7 @@ pub async fn redirect_canceled(
 ) -> std::result::Result<impl Responder, ApiError> {
     let _ = verify_user(&user, &state).await?;
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
+    let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
     let q = query.into_inner();
     if state
         .authorised_client(&q.client_id, &q.redirect_uri)
@@ -166,7 +168,7 @@ pub async fn redirect_canceled(
         ));
     }
     Ok(Json(FrontendRedirect::new(
-        "http://127.0.0.1:3000/notFound".to_string(),
+        format!("{frontend_url}/notFound"),
     )))
 }
 
