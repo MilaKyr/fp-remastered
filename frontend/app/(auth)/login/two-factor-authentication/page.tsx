@@ -6,10 +6,8 @@ import { validateOtp, validateOtpCode } from "../../utils";
 import { nprogress } from "@mantine/nprogress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
-import { AuthHeader } from "@/app/components/header/AuthHeader";
 import { useDisclosure } from "@mantine/hooks";
 import { cleanSearchParams } from "@/app/(auth)/login/utils";
-import { Footer } from "@/app/components/Footer";
 
 export default function TwoFactorAuth() {
     const router = useRouter();
@@ -49,7 +47,6 @@ export default function TwoFactorAuth() {
 
     return (
         <>
-            <AuthHeader button={{ name: "Sign up", link: "/register" }} />
             <Container size={520} my={120}>
                 <Paper withBorder shadow="sm" p={22} radius="md">
                     <Stack justify="center" align="center">
@@ -76,7 +73,6 @@ export default function TwoFactorAuth() {
                     </Stack>
                 </Paper>
             </Container>
-            <Footer/>
         </>
     )
 }

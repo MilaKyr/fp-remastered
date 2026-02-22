@@ -1,9 +1,8 @@
 'use client';
 import React from "react";
-import { useDisclosure } from '@mantine/hooks';
+import { useColorScheme, useDisclosure } from '@mantine/hooks';
 import { FaCheckCircle } from "react-icons/fa";
 import { CgDanger } from "react-icons/cg";
-import { AuthHeader } from "@/app/components/header/AuthHeader";
 import {
   Button,
   Container,
@@ -26,12 +25,9 @@ import { getMasterKeyHash, createEncryptedKey } from "@/app/actions/crypto";
 import { useThrottledCallback } from '@tanstack/react-pacer'
 import { PasswordStrength } from "@/app/components/password/PasswordStrength";
 import { nprogress } from "@mantine/nprogress";
-import { Footer } from "@/app/components/Footer";
-import { Header } from "@/app/components/header/Header";
-import Link from "next/link";
-
 
 export default function RegistrationForm() {
+  const theme = useColorScheme();
   const [loading, { open, close }] = useDisclosure(false);
   const [tooMuchReq, handlerTooMuchReq] = useDisclosure(false);
   const [tooMuchPwnd, handlerTooMuchPwnd] = React.useState<boolean>(false);
@@ -197,18 +193,7 @@ export default function RegistrationForm() {
 
 
   return (
-    <>
-      <Header >
-        <Group align="center" justify="space-between">
-        <Link href="/" >
-          <Image
-            w="auto"
-            fit="contain"
-            src='/logoHorisontal-1.png' />
-        </Link>
-        <Button variant="filled" size="md" component={Link} href={"/login"}>Log in</Button>
-        </Group>
-      </Header>
+    <main>
       {!success ? (
         <Container size={420} my={40}>
           <Title ta="center" >
@@ -276,31 +261,26 @@ export default function RegistrationForm() {
         </Container>
       ) : (
 
-        <Stack align="center" justify="center" px={64} py={120}>
+        <Stack  align="center" justify="center" px={64} py={120}>
           <Stack align="flex-start" justify="flex-start">
-
-          
-          <Group gap={80} align="center" justify="flex-start">
-            <Image
-              w="auto"
-              src={"/email_opened.png"}
-            />
-            <Stack gap={32}>
-              <Stack gap={24}>
-
-              
-              <Title>Activate Your Account</Title>
-              <Text>We’ve sent an activation link to {form.values.email} — please check your inbox (and spam folder, just in case!).</Text>
-              <Text>Click the link in the email to activate your NoOne account.</Text>
-              <Text><Text fw={700} component="span">Didn’t get the email?</Text> You might already have a NoOne account with this email.</Text>
-              <Text>Try <Text component="a" href={"/login"}>logging</Text> in to update your profile — or give it another go in a few minutes. Sometimes it’s just a small technical hiccup!</Text>
-            </Stack>
-            </Stack>
-          </Group>
+            <Group gap={80} align="center" justify="flex-start">
+              <Image
+                w="auto"
+                src={theme === "light" ? "/email-light.png" : "/email-dark.png"}
+              />
+              <Stack gap={32}>
+                <Stack gap={24}>
+                  <Title>Activate Your Account</Title>
+                  <Text>We’ve sent an activation link to {form.values.email} — please check your inbox (and spam folder, just in case!).</Text>
+                  <Text>Click the link in the email to activate your NoOne account.</Text>
+                  <Text><Text fw={700} component="span">Didn’t get the email?</Text> You might already have a NoOne account with this email.</Text>
+                  <Text>Try <Text component="a" href={"/login"}>logging</Text> in to update your profile — or give it another go in a few minutes. Sometimes it’s just a small technical hiccup!</Text>
+                </Stack>
+              </Stack>
+            </Group>
           </Stack>
         </Stack>
       )}
-      <Footer fixed />
-    </>
+    </main>
   )
 }

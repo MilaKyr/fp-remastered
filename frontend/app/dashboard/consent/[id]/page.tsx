@@ -44,7 +44,6 @@ export default function ConsentPage() {
     async function init() {
         try {
             let consent = await getConsent(consentId);
-            console.log("consent.originalProfile", consent.originalProfile);
             const decrypted = await decryptSharedProfile(consent.originalProfile);
             if (decrypted) {
                 consent.originalProfile = decrypted;

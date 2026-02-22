@@ -289,29 +289,23 @@ export async function decryptSharedProfile(profile: SharedProfileAPI): Promise<S
 }
 
 async function decryptUser(user: DashboardUser, key: CryptoKey): Promise<DashboardUser> {
-    console.log!("here!", user.photo);
     if (user.name) {
         let decrypted = await decrypt(user.name, key);
         if (decrypted) {
             user.name = decrypted;
         }
-        console.log!("user.name!", user.name);
     }
     if (user.username) {
         let decrypted = await decrypt(user.username, key);
         if (decrypted) {
             user.username = decrypted;
         }
-        console.log!("user.username!", user.username);
     }
     if (user.photo) {
-        console.log!("decrypted.photo!");
         let decrypted = await decrypt(user.photo, key);
-        console.log!("decrypted.photo!", decrypted);
         if (decrypted) {
             user.photo = decrypted;
         }
-        console.log!("user.photo!", user.photo);
     }
 
     return user;

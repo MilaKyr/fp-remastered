@@ -1,3 +1,4 @@
+
 import React, { Suspense } from 'react';
 import '@mantine/core/styles.css';
 import '@mantine/tiptap/styles.css';
@@ -7,16 +8,17 @@ import '@mantine/dates/styles.css';
 import '@mantine/charts/styles.css';
 import '@mantine/nprogress/styles.css';
 import 'react-international-phone/style.css';
-import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from '@mantine/core';
+import {
+  ColorSchemeScript, MantineProvider, createTheme, mantineHtmlProps } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { NavigationProgress } from '@mantine/nprogress';
+import { Footer } from './components/Footer';
 
 export const metadata = {
   title: 'No1',
   description: 'Private identity provider',
 };
-
 
 export default function RootLayout({
   children,
@@ -27,18 +29,26 @@ export default function RootLayout({
     <html lang="en" {...mantineHtmlProps}>
       <head>
         <ColorSchemeScript />
+         <meta
+          name="viewport"
+          content="minimum-scale=1, initial-scale=1, width=device-width, user-scalable=no"
+        />
       </head>
       <body>
-        <MantineProvider defaultColorScheme="dark">
+        <MantineProvider defaultColorScheme="dark" >
           <Notifications position="top-right" zIndex={2077} />
           <NavigationProgress />
           <ModalsProvider>
             <Suspense>
-            {children}
+             
+             {children}
+              
             </Suspense>
-            </ModalsProvider>
+          </ModalsProvider>
         </MantineProvider>
+      
       </body>
+     
     </html>
   );
 }

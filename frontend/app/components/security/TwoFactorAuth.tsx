@@ -19,7 +19,7 @@ const CodesModal = (props: {
         const link = document.createElement("a");
         const file = new Blob([props.codes.join("\n")], { type: "text/plain" });
         link.href = URL.createObjectURL(file);
-        link.download = `recovery-codes-noone.txt`;
+        link.download = `recovery-codes-nooneclick.txt`;
         document.body.appendChild(link);
         link.click();
     }

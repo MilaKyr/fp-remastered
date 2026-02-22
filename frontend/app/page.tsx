@@ -10,96 +10,55 @@ import {
   Image,
   AspectRatio,
   Card,
-  ActionIcon,
-  Flex,
-  useMantineColorScheme,
-  useComputedColorScheme,
+  Center,
 } from '@mantine/core';
 
-import styles from "./page.module.css";
-import { HeaderMain } from "./components/header/HeaderMain";
 import { getScopeInformation } from './actions/crypto';
 import { Footer } from "./components/Footer";
-import { Header } from "./components/header/Header";
-import Link from "next/link";
-import { IconBrandGithub, IconMoon, IconSun } from "@tabler/icons-react";
+import { HeaderMain } from "./components/header/HeaderMain";
 
 export default function Home() {
-  const { setColorScheme } = useMantineColorScheme();
-  const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
   React.useEffect(() => {
     getScopeInformation();
   }, [])
 
   return (
+    <>
     <main>
-      
-      <Header >
-        <Group align="center" justify="space-between">
-
-        <Group  align="center" justify="center">
-          <Link href="/" >
-          <Image
-            w="auto"
-            fit="contain"
-            src='/logoHorisontal-1.png' />
-        </Link>
-        </Group>
-        
-        <Group gap={32}>
-        <Group align="center"
-          wrap="wrap">
-
-          <ActionIcon
-            onClick={() => setColorScheme(computedColorScheme === 'light' ? 'dark' : 'light')}
-            variant="default"
-            size="xl"
-            aria-label="Toggle color scheme"
-          >{
-              computedColorScheme === 'light' ? <IconSun /> : <IconMoon />
-            }
-          </ActionIcon>
-          <Button size="md" leftSection={<IconBrandGithub size={20} />} variant="default">
-            Github
-          </Button>
-        </Group> 
-        <Group align="center">
-          <Button size="md" autoContrast variant="filled" component={Link} href="/login">Log in</Button>
-          <Button size="md" autoContrast variant="outline" component={Link} href="/register">Sign up</Button>
-        
-        </Group>
-        </Group>
-        </Group>
-      </Header>
       <>
+      <HeaderMain/>
+      <Stack justify="center" align="center">
 
-        <Group px={64} py={75} align="center" justify="center" gap={80}>
+      
+      <Stack  maw={1260}>
+        <Stack px={64} py={112} align="center" justify="center" gap={80} >
+          <Stack gap={80} align="center" justify="flex-start">
+            
+          <Group gap={80} align="center" justify="center">
 
+            <Stack w={"50%"} gap={32} align="flex-start" justify="flex-start">
 
-          <Group  gap={80} >
-            <Stack gap={32}>
-              <Stack gap={24}>
-                <Title>Zero trust solution to log in everywhere</Title>
+              <Stack gap={24} align="flex-start" justify="flex-start">
+                <Title size={56} textWrap="wrap">Zero trust solution to log in everywhere</Title>
                 <Text>We put ‘Simple’ in SSO without compromising on privacy or security.</Text>
               </Stack>
-              <Group gap={16}>
-                <Button>User register</Button>
-                <Button variant="outline">RP register</Button>
+
+              <Group gap={16} align="flex-start" justify="flex-start">
+                <Button size="lg">User register</Button>
+                <Button size="lg" variant="outline">RP register</Button>
               </Group>
             </Stack>
 
-
+          <AspectRatio ratio={1080 / 720} mx="auto">
             <Image
-              h={300}
-              w={450}
-              radius={"xl"}
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-6.png" />
-
+            w={"auto"}
+            src="/mainPicture.png" />
+            </AspectRatio>
           </Group>
-        </Group>
-
-        <Group px={64} py={75} align="center" justify="center" gap={80}>
+          </Stack>
+        </Stack>
+        {/* <Group px={64} py={75} align="center" justify="center" gap={80}>
           <Stack align="center"  >
             <Title>Watch to know more</Title>
 
@@ -114,90 +73,109 @@ export default function Home() {
               />
             </AspectRatio>
           </Stack>
-        </Group>
+        </Group> */}
 
-        <Group px={64} py={75} align="center" justify="center" gap={80}>
-          <Group align="flex-start" justify="space-between">
-            <Stack w={"20%"}>
-              <Title>Your privacy -</Title>
-              <Title>secured.</Title>
+        <Stack px={64} py={112} align="center" justify="center" gap={80}>
+          <Stack gap={80}>
+           <Stack align="center">
+              <Title size={56}>Your privacy - secured.</Title>
             </Stack>
-            <Stack w={"70%"}>
+          <Group align="flex-start" justify="space-between" gap={48}>
+      
+            <Stack>
               <Group grow gap={30} justify="space-between">
                 <Card
-                  w={"45%"}
+                  mih={450}
                   shadow="sm"
                   padding="xl">
                   <Card.Section>
+                    <AspectRatio ratio={1080 / 720} maw={300} mx="auto">
                     <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
+                      src="/encryption.png"
+                      alt="All data is encrypted so only you can access it, when you need it"
                     />
+                    </AspectRatio>
                   </Card.Section>
-
+                  <Title>End-to-end encryption</Title>
                   <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
+                    All data is encrypted so only you can access it, when you need it.
                   </Text>
 
                 </Card>
                 <Card
-                  w={"45%"}
+                  mih={450}
                   shadow="sm"
                   padding="xl">
                   <Card.Section>
+                    <AspectRatio ratio={1080 / 720} maw={300} mx="auto">
                     <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
+                      src="/zero-data.png"
+                      alt="No user data is stored or logged by us"
                     />
+                    </AspectRatio>
                   </Card.Section>
 
+                  <Title>Zero data gathering</Title>
                   <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
+                    No user data is stored or logged by us, everything you are doing being processed in your browser - by default.
                   </Text>
 
 
                 </Card>
+                 <Card
+                  mih={450}
+                  shadow="sm"
+                  padding="xl">
+                  <Card.Section>
+                    <AspectRatio ratio={1080 / 720} maw={300} mx="auto">
+                    <Image
+                      src="/no-tracking.png"
+                      alt="No ads, or behavioural tracking"
+                    />
+                    </AspectRatio>
+                  </Card.Section>
+
+                  <Title>No tracking or profiling</Title>
+                  <Text fw={500} size="lg" mt="md">
+                    No ads, or behavioural tracking — your activity is never monitored or sold.
+                  </Text>
+                </Card>
+
               </Group>
 
 
-              <Group grow gap={30} pt={30} justify="space-between">
-
-                <Card
-                  shadow="sm"
-                  padding="xl">
-                  <Card.Section>
-                    <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
-                    />
-                  </Card.Section>
-
-                  <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
-                  </Text>
-                </Card>
-                <Card
-                  shadow="sm"
-                  padding="xl">
-                  <Card.Section>
-                    <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
-                    />
-                  </Card.Section>
-
-                  <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
-                  </Text>
-                </Card>
+              <Group grow gap={30} pt={30} justify="space-between">         
               </Group>
             </Stack>
 
 
           </Group>
-        </Group>
-        <Footer />
+          </Stack>
+        </Stack>
+
+        <Stack px={64} py={75} align="center" justify="center">
+          <Stack gap={80}>
+            <Stack gap={24}>
+              <Stack gap={5}>
+                <Title size={56} ta="center">Safeguard your privacy.</Title>
+                <Title size={56} ta="center">Strengthen your security.</Title>
+              </Stack>
+            <Text ta="center">Start using Noone now, and put ‘Simple’ in SSO</Text>
+            </Stack>
+             <Group gap={16} align="center" justify="center">
+                <Button size="lg">User register</Button>
+                <Button size="lg" variant="outline">RP register</Button>
+              </Group>
+          </Stack>
+        </Stack>
+        
+        </Stack>
+        </Stack>
       </>
+      
     </main>
+     <Footer fixed />
+     
+    </>
   )
 }

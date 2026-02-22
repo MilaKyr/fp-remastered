@@ -22,13 +22,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isLoading, setLoading] = React.useState<boolean>(true);
 
   React.useEffect(() => {
-    console.log("loading layout!");
     async function decryptUser() {
       try {
         const user = await getUser();
-        console.log("user", user);
         const decrypted = await decryptDashboardUser(user);
-console.log("decrypted", decrypted);
         if (decrypted) {
           setUser(decrypted);
         }
