@@ -86,7 +86,7 @@ app.get("/redirect", async (req, res) => {
       code_verifier: process.env.PKCE_ORIGINAL,
     }),
   });
-  console.log("response", response);
+  console.log("response", response.status_code);
   const data = await response.json();
   console.log("token data", data);
 
