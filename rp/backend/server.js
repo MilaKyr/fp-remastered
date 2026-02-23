@@ -71,7 +71,7 @@ app.get('/api/data', (req, res) => {
 app.get("/redirect", async (req, res) => {
   // Extract the code from the query parameters
   const code = req.query.code;
-
+    console.log("code", code);
   const response = await fetch(`${process.env.TOKEN_URL}`, {
     method: "POST",
     headers: {
@@ -86,7 +86,7 @@ app.get("/redirect", async (req, res) => {
       code_verifier: process.env.PKCE_ORIGINAL,
     }),
   });
-
+  console.log("response", response);
   const data = await response.json();
   console.log("token data", data);
 
