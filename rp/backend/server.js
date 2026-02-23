@@ -15,7 +15,6 @@ const corsOptions ={
    optionSuccessStatus:200,
 }
 
-const PKCE_ORIGINAL = "1239rnmc83rjkfr93w2r2qfrref45t";
 function hash_to_base64url(s) {
   return to_base64url(createHash('sha256')
           .update(s)
@@ -89,7 +88,7 @@ app.get("/redirect", async (req, res) => {
   });
 
   const data = await response.json();
-
+  console.log("token data", data);
 
    const userInfoRes = await fetch(`${process.env.USERINFO_URL}`, {
     method: "GET",
@@ -100,6 +99,7 @@ app.get("/redirect", async (req, res) => {
   });
 
   const user_data = await userInfoRes.json();
+  console.log("user_data", user_data);
   const token = await verifyToken(data.id_token).catch(err => {}) || {};
 
   if (!users) {
