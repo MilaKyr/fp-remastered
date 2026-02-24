@@ -516,7 +516,7 @@ impl Database {
         email: &String,
         password: String,
         key: &String,
-    ) -> Result<(), DatabaseError> {
+    ) -> Result<String, DatabaseError> {
         self.sql_db
             .update_credentials(user_id, email, password, key)
             .await

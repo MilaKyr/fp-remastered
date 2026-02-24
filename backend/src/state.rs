@@ -19,6 +19,7 @@ use jwk_kit::jwk::Jwks;
 use rand::Rng;
 use sea_orm::DatabaseConnection;
 use std::collections::HashSet;
+use rand_core::SeedableRng;
 use time::OffsetDateTime;
 use totp_rs::{Algorithm, Secret, TOTP};
 use uuid::Uuid;
@@ -141,10 +142,14 @@ impl AppState {
         user_id: &Uuid,
         consent: &Consent,
     ) -> Result<Uuid, StateError> {
-        self.db
+        let id = self.db
             .create_consent(user_id, consent)
-            .await
-            .map_err(StateError::from)
+            .await?;
+        let rp = self.db.get_client(&consent.rp_id).await?;
+        let user = self.db.get_user(user_id).await?;
+        let user_name = self.get_user_name(&user).await?;
+        SMTP::new_consent_email(&user.email, &rp.name, &user_name).await?;
+        Ok(id)
     }
 
     pub async fn login_user(
@@ -197,7 +202,7 @@ impl AppState {
             protected_symmetric_key: registration.protected_symmetric_key.clone(),
         };
         self.db.save_temporary_registration(&id_token, reg).await?;
-        SMTP::send(&registration.email, &id_token).await?;
+        SMTP::welcome_email(&registration.email, &id_token).await?;
         Ok(())
     }
 
@@ -315,7 +320,7 @@ impl AppState {
     }
 
     fn get_secret(&self) -> Result<Vec<u8>, StateError> {
-        let mut rng = rand::rng();
+        let mut rng = rand::rngs::StdRng::from_os_rng();
         let data_byte: [u8; 21] = rng.random();
         let base32_string =
             base32::encode(base32::Alphabet::Rfc4648 { padding: false }, &data_byte);
@@ -471,21 +476,38 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    pub async fn get_user_name(&self, user: &User) -> Result<String, StateError> {
+        if user.name.is_some() {
+            return Ok(user.name.clone().unwrap());
+        }
+        if user.username.is_some() {
+            return Ok(user.username.clone().unwrap());
+        }
+        let user_email = user.email.clone();
+        Ok(user_email.split_terminator("@").next().unwrap_or("🥸").to_string())
+    }
+
     pub async fn update_credentials(
         &self,
         user_id: &Uuid,
         credentials: RegistrationCredentials,
     ) -> Result<(), StateError> {
         let password = Crypto::hash_password(credentials.master_password_hash.as_bytes())?;
-        self.db
+        let old_email = self.db
             .update_credentials(
                 user_id,
                 &credentials.email,
                 password,
                 &credentials.protected_symmetric_key,
             )
-            .await
-            .map_err(StateError::from)
+            .await?;
+        // updated was email
+        if old_email != credentials.email {
+            let user = self.db.get_user(user_id).await?;
+            let user_name = self.get_user_name(&user).await?;
+            SMTP::email_change(&old_email, &user_name, &credentials.email).await?;
+        }
+        Ok(())
     }
 
     pub async fn revoke_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<(), StateError> {

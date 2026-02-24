@@ -100,6 +100,7 @@ async fn handle_auth_request(
 ) -> Result<Redirect, ApiError> {
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
+    let backend_url = env::var("BACKEND_URL").map_err(|_| ApiError::InternalError)?;
     let client = match extract_client(&auth_query) {
         Some(client) => client,
         None => {
@@ -223,7 +224,7 @@ async fn handle_auth_request(
                         // user is logged in, consent exists, but RP asks for login
                         let url = construct_url(
                             &format!(
-                                "{frontend_url}/login?callbackUrl={iss}/oauth/redirect/default"
+                                "{frontend_url}/login?callbackUrl={backend_url}/oauth/redirect/default"
                             ),
                             &auth_query
                                 .into_iter()
@@ -279,7 +280,7 @@ async fn handle_auth_request(
                     query.insert("max_age".to_string(), i32::MAX.to_string());
                 }
                 let frontend_url = Url::parse_with_params(
-                    &format!("{frontend_url}/login?callbackUrl={iss}/oauth/authorise"),
+                    &format!("{frontend_url}/login?callbackUrl={backend_url}/oauth/authorise"),
                     query,
                 )
                 .map_err(|_| ApiError::InternalError)?;

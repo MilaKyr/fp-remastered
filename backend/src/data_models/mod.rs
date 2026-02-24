@@ -13,6 +13,7 @@ pub mod token;
 pub mod user;
 pub mod user_info;
 mod utils;
+pub mod email;
 
 use base64::prelude::*;
 use base64::Engine;
@@ -35,6 +36,7 @@ pub use settings::*;
 pub use token::*;
 pub use user::{LoggedUserModel, User};
 pub use user_info::*;
+pub use email::*;
 pub use utils::{is_validate_scope, transform_scopes};
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]

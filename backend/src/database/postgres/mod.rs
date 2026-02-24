@@ -44,25 +44,10 @@ impl SQLDb {
         Self { conn }
     }
 
-    async fn _get_user(&self, user_id: &Uuid) -> Result<UserPartialModel, DatabaseError> {
-        users::Entity::find_by_id(user_id.clone())
-            .left_join(auth::Entity)
-            .select_only()
-            .columns([
-                users::Column::Id,
-                users::Column::Username,
-                users::Column::Name,
-            ])
-            .columns([auth::Column::Email, auth::Column::LastAuthenticated])
-            .into_partial_model()
-            .one(&self.conn)
-            .await?
-            .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))
-    }
-
     pub async fn get_user(&self, user_id: &Uuid) -> Result<User, DatabaseError> {
         let user_model = users::Entity::find_by_id(user_id.clone())
             .left_join(auth::Entity)
+            .left_join(user_setting::Entity)
             .select_only()
             .columns([
                 users::Column::Id,
@@ -70,6 +55,7 @@ impl SQLDb {
                 users::Column::Name,
                 users::Column::Photo,
             ])
+            .columns([user_setting::Column::OtpEnabled, user_setting::Column::OtpVerified])
             .columns([auth::Column::Email, auth::Column::LastAuthenticated])
             .into_partial_model::<UserPartialModel>()
             .one(&self.conn)
@@ -972,19 +958,20 @@ impl SQLDb {
         email: &String,
         password: String,
         key: &String,
-    ) -> Result<(), DatabaseError> {
+    ) -> Result<String, DatabaseError> {
         let model = auth::Entity::find()
             .left_join(users::Entity)
             .filter(users::Column::Id.eq(user_id.clone()))
             .one(&self.conn)
             .await?
             .ok_or(DatabaseError::NotFound("Unknown user".to_string()))?;
+        let old_email = model.email.clone();
         let mut active: auth::ActiveModel = model.into();
         active.email = ActiveValue::Set(email.to_string());
         active.password = ActiveValue::Set(password);
         active.key = ActiveValue::Set(key.clone());
         active.save(&self.conn).await?;
-        Ok(())
+        Ok(old_email)
     }
 
     pub async fn get_consent(

@@ -73,10 +73,10 @@ impl From<&RelyingPartyPartialModel> for RelyingPartyUserBrief {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub struct RelyingPartyEncrypted {
-    id: Uuid,
-    name: String,
-    logo: String,
-    key: String,
+    pub id: Uuid,
+    pub name: String,
+    pub logo: String,
+    pub key: String,
 }
 
 impl From<&relying_party::Model> for RelyingPartyEncrypted {

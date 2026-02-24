@@ -109,6 +109,14 @@ pub struct Auth {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "entity::user_setting::Entity")]
+pub struct UserSettingOtp {
+    pub otp_enabled: bool,
+    pub otp_verified: bool,
+}
+
+
+#[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "entity::users::Entity")]
 pub struct UserPartialModel {
     pub id: Uuid,
@@ -117,4 +125,6 @@ pub struct UserPartialModel {
     pub photo: Option<String>,
     #[sea_orm(nested)]
     pub auth: Auth,
+    #[sea_orm(nested)]
+    pub user_settings: UserSettingOtp,
 }

@@ -20,6 +20,7 @@ pub struct User {
     pub name: Option<String>,
     pub photo: Option<String>,
     pub last_authenticated: PrimitiveDateTime,
+    pub otp_enabled: bool,
 }
 
 impl From<UserPartialModel> for User {
@@ -31,6 +32,7 @@ impl From<UserPartialModel> for User {
             email: user_db.auth.email.clone(),
             photo: user_db.photo.clone(),
             last_authenticated: user_db.auth.last_authenticated.clone(),
+            otp_enabled: user_db.user_settings.otp_enabled && user_db.user_settings.otp_verified
         }
     }
 }
