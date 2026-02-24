@@ -15,7 +15,6 @@ export interface RandomProfile {
         city: string;
         country: string;
     },
-    email?: string;
     login?: {
         username: string;
     },
@@ -85,9 +84,6 @@ export async function randomUser(incFields: string[]): Promise<RandomProfile | u
                 city: faker.location.city(),
                 country: faker.location.country(),
             };
-        }
-        if (fields.has("email")) {
-            result.email = faker.internet.email({firstName: firstName, lastName: lastName});
         }
         if (fields.has("login")) {
             result.login = {username: faker.internet.username({firstName: firstName, lastName: lastName})};

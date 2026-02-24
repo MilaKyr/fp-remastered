@@ -97,6 +97,7 @@ export async function getStretchedhMasterKey(password: string, email: string): P
 export async function stretchMasterKey(masterKey: Buffer<ArrayBuffer>): Promise<Uint8Array<ArrayBufferLike>> {
     let enc = new TextEncoder();
     let { key } = await hkdf.compute(masterKey, 'SHA-256', 32, 'secret_info', enc.encode('secret_salt'));
+    // let { key } = await hkdf.compute(masterKey, 'SHA-256', 32, `${process.env.NEXT_PUBLIC_HKDF_INFO}`, enc.encode(`${process.env.NEXT_PUBLIC_HKDF_SALT}`));
     return key;
 }
 
@@ -711,13 +712,6 @@ export async function encryptRandomProfile(values: RandomProfile): Promise<Uploa
             profile.details.push(
                 { "id": scopes.username, "value": encryptedUsername }
             );
-        };
-
-        if (values.email && values.email.length > 0) {
-            let encryptedEmail = await encrypt(values.email, decryptedKey);
-            profile.details.push(
-                { "id": scopes.email, "value": encryptedEmail }
-            )
         };
 
         if (values.name && values.name.last.length > 0) {

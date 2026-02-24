@@ -21,6 +21,7 @@ export interface DashboardUser {
   name: string | undefined;
   surname: string | undefined;
   username: string | undefined;
+  otp_enabled: boolean;
 }
 
 

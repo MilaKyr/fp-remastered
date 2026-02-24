@@ -3,12 +3,12 @@
 import Resizer from "react-image-file-resizer";
 import { PhotoFieldSecondary } from "@/app/components/forms/fields/Personal";
 import { getUserName } from "@/app/components/utils";
-import { TextInput, Fieldset, PasswordInput, Avatar, Group, Button, Stack, Space, Alert, Text } from "@mantine/core";
+import { TextInput, Fieldset, PasswordInput, Avatar, Group, Button, Stack, Space, Alert, Text, Title, FocusTrap, PinInput, useComputedColorScheme } from "@mantine/core";
 import React from "react";
 import { isEmail, useForm } from "@mantine/form";
-import { deleteAccount, logout, logoutFrontend, purgeConsents, purgeProfiles, updateCredentials, updateUser } from "@/app/(auth)/utils";
+import { deleteAccount, enabledOtp, logout, logoutFrontend, purgeConsents, purgeProfiles, updateCredentials, updateUser, validateOtp, verifyOtp } from "@/app/(auth)/utils";
 import { encryptValue, getMasterKeyHash, reEncryptKeyWithEmail, validPassword } from "@/app/actions/crypto";
-import { useForceUpdate } from "@mantine/hooks";
+import { useColorScheme, useForceUpdate } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { UserContext } from "@/app/contexts";
 import { IconInfoTriangle } from "@tabler/icons-react";
@@ -19,8 +19,11 @@ import { base64Image } from "@/app/components/utils";
 
 export default function Account() {
     const router = useRouter();
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
     const user = React.useContext(UserContext);
     const [avatar, setAvatar] = React.useState<string>(user?.photo || '');
+    const [enabled2FA, setEnabled2FA] = React.useState(user?.otp_enabled);
+    let code = React.useRef("");
     const forceUpdate = useForceUpdate();
 
     React.useEffect(() => {
@@ -29,6 +32,11 @@ export default function Account() {
             window.location.replace("/login");
             return;
         }
+        async function check_otp() {
+            const enabled = await enabledOtp();
+            setEnabled2FA(enabled.on);
+        }
+        check_otp();
         form.initialize({
             name: user?.name || '',
             username: user?.username || '',
@@ -84,6 +92,20 @@ export default function Account() {
         },
     });
 
+    const changeEmail = async () => {
+        try {
+            let userKey = localStorage.getItem("userKey");
+            const { email, password } = emailForm.getValues();
+            const masterKeyHash = await getMasterKeyHash(password, email);
+            const encryptedSymKey = await reEncryptKeyWithEmail(password, user!.email, email, userKey!);
+            await updateCredentials(email, masterKeyHash, encryptedSymKey);
+        } finally {
+            logoutFrontend();
+            nprogress.complete();
+            router.push("/login?callbackUrl=/dashboard/settings/account");
+        }
+    }
+
     const updateEmail = async () => {
         nprogress.start();
         let userKey = localStorage.getItem("userKey");
@@ -101,17 +123,7 @@ export default function Account() {
             nprogress.complete();
             return;
         }
-        try {
-            const masterKeyHash = await getMasterKeyHash(password, email);
-            const encryptedSymKey = await reEncryptKeyWithEmail(password, user!.email, email, userKey);
-            await updateCredentials(email, masterKeyHash, encryptedSymKey);
-        } finally {
-            logoutFrontend();
-            nprogress.complete();
-            router.push("/login?callbackUrl=/dashboard/settings/account");
-        }
-
-
+        open2FaModal(changeEmail, 'Email has been changed')
     }
 
     const updatePersonal = async (values: { username: string, name: string, photo: string }) => {
@@ -135,7 +147,7 @@ export default function Account() {
                 newValues.photo = decrypted;
             }
         }
-    
+
         try {
             await updateUser(newValues);
             notifications.show({
@@ -158,30 +170,40 @@ export default function Account() {
         modals.openConfirmModal({
             title: 'Delete your account',
             centered: true,
-            children: (
+            children: (<>
                 <Text size="sm">
                     Are you sure you want to delete your account? This action is destructive
                 </Text>
-            ),
+
+
+            </>),
             labels: { confirm: 'Delete my account', cancel: "No don't delete it" },
             confirmProps: { color: 'red' },
             onConfirm: async () => {
-                try {
-                    await deleteAccount();
-                    notifications.show({
-                        color: 'green',
-                        title: 'Done!',
-                        message: 'Account has been deleted',
-                    });
-                } catch (err) {
-                    notifications.show({
-                        color: 'red',
-                        title: 'Oops!',
-                        message: 'Something went wrong! Try again in a few minutes...',
-                    });
-                } finally {
-                    logoutFrontend();
-                    router.push("/");
+                if (user?.otp_enabled || enabled2FA) {
+                    open2FaModal(async () => {
+                        await deleteAccount();
+                        logoutFrontend();
+                        router.push("/");}, 'Account has been deleted');
+                    
+                } else {
+                    try {
+                        await deleteAccount();
+                        notifications.show({
+                            color: 'green',
+                            title: 'Done!',
+                            message: 'Account has been deleted',
+                        });
+                    } catch (err) {
+                        notifications.show({
+                            color: 'red',
+                            title: 'Oops!',
+                            message: 'Something went wrong! Try again in a few minutes...',
+                        });
+                    } finally {
+                        logoutFrontend();
+                        router.push("/");
+                    }
                 }
             },
         });
@@ -189,23 +211,73 @@ export default function Account() {
 
     const openDeleteProfilesModal = () =>
         modals.openConfirmModal({
-            title: 'Delete all profiles',
+            title: 'Purge all profiles',
             centered: true,
             children: (
                 <Text size="sm">
                     Are you sure you want to delete all of your profiles? This action is destructive.
                 </Text>
             ),
-            labels: { confirm: 'Delete all profiles', cancel: "No don't delete them" },
+            labels: { confirm: 'Purge all profiles', cancel: "Cancel" },
+            confirmProps: { color: 'red' },
+            onConfirm: async () => {
+                if (user?.otp_enabled || enabled2FA) {
+                    open2FaModal(purgeProfiles, 'Profiles have been deleted')
+                } else {
+                    try {
+                        await purgeProfiles();
+                        notifications.show({
+                            color: 'green',
+                            title: 'Done!',
+                            message: 'Profiles have been deleted',
+                        });
+                    } catch (err) {
+                        notifications.show({
+                            color: 'red',
+                            title: 'Oops!',
+                            message: 'Something went wrong! Try again in a few minutes...',
+                        });
+                    }
+                }
+            },
+        });
+
+    const open2FaModal = (onConfirm: () => Promise<void>, successMessage: string) =>
+        modals.openConfirmModal({
+            title: 'Confirm with Two-Factor Authentication',
+            centered: true,
+            children: (
+                <Stack justify="center" align="center">
+                    <Text>
+                        Enter the 6-digit code generated by your authenticator app.
+                    </Text>
+                    <Stack gap={24} py={12}>
+                        <FocusTrap active={true}>
+                            <PinInput onChange={(value) => code.current = value} length={6} />
+                        </FocusTrap>
+                    </Stack>
+                </Stack>
+            ),
+            labels: { confirm: 'Confirm', cancel: "Cancel" },
             confirmProps: { color: 'red' },
             onConfirm: async () => {
                 try {
-                    await purgeProfiles();
-                    notifications.show({
-                        color: 'green',
-                        title: 'Done!',
-                        message: 'Profiles have been deleted',
-                    });
+                    let status = await validateOtp(code.current);
+                    if (status === "success") {
+                        await onConfirm();
+                        notifications.show({
+                            color: 'green',
+                            title: 'Done!',
+                            message: successMessage,
+                        });
+                    } else {
+                         notifications.show({
+                            color: 'red',
+                            title: 'Oh no!',
+                            message: 'The code verification failed. Try again',
+                        });
+                    }
+                    
                 } catch (err) {
                     notifications.show({
                         color: 'red',
@@ -213,39 +285,41 @@ export default function Account() {
                         message: 'Something went wrong! Try again in a few minutes...',
                     });
                 }
-
-
 
             },
         });
 
     const openDeleteConsentsModal = () =>
         modals.openConfirmModal({
-            title: 'Delete all consents',
+            title: 'Purge all consents',
             centered: true,
             children: (
                 <Text size="sm">
                     Are you sure you want to delete all of your consents? Everywhere where you logged in through the Noone account, you'll need to login again
                 </Text>
             ),
-            labels: { confirm: 'Delete all consents', cancel: "No don't delete them" },
+            labels: { confirm: 'Purge all consents', cancel: "Cancel" },
             confirmProps: { color: 'red' },
             onConfirm: async () => {
-                try {
-                    await purgeConsents();
-                    notifications.show({
-                        color: 'green',
-                        title: 'Done!',
-                        message: 'Consents have been deleted',
-                    });
-                } catch (err) {
-                    notifications.show({
-                        color: 'red',
-                        title: 'Oops!',
-                        message: 'Something went wrong! Try again in a few minutes...',
-                    });
+                if (user?.otp_enabled || enabled2FA) {
+                    open2FaModal(purgeConsents, 'Consents have been deleted')
+                } else {
+                    try {
+                        await purgeConsents();
+                        notifications.show({
+                            color: 'green',
+                            title: 'Done!',
+                            message: 'Consents have been deleted',
+                        });
+                    } catch (err) {
+                        notifications.show({
+                            color: 'red',
+                            title: 'Oops!',
+                            message: 'Something went wrong! Try again in a few minutes...',
+                        });
+                    }
                 }
-
+                
             },
         });
 
@@ -291,7 +365,7 @@ export default function Account() {
                 <Fieldset legend="Change email">
                     <Alert
                         my={20}
-                        radius="md" variant="light" color="yellow" title="Warning" icon={<IconInfoTriangle />}>
+                        radius="md" variant={ "light" } color={computedColorScheme  === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
                         Changing email will log you out.
                     </Alert>
                     <TextInput required label="New email" w={'50%'}
@@ -317,9 +391,9 @@ export default function Account() {
                 }}
             >
                 <Group justify="space-between">
-                    <Button onClick={() => openDeleteAccountModal()} variant="filled" color="red">Delete account</Button>
-                    <Button onClick={() => openDeleteConsentsModal()} variant="outline" color="red">Purge consents</Button>
-                    <Button onClick={() => openDeleteProfilesModal()} variant="outline" color="red">Purge profiles</Button>
+                    <Button onClick={() => openDeleteAccountModal()} variant="filled" autoContrast  color={computedColorScheme === "light" ? "#e03131" : "red"}>Delete account</Button>
+                    <Button onClick={() => openDeleteConsentsModal()} variant="outline" autoContrast color={computedColorScheme === "light" ? "#e03131" : "red"}>Purge consents</Button>
+                    <Button onClick={() => openDeleteProfilesModal()} variant="outline" autoContrast color={computedColorScheme === "light" ? "#e03131" : "red"}>Purge profiles</Button>
                 </Group>
             </Fieldset>
 

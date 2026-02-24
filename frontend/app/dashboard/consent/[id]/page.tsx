@@ -13,6 +13,7 @@ import {
     Alert,
     ActionIcon,
     UnstyledButton,
+    useComputedColorScheme,
 } from "@mantine/core";
 import { IconArrowLeft, IconClock, IconInfoCircle, IconPencil, IconSignature, IconX } from "@tabler/icons-react";
 import { useParams, useRouter } from "next/navigation";
@@ -27,12 +28,14 @@ import { modals } from "@mantine/modals";
 import { nprogress } from "@mantine/nprogress";
 import Link from "next/link";
 import { base64Image } from "@/app/components/utils";
+import { useColorScheme } from "@mantine/hooks";
 dayjs.extend(relativeTime);
 
 
 export default function ConsentPage() {
     const params = useParams<{ id: string }>();
     const consentId = params.id;
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
     const router = useRouter();
     const [expirationDate, setExpirationDate] = React.useState<boolean>(false);
     const [isLoading, setLoading] = React.useState(true);
@@ -261,7 +264,7 @@ export default function ConsentPage() {
                         <>
 
                             <Stack py={20}>
-                                <Alert radius="md" variant="light" color="yellow" title="Important" icon={<IconInfoCircle />}>
+                                <Alert radius="md" variant={"light"} color={computedColorScheme === "light" ? "orange" : "yellow"} title="Important" icon={<IconInfoCircle />}>
                                     If you want to change the profile, you need to revoke consent and login on the {consent?.rp.name} website
                                 </Alert>
 
@@ -279,7 +282,7 @@ export default function ConsentPage() {
 
                     ) : (
                         <>
-                            <Alert radius="md" variant="light" color="pink" title="Important" icon={<IconInfoCircle />}>
+                            <Alert radius="md" variant={"light"} color={computedColorScheme === "light" ? "#c2255c" :"pink"} title="Important" icon={<IconInfoCircle />}>
                                 Below is the information you previously shared with {client?.rp.name}. To delete it from {client?.rp.name}, please contact them directly.
                             </Alert>
 

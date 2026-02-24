@@ -15,6 +15,8 @@ import { nprogress } from "@mantine/nprogress";
 import { FilterProfiles } from "@/app/components/consent/Filter";
 import { modals } from '@mantine/modals';
 import LoadingOverlay from "@/app/components/LoadingOverlay";
+import { Tooltip } from "recharts";
+import InfoIcon from "../InfoIcon";
 
 function chunk<T>(array: T[], size: number): T[][] {
     if (!array.length) {
@@ -229,19 +231,26 @@ export default function Profiles() {
             <Group justify="space-between" py={12}>
                 <Title>Profiles</Title>
                 <Flex justify="flex-end">
-                    <Group gap={'xs'} >
+                    <Group gap={'xs'} align="flex-end" >
                         <Button aria-label="Create new profile"
                             leftSection={<IconCirclePlusFilled size={20} />}
                             autoContrast
                             onClick={openNew}
                         >Create new</Button>
-                        <Button
+                        <Group gap={6} justify="flex-end" align="flex-start">
+                            
+                            <Button
                             aria-label="Create random profile"
                             leftSection={<GiCardRandom size={20} />}
                             autoContrast
                             variant="light"
                             onClick={openRandom}
                         >Create random</Button>
+                        <InfoIcon label="Random profiles are generated without email" iconSize={16}/>
+                        </Group>
+                        
+                         
+                       
                     </Group>
                      </Flex>
             </Group>

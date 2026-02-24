@@ -169,19 +169,12 @@ export default function ConsentsTable() {
                 consent.expiresAt && consent.status == 'Accepted' ? dayjs(consent.expiresAt).from(dayjs()) : ''}</Table.Td>
             <Table.Td>
 
-                {consent.status === 'Accepted' ? (
-                    <>
-                        <Group visibleFrom="sm">
-                            <Button
-                                component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>
-                                Edit </Button>
-
-                            <Button onClick={() => openRevokeConsentModal(consent.id, consent.rp.name)} variant="outline" color="red">Revoke consent</Button>
-                        </Group>
-                    </>
-                ) : <Button component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View</Button>
-                }
-
+                <Group visibleFrom="sm">
+                    <Button component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View </Button>
+                    {consent.status === 'Accepted' && (
+                        <Button onClick={() => openRevokeConsentModal(consent.id, consent.rp.name)} variant="outline" color="red">Revoke consent</Button>
+                    )}
+                </Group>
             </Table.Td>
         </Table.Tr>
     )
@@ -228,7 +221,7 @@ export default function ConsentsTable() {
         </>
     ) : (
         <Stack justify="center" align="center" my={25}>
-            <Title order={5} c="dimmed">You have no consents yet...</Title>
+            <Title order={5} c="dimmed">You have not given any consents yet...</Title>
         </Stack>
     )
 }

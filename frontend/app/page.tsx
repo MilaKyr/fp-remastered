@@ -10,7 +10,6 @@ import {
   Image,
   AspectRatio,
   Card,
-  Center,
 } from '@mantine/core';
 
 import { getScopeInformation } from './actions/crypto';
@@ -89,12 +88,14 @@ export default function Home() {
                   shadow="sm"
                   padding="xl">
                   <Card.Section>
-                    <AspectRatio ratio={1080 / 720} maw={300} mx="auto">
+                    <Stack justify="center" align="center">
                     <Image
+                    maw={300}
+                      mah={270}
                       src="/encryption.png"
                       alt="All data is encrypted so only you can access it, when you need it"
                     />
-                    </AspectRatio>
+                    </Stack>
                   </Card.Section>
                   <Title>End-to-end encryption</Title>
                   <Text fw={500} size="lg" mt="md">
@@ -107,12 +108,15 @@ export default function Home() {
                   shadow="sm"
                   padding="xl">
                   <Card.Section>
-                    <AspectRatio ratio={1080 / 720} maw={300} mx="auto">
-                    <Image
-                      src="/zero-data.png"
-                      alt="No user data is stored or logged by us"
-                    />
-                    </AspectRatio>
+                    <Stack justify="center" align="center">
+                        <Image
+                         maw={300}
+                         mah={270}
+                          src="/zero-data.png"
+                          alt="No user data is stored or logged by us"
+                        />
+                    </Stack>
+                   
                   </Card.Section>
 
                   <Title>Zero data gathering</Title>
@@ -127,12 +131,14 @@ export default function Home() {
                   shadow="sm"
                   padding="xl">
                   <Card.Section>
-                    <AspectRatio ratio={1080 / 720} maw={300} mx="auto">
+                     <Stack justify="center" align="center">
                     <Image
+                      maw={300}
+                        mah={270}
                       src="/no-tracking.png"
                       alt="No ads, or behavioural tracking"
                     />
-                    </AspectRatio>
+                    </Stack>
                   </Card.Section>
 
                   <Title>No tracking or profiling</Title>
@@ -172,10 +178,8 @@ export default function Home() {
         </Stack>
         </Stack>
       </>
-      
     </main>
-     <Footer fixed />
-     
+     <Footer />
     </>
   )
 }

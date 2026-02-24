@@ -193,9 +193,10 @@ export default function RegistrationForm() {
 
 
   return (
-    <main>
+    <Stack justify="center" align="center">
       {!success ? (
-        <Container size={420} my={40}>
+         <Stack maw={520}>
+        <Stack px={64} py={120}>
           <Title ta="center" >
             Welcome to NoOne!
           </Title>
@@ -258,9 +259,9 @@ export default function RegistrationForm() {
               </Button>
             </Paper>
           </form>
-        </Container>
+          </Stack>
+          </Stack>
       ) : (
-
         <Stack  align="center" justify="center" px={64} py={120}>
           <Stack align="flex-start" justify="flex-start">
             <Group gap={80} align="center" justify="flex-start">
@@ -281,6 +282,7 @@ export default function RegistrationForm() {
           </Stack>
         </Stack>
       )}
-    </main>
+      
+    </Stack>
   )
 }

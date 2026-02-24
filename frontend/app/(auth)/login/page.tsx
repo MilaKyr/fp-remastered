@@ -134,12 +134,12 @@ export default function LoginForm() {
   if (isLoading) return <LoadingOverlay />
 
   return (
-    <ScrollArea>
-      <Container style={{position: "relative", overflow: "hidden"}} size={420} my={40}>
+    <Stack align="center" my={120}>
+      <Stack maw={520}>
         {client ? (
           <Stack justify="center" align="center" gap={4}>
             <Avatar style={{ marginBottom: 25 }} size="xl" src={base64Image(client.logo)} />
-            <Group gap={5}><Text size="md">Sign in to</Text><Text size="md" fw={700}>No1</Text></Group>
+            <Group gap={5}><Text size="md">Sign in to</Text><Text size="md" fw={700}>NoOne</Text></Group>
             <Group gap={5}><Text size="lg">to continue to</Text><Text size="lg" fw={700}>{client.name}</Text></Group>
           </Stack>) : (
           <Title ta="center">Welcome back to NoOne!</Title>
@@ -174,8 +174,8 @@ export default function LoginForm() {
               </Button></>
           </Paper>
         </form>
-      </Container>
-      </ScrollArea>
+         </Stack>
+      </Stack>
   )
 
 }

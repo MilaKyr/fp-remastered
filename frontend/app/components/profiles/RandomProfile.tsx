@@ -13,7 +13,7 @@ import { base64Image } from "@/app/components/utils";
 export const RandomProfile = (props: { fields?: string[], onSelect: (id: string) => void }) => {
 
     const fields = props.fields || ["login", "title", "name",
-        "surname", "gender", "picture", "phone", "email",
+        "surname", "gender", "picture", "phone",
         "dob", "location", "occupation", "company"];
     const [user, setUser] = React.useState<RandomProfileType>();
     const [isLoading, setLoading] = React.useState(true);
@@ -71,7 +71,6 @@ export const RandomProfile = (props: { fields?: string[], onSelect: (id: string)
                             {user?.gender && <Group gap={6}>{user.gender == "Male" ? <IconGenderMale color="gray" size={16} /> : <IconGenderFemale color="gray" size={16} />}<Text>{user.gender}</Text></Group>}
                             {user?.phone && <Group gap={6}><IconPhone color="gray" size={16} /><Text>{user.phone}</Text></Group>}
                             {user?.login && <Group gap={6}><IconAt color="gray" size={16} /><Text>{user?.login?.username}</Text></Group>}
-                            {user?.email && <Group gap={6}><IconMail color="gray" size={16} /><Text>{user?.email}</Text></Group>}
                             {user?.dob && <Group gap={6}><IconCake color="gray" size={16} /><Text>{dayjs(user?.dob.date).format('DD.MM.YYYY')}</Text></Group>}
                             {user?.occupation && <Group gap={6}><IconBriefcaseFilled color="gray" size={16} /><Text>{user?.occupation}</Text></Group>}
                             {user?.company && <Group gap={6}><IconBuildings color="gray" size={16} /><Text>{user?.company}</Text></Group>}

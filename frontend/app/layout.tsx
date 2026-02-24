@@ -13,12 +13,15 @@ import {
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { NavigationProgress } from '@mantine/nprogress';
-import { Footer } from './components/Footer';
 
 export const metadata = {
-  title: 'No1',
+  title: 'NoOne',
   description: 'Private identity provider',
 };
+
+const theme = createTheme({
+  autoContrast: true,
+});
 
 export default function RootLayout({
   children,
@@ -35,7 +38,7 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <MantineProvider defaultColorScheme="dark" >
+        <MantineProvider defaultColorScheme="dark" theme={theme}>
           <Notifications position="top-right" zIndex={2077} />
           <NavigationProgress />
           <ModalsProvider>
