@@ -1,24 +1,23 @@
 'use client';
 
 import React from "react";
-import { Table, Stack, TextInput, Text, Title, Group, FileButton, Button, FileInput, Pill, RingProgress, Center, ActionIcon, Loader, Alert, CopyButton, Tooltip, Switch, Divider, Select, Textarea, } from "@mantine/core";
-import { IconAt, IconCheck, IconCircleCheck, IconCircleX, IconCopy, IconExclamationCircle, IconFileDownload, IconInfoCircle, IconKeyFilled, IconLoader, IconTrash, IconUpload, IconWorldWww, IconX } from "@tabler/icons-react";
+import { Stack,  Title, Group, Button, FileInput, ActionIcon, Alert, Divider, Select, Textarea, } from "@mantine/core";
+import { IconExclamationCircle, IconFileDownload, IconUpload, IconWorldWww, } from "@tabler/icons-react";
 import { useForm } from "@mantine/form";
-import { randomId, useDisclosure, useForceUpdate, useViewportSize } from "@mantine/hooks";
+import { randomId, useDisclosure, useViewportSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { RedirectUrls } from "@/app/components/client/RedirectUrls";
 import { Claims } from "@/app/components/client/Claims";
 import { VerificationAlert } from "@/app/components/client/Alerts";
-import { PDF_MIME_TYPE } from "@mantine/dropzone";
 import { ClientContext } from "@/app/contexts";
-import { getScopeIds, getScopes } from "@/app/(auth)/utils";
+import { getScopeIds,  } from "@/app/(auth)/utils";
 import { getDomainFile, getFeaturesFile, getMyRedirectUrls, getMyScopes, updateAuthorisation, updateScopes } from "../../requests";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { nprogress } from "@mantine/nprogress";
 import JSZip from 'jszip';
 import { WretchResponse } from "wretch";
 import { useRouter } from "next/navigation";
-import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
+import { UnauthorisedError } from "@/app/components/errorTypes";
 
 const data = [
     {

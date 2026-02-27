@@ -1,6 +1,5 @@
 'use client'
 
-import { PhotoFieldSecondary } from "@/app/components/forms/fields/Personal";
 import { ClientContext } from "@/app/contexts";
 import { Stack, Button, TextInput, Fieldset,
     Group, Space, Text, Alert,
@@ -8,7 +7,6 @@ import { Stack, Button, TextInput, Fieldset,
  } from "@mantine/core";
 import { isEmail, useForm } from "@mantine/form";
 import { modals } from "@mantine/modals";
-import { notifications } from "@mantine/notifications";
 import { IconInfoTriangle } from "@tabler/icons-react";
 import React from "react";
 

@@ -1,17 +1,14 @@
 'use client';
 
-import { Stack, Text, Title, Group, ActionIcon, CopyButton, Tooltip, Tabs, LoadingOverlay, Loader, Overlay, Container, Center, Alert, Flex, UnstyledButton, Typography, Rating } from "@mantine/core";
-import { IconCheck, IconCopy, IconExclamationCircle, IconShield, IconShieldCheckFilled } from "@tabler/icons-react";
-import { IntrospectTabs } from "@/app/components/client/IntrospectTabs";
-import { RevokeTabs } from "@/app/components/client/RevokeTabs";
+import { Stack, Text, Title, Group, ActionIcon, CopyButton, Tooltip, LoadingOverlay, Loader, Flex, UnstyledButton,  Rating } from "@mantine/core";
+import { IconCheck, IconCopy,  IconShieldCheckFilled } from "@tabler/icons-react";
 import React from "react";
 import { BluredModal } from "@/app/components/BluredModal";
 import { useDisclosure } from "@mantine/hooks";
 import { CodeHighlight } from "@mantine/code-highlight";
 import { ClientContext } from "@/app/contexts";
 import { DevTools } from "@/app/components/client/dashboard/DevTools";
-import { VerificationAlert } from "@/app/components/client/Alerts";
-import { BorderAnimate, BorderAnimateProps } from '@gfazioli/mantine-border-animate';
+import { BorderAnimate,  } from '@gfazioli/mantine-border-animate';
 import { isNotEmpty, useForm } from "@mantine/form";
 import * as jose from 'jose'
 

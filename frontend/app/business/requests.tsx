@@ -1,6 +1,6 @@
 import wretch, { WretchResponse } from "wretch";
 import {ResourceNotFoundError, ServerError, UnauthorisedError, ConflictError} from "@/app/components/errorTypes";
-import { Client, Scopes } from "./types";
+import { Client } from "./types";
 
 
 const api = wretch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/api/business`)
