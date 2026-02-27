@@ -9,7 +9,8 @@ import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useViewportSize } from '@mantine/hooks';
 import React from "react";
 import { decryptDashboardUser } from "@/app/actions/crypto";
-import { logout, getUser, UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/(auth)/utils";
+import {UnauthorisedError, ResourceNotFoundError, ServerError} from "@/app/components/errorTypes";
+import { logout, getUser,  } from "@/app/(auth)/utils";
 import { UserContext } from "@/app/contexts";
 import { useRouter } from "next/navigation";
 

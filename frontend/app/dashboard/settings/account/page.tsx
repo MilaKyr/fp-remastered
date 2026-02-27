@@ -8,7 +8,7 @@ import React from "react";
 import { isEmail, useForm } from "@mantine/form";
 import { deleteAccount, enabledOtp, logout, logoutFrontend, purgeConsents, purgeProfiles, updateCredentials, updateUser, validateOtp, verifyOtp } from "@/app/(auth)/utils";
 import { encryptValue, getMasterKeyHash, reEncryptKeyWithEmail, validPassword } from "@/app/actions/crypto";
-import { useColorScheme, useForceUpdate } from "@mantine/hooks";
+import { useForceUpdate } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { UserContext } from "@/app/contexts";
 import { IconInfoTriangle } from "@tabler/icons-react";
@@ -253,7 +253,7 @@ export default function Account() {
                     </Text>
                     <Stack gap={24} py={12}>
                         <FocusTrap active={true}>
-                            <PinInput onChange={(value) => code.current = value} length={6} />
+                            <PinInput onChange={(value) => code.current = value} type={"number"} length={6} />
                         </FocusTrap>
                     </Stack>
                 </Stack>

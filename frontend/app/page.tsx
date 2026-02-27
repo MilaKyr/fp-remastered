@@ -15,6 +15,7 @@ import {
 import { getScopeInformation } from './actions/crypto';
 import { Footer } from "./components/Footer";
 import { HeaderMain } from "./components/header/HeaderMain";
+import Link from "next/link";
 
 export default function Home() {
 
@@ -44,8 +45,8 @@ export default function Home() {
               </Stack>
 
               <Group gap={16} align="flex-start" justify="flex-start">
-                <Button size="lg">User register</Button>
-                <Button size="lg" variant="outline">RP register</Button>
+                <Button component={Link} href={"/register"} size="lg">User register</Button>
+                <Button component={Link} href={"/business/register"} size="lg" variant="outline">RP register</Button>
               </Group>
             </Stack>
 

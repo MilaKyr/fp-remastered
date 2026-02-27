@@ -1,10 +1,7 @@
 import wretch from "wretch";
 import { ApiProfile, UploadProfile } from "@/app/components/profiles/types";
 import { DashboardUser, ClientInfo } from "@/app/components/dashboard/types";
-
-export class UnauthorisedError extends Error { };
-export class ResourceNotFoundError extends Error { };
-export class ServerError extends Error { };
+import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
 
 export interface ClaimStructure {
   id: number,
@@ -16,6 +13,23 @@ export interface SharedClaimStructure {
   id: number,
   value: string,
   optional: boolean
+}
+
+export interface ScopeIDs {
+  photo: number,
+  title: number,
+  gender: number,
+  name: number,
+  surname: number,
+  occupation: number,
+  date_of_birth: number,
+  company: number,
+  username: number,
+  email: number,
+  address: number,
+  phone: number,
+  open_id: number,
+  auth_time: number,
 }
 
 export interface ClientClaims {
@@ -94,7 +108,7 @@ export interface ConsentDetailAPI {
   rp: Rp;
   createdAt: number;
   expiresAt: number;
-  accessHistory: {date: string; count: number}[];
+  accessHistory: { date: string; count: number }[];
   originalProfile: SharedProfileAPI;
 }
 
@@ -124,7 +138,7 @@ const register = (email: string, username: string, password: string) => {
 
 const login = (email: string, master_password_hash: string, token?: string | null | undefined) => {
   return api.post({ email: email, master_password_hash: master_password_hash, id_token: token }, "/api/login")
-   .unauthorized((err) => {
+    .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
@@ -167,8 +181,8 @@ export async function getDashboard(): Promise<any> {
 
 export async function getUser(): Promise<DashboardUser> {
   return api.get("/api/whoami")
-  .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -186,11 +200,11 @@ export async function getProfile(id: string): Promise<ApiProfile> {
 };
 
 export async function getMyProfiles(): Promise<ApiProfile[]> {
-   return api.get(`/api/profiles/`).json();
+  return api.get(`/api/profiles/`).json();
 };
 
 export async function getProfileCompanies(id: string): Promise<ApiProfile[]> {
-   return api.get(`/api/profile/companies/${id}`).json();
+  return api.get(`/api/profile/companies/${id}`).json();
 };
 
 export async function getScopes(id: string, scope: string): Promise<ApiProfile> {
@@ -199,8 +213,8 @@ export async function getScopes(id: string, scope: string): Promise<ApiProfile> 
 
 export async function getClient(id: string, scope: string): Promise<Client> {
   return api.post({ scopes: scope }, `/api/client/${id}`)
-  .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -213,6 +227,8 @@ export async function getClient(id: string, scope: string): Promise<Client> {
     })
     .json()
 };
+
+
 
 export async function getClientBasic(id: string): Promise<ClientInfo> {
   return api.get(`/api/client/${id}`)
@@ -227,14 +243,14 @@ export async function getClientBasic(id: string): Promise<ClientInfo> {
     }).json();
 };
 
-export async function getOauthRedirect(searchParams: string): Promise<{ redirect_uri: string, data?: {code: string, iss: string, nonce?: string} }> {
+export async function getOauthRedirect(searchParams: string): Promise<{ redirect_uri: string, data?: { code: string, iss: string, nonce?: string } }> {
   return api.get(`/oauth/redirect?${searchParams}`).json();
- 
+
 };
 
 export async function disableOtp() {
   return api.get('/api/user/otp/disable')
-  .notFound((err) => {
+    .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
     .badRequest((err) => {
@@ -245,9 +261,9 @@ export async function disableOtp() {
     })
 }
 
-export async function enabledOtp(): Promise<{on: boolean}> {
+export async function enabledOtp(): Promise<{ on: boolean }> {
   return api.get('/api/user/otp/enabled')
-  .notFound((err) => {
+    .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
     .badRequest((err) => {
@@ -261,7 +277,7 @@ export async function enabledOtp(): Promise<{on: boolean}> {
 
 export async function getCodes(): Promise<string[]> {
   return api.get('/api/user/otp/codes')
-  .notFound((err) => {
+    .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
     .badRequest((err) => {
@@ -273,9 +289,9 @@ export async function getCodes(): Promise<string[]> {
     .json()
 }
 
-export async function generateOtp(): Promise<{secret: string, url: string}> {
+export async function generateOtp(): Promise<{ secret: string, url: string }> {
   return api.get('/api/user/otp/generate')
-   .notFound((err) => {
+    .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
     .badRequest((err) => {
@@ -288,8 +304,8 @@ export async function generateOtp(): Promise<{secret: string, url: string}> {
 
 
 export async function verifyOtp(code: string): Promise<string[]> {
-  return api.post({token: code}, '/api/user/otp/verify')
-  .notFound((err) => {
+  return api.post({ token: code }, '/api/user/otp/verify')
+    .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
     .badRequest((err) => {
@@ -302,8 +318,8 @@ export async function verifyOtp(code: string): Promise<string[]> {
 }
 
 export async function validateOtp(code: string): Promise<string> {
-  return api.post({token: code}, '/api/user/otp/validate')
-  .notFound((err) => {
+  return api.post({ token: code }, '/api/user/otp/validate')
+    .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
     .badRequest((err) => {
@@ -316,8 +332,8 @@ export async function validateOtp(code: string): Promise<string> {
 }
 
 export async function validateOtpCode(code: string): Promise<string> {
-  return api.post({token: code}, '/api/user/otp/forgot')
-  .notFound((err) => {
+  return api.post({ token: code }, '/api/user/otp/forgot')
+    .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
     .badRequest((err) => {
@@ -363,7 +379,7 @@ export async function revokeConsent(id: string): Promise<any> {
 }
 
 export async function setNewExpirationDate(id: string, new_date: string) {
-  return api.patch({new_date}, `/api/consent/expiration/${id}`)
+  return api.patch({ new_date }, `/api/consent/expiration/${id}`)
 }
 
 export async function updateSharedProfile(id: string): Promise<any> {
@@ -372,8 +388,8 @@ export async function updateSharedProfile(id: string): Promise<any> {
 
 export async function getConsent(id: string): Promise<ConsentDetailAPI> {
   return api.get(`/api/consent/${id}`)
-   .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -394,8 +410,8 @@ export async function newConsent(data: any): Promise<string> {
 
 export async function purgeProfiles(): Promise<any> {
   return api.delete(`/api/profiles/`)
-  .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -410,8 +426,8 @@ export async function purgeProfiles(): Promise<any> {
 
 export async function purgeConsents(): Promise<any> {
   return api.delete(`/api/consents/`)
-  .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -426,8 +442,8 @@ export async function purgeConsents(): Promise<any> {
 
 export async function getConsents(): Promise<ConsentAPI[]> {
   return api.get(`/api/consents/`)
-  .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -443,8 +459,8 @@ export async function getConsents(): Promise<ConsentAPI[]> {
 
 export async function deleteAccount(): Promise<any> {
   return api.delete(`/api/user/`)
-  .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -458,13 +474,13 @@ export async function deleteAccount(): Promise<any> {
 }
 
 export async function deleteSharedClaims(id: string, claimToDelete: number[], addressClaims: string[]): Promise<any> {
-  return api.json({ids: claimToDelete, address_claims: addressClaims }).url(`/api/consent/shared/${id}`).patch();
+  return api.json({ ids: claimToDelete, address_claims: addressClaims }).url(`/api/consent/shared/${id}`).patch();
 }
 
 export async function getLoginHistory(): Promise<LoginHistory> {
   return api.get(`/api/user/settings/login`)
-  .unauthorized((err) => {
-     throw new UnauthorisedError(err.message);
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
     })
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
@@ -490,7 +506,7 @@ export async function getSessionDuration(): Promise<SessionDuration> {
   return api.get(`/api/user/settings/session`).json();
 }
 
-export async function updateUser(values: {username?: string, name?: string, photo?: string}): Promise<any> {
+export async function updateUser(values: { username?: string, name?: string, photo?: string }): Promise<any> {
   return api.patch(values, `/api/user/`);
 }
 
@@ -502,9 +518,43 @@ export async function updateAndSyncProfile(id: string, profile: UploadProfile): 
   return api.json(profile).url(`/api/profile/sync/${id}`).patch();
 }
 
-export async function getScopeIds(): Promise<any> {
+export async function getScopeIds(): Promise<ScopeIDs> {
   return api.get(`/api/config/scopes`).json();
 }
+
+export async function loginClient(email: string, code: string): Promise<string> {
+  return api.post({ email, code }, '/api/business/login/code')
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
+    })
+    .notFound((err) => {
+      throw new ResourceNotFoundError(err.message);
+    })
+    .badRequest((err) => {
+      throw new ServerError(err.message);
+    })
+    .internalError((err) => {
+      throw new ServerError(err.message);
+    }).json()
+}
+
+export async function sendClientEmail(email: string): Promise<string> {
+  return api.post({ email }, '/api/business/login')
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
+    })
+    .notFound((err) => {
+      throw new ResourceNotFoundError(err.message);
+    })
+    .badRequest((err) => {
+      throw new ServerError(err.message);
+    })
+    .internalError((err) => {
+      throw new ServerError(err.message);
+    }).json()
+}
+
+
 
 export const AuthActions = () => {
   return {

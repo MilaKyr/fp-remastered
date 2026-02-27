@@ -21,14 +21,14 @@ import { DatePicker } from '@mantine/dates';
 import { AreaChart } from '@mantine/charts';
 import InfoIcon from "@/app/components/InfoIcon";
 import { useForm } from "@mantine/form";
-import { Client, ConsentDetailAPI, deleteSharedClaims, getClient, getConsent, ResourceNotFoundError, revokeConsent, ServerError, setNewExpirationDate, UnauthorisedError } from "@/app/(auth)/utils";
+import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { Client, ConsentDetailAPI, deleteSharedClaims, getClient, getConsent, revokeConsent, setNewExpirationDate } from "@/app/(auth)/utils";
 import { decryptSharedProfile } from "@/app/actions/crypto";
 import { ShowData, ShowPrevData } from "@/app/components/consent/ShowData";
 import { modals } from "@mantine/modals";
 import { nprogress } from "@mantine/nprogress";
 import Link from "next/link";
 import { base64Image } from "@/app/components/utils";
-import { useColorScheme } from "@mantine/hooks";
 dayjs.extend(relativeTime);
 
 

@@ -184,7 +184,7 @@ const QRCodeModal = (props: {
                                     <Text size="sm" c="dimmed">Enter the 6-digit code you see in your authenticator app.</Text>
                                 </Stack>
                                 <FocusTrap active={true}>
-                                    <PinInput onChange={setCode} pl={27} pt={12} length={6} />
+                                    <PinInput onChange={setCode} pl={27} pt={12} type={"number"} length={6} />
                                 </FocusTrap>
                             </Stack>
 
@@ -229,7 +229,7 @@ export const TwoFactorAuthenticationTab = () => {
                     </Text>
                     <Stack gap={24} py={12}>
                         <FocusTrap active={true}>
-                            <PinInput onChange={(value) => code.current = value} length={6} />
+                            <PinInput onChange={(value) => code.current = value} type={"number"} length={6}/>
                         </FocusTrap>
                     </Stack>
                 </Stack>

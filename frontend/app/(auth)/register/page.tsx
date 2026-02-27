@@ -25,6 +25,7 @@ import { getMasterKeyHash, createEncryptedKey } from "@/app/actions/crypto";
 import { useThrottledCallback } from '@tanstack/react-pacer'
 import { PasswordStrength } from "@/app/components/password/PasswordStrength";
 import { nprogress } from "@mantine/nprogress";
+import { RegistrationEmail } from "@/app/components/RegistrationEmail";
 
 export default function RegistrationForm() {
   const theme = useColorScheme();
@@ -261,27 +262,7 @@ export default function RegistrationForm() {
           </form>
           </Stack>
           </Stack>
-      ) : (
-        <Stack  align="center" justify="center" px={64} py={120}>
-          <Stack align="flex-start" justify="flex-start">
-            <Group gap={80} align="center" justify="flex-start">
-              <Image
-                w="auto"
-                src={theme === "light" ? "/email-light.png" : "/email-dark.png"}
-              />
-              <Stack gap={32}>
-                <Stack gap={24}>
-                  <Title>Activate Your Account</Title>
-                  <Text>We’ve sent an activation link to {form.values.email} — please check your inbox (and spam folder, just in case!).</Text>
-                  <Text>Click the link in the email to activate your NoOne account.</Text>
-                  <Text><Text fw={700} component="span">Didn’t get the email?</Text> You might already have a NoOne account with this email.</Text>
-                  <Text>Try <Text component="a" href={"/login"}>logging</Text> in to update your profile — or give it another go in a few minutes. Sometimes it’s just a small technical hiccup!</Text>
-                </Stack>
-              </Stack>
-            </Group>
-          </Stack>
-        </Stack>
-      )}
+      ) :  <RegistrationEmail email={form.values.email}/>}
       
     </Stack>
   )

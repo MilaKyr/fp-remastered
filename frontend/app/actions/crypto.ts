@@ -1,7 +1,7 @@
 import crypto, { KeyObject } from "crypto";
 import hkdf from "js-crypto-hkdf";
 import { ApiProfile, UploadProfile, FormValues, ScopeIds } from "@/app/components/profiles/types";
-import { ClientClaims, getScopeIds, SharedProfileAPI } from "@/app/(auth)/utils";
+import { ClientClaims, getScopeIds, ScopeIDs, SharedProfileAPI } from "@/app/(auth)/utils";
 import { DashboardUser } from "@/app/components/dashboard/types";
 import { RandomProfile } from "@/app/components/profiles/random";
 
@@ -544,7 +544,7 @@ function getProfileCategory(category: string, other: string): string | { Other: 
 }
 
 
-export async function getScopeInformation(): Promise<ScopeIds> {
+export async function getScopeInformation(): Promise<ScopeIDs> {
     let storedScopes = localStorage.getItem("scopeIds");
     if (storedScopes === null) {
         let scopes = await getScopeIds();

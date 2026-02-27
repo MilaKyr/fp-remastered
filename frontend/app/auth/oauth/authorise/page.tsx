@@ -6,8 +6,9 @@ import {
     Group, Button, Divider
 } from "@mantine/core";
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
-import { getClient, getMyProfiles, Client, newConsent, getOauthRedirect, UnauthorisedError, ResourceNotFoundError, ServerError, cancelConsent, logout } from "@/app/(auth)/utils";
-import { createSymmetricKey, decryptProfiles, encrypt, encryptConsent } from "@/app/actions/crypto";
+import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { getClient, getMyProfiles, Client, newConsent, getOauthRedirect, cancelConsent, logout } from "@/app/(auth)/utils";
+import { decryptProfiles, encryptConsent } from "@/app/actions/crypto";
 import { ApiProfile } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useDisclosure, useForceUpdate, useViewportSize } from "@mantine/hooks";

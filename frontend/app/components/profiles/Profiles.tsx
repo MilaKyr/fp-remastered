@@ -1,7 +1,8 @@
 import React from "react";
 import { Group, SimpleGrid, Title, Stack, Button, Text, Flex, Pagination } from "@mantine/core"
 import { IconCirclePlusFilled } from "@tabler/icons-react";
-import { deleteProfile, getMyProfiles, ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/(auth)/utils";
+import {ResourceNotFoundError, ServerError, UnauthorisedError} from "@/app/components/errorTypes";
+import { deleteProfile, getMyProfiles,  } from "@/app/(auth)/utils";
 import { useDisclosure } from "@mantine/hooks";
 import { ApiProfile } from "@/app/components/profiles/types";
 import { ProfileForm } from "@/app/components/profiles/ProfileForm";

@@ -61,7 +61,7 @@ export default function TwoFactorAuth() {
                         <form onSubmit={codeForm.onSubmit(validate)}>
                             <Stack gap={24} py={12}>
                                 <FocusTrap active={true}>
-                                    <PinInput {...codeForm.getInputProps('code')} length={isCode ? 5 : 6} />
+                                    <PinInput {...codeForm.getInputProps('code')} type={"number"} length={isCode ? 5 : 6} />
                                 </FocusTrap>
                                 <Button type="submit">Confirm</Button>
                             </Stack>

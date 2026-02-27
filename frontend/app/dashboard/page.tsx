@@ -4,7 +4,8 @@ import React from "react";
 import 'react-phone-number-input/style.css'
 import 'dayjs/locale/en';
 import { notFound, useRouter } from 'next/navigation';
-import { getDashboard, ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/(auth)/utils";
+import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { getDashboard } from "@/app/(auth)/utils";
 import { decryptProfiles } from '@/app/actions/crypto';
 import { Dashboard as DashboardType } from "@/app/components/dashboard/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";

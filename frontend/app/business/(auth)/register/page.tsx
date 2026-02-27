@@ -1,38 +1,47 @@
 'use client'
 
 import React from "react";
-import { FaCheckCircle } from "react-icons/fa";
 import {
     Button,
     Container,
     Group,
     Paper,
-    PasswordInput,
     Text,
     TextInput,
     Title,
-    Image,
     Stack,
     Avatar,
-    Stepper
 } from '@mantine/core';
-import { useForm, isEmail } from '@mantine/form';
+import { useForm, isEmail, isNotEmpty } from '@mantine/form';
 import Resizer from "react-image-file-resizer";
-import { PhotoFieldSecondary } from "@/app/components/forms/fields/Personal";
-
+import { RegistrationEmail } from "@/app/components/RegistrationEmail";
+import { IconPhoto, IconX, IconUpload, IconAsteriskSimple } from "@tabler/icons-react";
+import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
+import { base64Image } from "@/app/components/utils";
+import { nprogress } from "@mantine/nprogress";
+import { register } from "../../requests";
 
 export default function RegistrationForm() {
     const [success, setSuccess] = React.useState<boolean>(false);
-    const [avatar, setAvatar] = React.useState<string>("");
-
-    const [active, setActive] = React.useState(1);
-    const nextStep = () => setActive((current) => (current < 3 ? current + 1 : current));
-    const prevStep = () => setActive((current) => (current > 0 ? current - 1 : current));
+    const [avatar, setAvatar] = React.useState<string | undefined>();
 
 
-
-    const submit = async (values: { email: string; password: string; confirmPassword: string; }) => {
-
+    const submit = async (
+        values: { email: string; name: string; logo: string; }) => {
+        nprogress.start();
+        try {
+            let status = await register(values.email, values.name, values.logo);
+            if (status === "success") {
+                setSuccess(true);
+            }
+        } catch  {
+            form.setErrors({
+                email: "Look like this company is already registered. Please, login instead",
+                name: "Look like this company is already registered. Please, login instead"
+            });
+        } finally {
+            nprogress.complete();
+        }
     }
 
 
@@ -42,13 +51,13 @@ export default function RegistrationForm() {
         initialValues: {
             email: '',
             name: '',
-            public: '',
-            private: '',
             logo: ''
         },
         validateInputOnChange: true,
         validate: {
             email: isEmail('Invalid email'),
+            logo: isNotEmpty("Please, provide logo"),
+            name: isNotEmpty("Please, provide name"),
         },
     });
 
@@ -77,95 +86,102 @@ export default function RegistrationForm() {
         <>
             {!success ? (
                 <Container size={"lg"} my={40}>
-                    <Stack py={24}>
+                    <Stack pt={24}>
                         <Group justify="center">
-                            <Title ta="center" >Welcome to </Title><Image w={100} src={"/logoHorisontal-1.png"}></Image>
+                            <Title ta="center" >Welcome to Noone!</Title>
                         </Group>
                         <Text ta="center" size="sm" c="dimmed">We're thirlled you decided to do business with us!</Text>
                     </Stack>
                     <>
+                        <form onSubmit={form.onSubmit(submit)}>
+                            <Container size={520} my={40}>
 
-                        <Stepper active={active} onStepClick={setActive}>
-                            <Stepper.Step label="Main information" description="Provide company name and email address">
-                                <Container size={520} my={40}>
-                                    <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
+                                <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
+
+                                    <Group justify="space-between" align="center">
+
                                         <TextInput
-                                            py={12}
-                                            label="Name"
-                                            placeholder="Noone.com"
+                                            label="Company Legal Name"
+                                            placeholder="Noone"
                                             required
                                             radius="md"
                                             key={form.key('name')}
                                             {...form.getInputProps('name')} />
-                                        <TextInput
-                                            py={12}
-                                            label="Company email"
-                                            placeholder="you@noone.com"
-                                            description={"On this address you'll recieve notifications about your application status"}
-                                            required
-                                            radius="md"
-                                            key={form.key('email')}
-                                            {...form.getInputProps('email')} />
-                                    </Paper>
-                                </Container>
-                            </Stepper.Step>
-                            <Stepper.Step label="Logo" description="Provide your company logo">
-                                <Stack justify="flex-start" align="flex-start" pt={10}>
-                                    <Avatar
-                                        size={"lg"}
-                                        name="Placeholder"
-                                        src={`data:image/jpeg;base64,${avatar}`}
-                                    />
-                                    <PhotoFieldSecondary setFile={acceptFile} form={form} />
-                                </Stack>
-                            </Stepper.Step>
 
-                            <Stepper.Step label="Finish" description="Generate keys">
-                                <Container size={520} my={40}>
-                                    <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
-                                        <PasswordInput
-                                            description="Enter a 2048 bits public RSA key in PKCS#8 format"
-                                            label="Public RSA key"
-                                            placeholder="MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBi...."
-                                            required mt="md"
-                                            radius="md"
-                                            key={form.key('public')}
-                                            {...form.getInputProps('public')} />
-                                        <PasswordInput
-                                            label="Private RSA key"
-                                            description="Enter a 2048 bits private RSA key in PKCS#8 format. Private key will be only used to check the public key, we don't store your private key!"
-                                            placeholder="MIICdQIBADANBgkqhkiG9w0BAQE..."
-                                            required mt="md"
-                                            radius="md"
-                                            key={form.key('private')}
-                                            {...form.getInputProps('private')} />
-                                    </Paper>
-                                </Container>
-                            </Stepper.Step>
-                            <Stepper.Completed>
-                                <></>
-                            </Stepper.Completed>
-                        </Stepper>
+                                        <Stack gap={3}>
+                                            <Group gap={6} justify="flex-start" align="center">
+                                                <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} />
+                                            </Group>
 
-                        <Group justify="center" mt="xl">
-                            <Button variant="default" onClick={prevStep}>Back</Button>
-                            {active < 2 ? <Button onClick={nextStep}>Next step</Button> : <Button>Submit</Button>}
-                        </Group>
+                                            <Dropzone
+                                                multiple={false}
+                                                w={70}
+                                                h={70}
+                                                p={0}
+                                                m={0}
+                                                radius={70}
+                                                onDrop={(files) => acceptFile(files[0])}
+                                                maxSize={5 * 1024 ** 2}
+                                                accept={IMAGE_MIME_TYPE}
+                                                key={form.key('logo')}
+                                            >
+                                                {
+                                                    avatar ? (
+                                                        <Stack>
+                                                            <Avatar
+                                                                w={70}
+                                                                h={70}
+                                                                src={base64Image(avatar)} />
+
+                                                        </Stack>
+
+                                                    ) : (
+
+                                                        <Group pt={17} align="center" justify="center" gap="lg" style={{ pointerEvents: 'none' }}>
+                                                            <Dropzone.Accept>
+                                                                <IconUpload size={32} color="var(--mantine-color-blue-6)" stroke={1.5} />
+                                                            </Dropzone.Accept>
+
+                                                            <Dropzone.Reject>
+                                                                <IconX size={32} color="var(--mantine-color-red-6)" stroke={1.5} />
+                                                            </Dropzone.Reject>
+
+                                                            <Dropzone.Idle>
+                                                                <IconPhoto size={32} color="var(--mantine-color-dimmed)" stroke={1.5} />
+                                                            </Dropzone.Idle>
+                                                        </Group>
+
+                                                    )
+                                                }
+
+                                            </Dropzone>
+                                        </Stack>
+
+
+                                    </Group>
+
+                                    <TextInput
+                                        my={12}
+                                        label="Company Email"
+                                        placeholder="you@noone.com"
+                                        description={"This address will be used to notify you about your application status"}
+                                        required
+                                        radius="md"
+                                        key={form.key('email')}
+                                        {...form.getInputProps('email')} />
+
+
+                                </Paper>
+
+                            </Container>
+
+                            <Group justify="center" mt="xl">
+                                <Button type="submit">Register</Button>
+                            </Group>
+                        </form>
                     </>
                 </Container>
-            ) : (
-
-                <Stack align="center" justify="center" style={{ margin: 20 }}>
-
-                    <Group gap={10}>
-                        <FaCheckCircle size={32} color={"green"} />
-                        <Text size={"xl"}>A link to activate your account has been emailed to the address provided.</Text>
-                    </Group>
-
-                </Stack>
-
-
-            )}
+            ) : <RegistrationEmail email={form.values.email} />}
         </>
     )
 }

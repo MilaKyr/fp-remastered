@@ -1,0 +1,356 @@
+export function jsCode(endpoint: string, authMethod: string): string {
+    const start = `
+const response = await fetch("https://backend.noone.click/oauth${endpoint}", {
+    method: "POST",
+    headers: {
+        "Content-Type": "application/json",`;
+    const end = `
+const data = await response.json();
+console.log(data);`;
+    return authMethod === "Secret Basic" ? `
+const auth = base64.encode("<CLIENT_ID>:<CLIENT_SECRET>");
+${start}
+        "Authorization": "Basic \${auth}",
+    },
+    body: JSON.stringify({
+        token: "<TOKEN>",
+        token_type: "<TOKEN_TYPE>",
+    }),
+});
+${end};
+` : authMethod === "Secret POST" ? `
+${start}
+    },
+    body: JSON.stringify({
+        token: "<TOKEN>",
+        token_type: "<TOKEN_TYPE>",
+        client_id: "<CLIENT_ID>",
+        client_secret: "<CLIENT_SECRET>"
+    }),
+});
+${end};
+` : authMethod === "Secret JWT" ? `
+var jwt = require('jsonwebtoken');
+
+const JTI = "<UNIQUE_JWT_TOKEN_ID>"
+
+var jwt_token = jwt.sign({jti: JTI}, "<CLIENT_SECRET>", {
+    expiresIn: '1h',
+    audience: "${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token",
+    issuer: "<CLIENT_ID>",
+    subject: "<CLIENT_ID>"
+});
+${start}
+    },
+    body: JSON.stringify({
+        token: "<TOKEN>",
+        token_type: "<TOKEN_TYPE>",
+        client_id: "<CLIENT_ID>",
+        client_assertion: jwt_token,
+        client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+    }),
+});
+${end};
+` : `
+var jwt = require('jsonwebtoken');
+
+const JTI = "<UNIQUE_JWT_TOKEN_ID>"
+
+var privateKey = fs.readFileSync('private.key');
+var jwt_token = jwt.sign({jti: JTI}, privateKey, {
+    algorithm: 'RS256',
+    expiresIn: '1h',
+    audience: "${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token",
+    issuer: "<CLIENT_ID>",
+    subject: "<CLIENT_ID>"
+});
+const response = await fetch("https://backend.noone.click/oauth${endpoint}", {
+    method: "POST",
+    headers: {
+        "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+        token: "<TOKEN>",
+        token_type: "<TOKEN_TYPE>",
+        client_id: "<CLIENT_ID>",
+        client_assertion: jwt_token,
+        client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+    }),
+});
+${end};
+`;
+}
+
+
+
+export function curlCode(endpoint: string, authMethod: string): string {
+    return authMethod === "Secret Basic" ? `
+curl --request POST
+'https://backend.noone.click/oauth${endpoint}'
+--header 'Authorization: Basic <CLIENT_ID:CLIENT_SECRET>'
+--header 'Content-Type: application/json'
+--data-raw '{"token": "<token>", "token_type": "<token_type>"}'
+` : authMethod === "Secret POST" ? `
+curl --request POST
+'https://backend.noone.click/oauth${endpoint}'
+--header 'Content-Type: application/json'
+--data-raw '{"token": "<TOKEN>", "token_type": "<TOKEN_TYPE>", 
+            "client_id": "<CLEINT_ID>", "client_secret": "<CLIENT_SECRET>"}'
+` : `
+curl --request POST
+'https://backend.noone.click/oauth${endpoint}'
+--header 'Content-Type: application/json'
+--data-raw '{"token": "<TOKEN>", "token_type": "<TOKEN_TYPE>", 
+            "client_id": "<CLEINT_ID>", "client_assertion": "<JWT>", 
+            "client_assetion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"}'
+`;
+}
+
+
+export function pythonCode(endpoint: string, authMethod: string): string {
+    return authMethod === "Secret Basic" ? `
+import requests
+from requests.auth import HTTPBasicAuth
+
+payload = {"token": "<TOKEN>", "token_type": "<TOKEN_TYPE>"}
+response = requests.post(
+    "https://backend.noone.click/oauth${endpoint}",
+    json=payload,
+    auth=HTTPBasicAuth("<CLIENT_ID>", "<CLIENT_SECRET>"),
+)
+print(response)
+` : authMethod === "Secret POST" ? `
+import requests
+
+payload = {
+    "token": "<TOKEN>",
+    "token_type": "<TOKEN_TYPE>",
+    "client_id": "<CLIENT_ID>",
+    "client_secret": "<CLIENT_SECRET>",
+}
+response = requests.post(
+    "https://backend.noone.click/oauth${endpoint}",
+    json=payload,
+)
+print(response)
+` : authMethod === "Secret JWT" ? `
+import jwt
+import requests
+from datetime import datetime, timedelta
+
+jti = "<UNIQUE_JWT_TOKEN_ID>"
+data = {
+    "iss": "<CLIENT_ID>",
+    "sub": "<CLIENT_ID>",
+    "aud": "${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token",
+    "jti": jti,
+    "exp": datetime.timestamp(datetime.now() + timedelta(hours=1)),
+}
+encoded_jwt = jwt.encode(data, "<CLIENT_SECRET>", algorithm="HS256")
+payload = {
+    "token": "<TOKEN>",
+    "token_type": "<TOKEN_TYPE>",
+    "client_id": "<CLIENT_ID>",
+    "client_assertion": encoded_jwt,
+    "client_assetion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+}
+response = requests.post(
+    "https://backend.noone.click/oauth${endpoint}",
+    json=payload,
+)
+print(response)
+` : `
+import jwt
+import requests
+from datetime import datetime, timedelta
+
+jti = "<UNIQUE_JWT_TOKEN_ID>"
+data = {
+    "iss": "<CLIENT_ID>",
+    "sub": "<CLIENT_ID>",
+    "aud": "${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token",
+    "jti": jti,
+    "exp": datetime.timestamp(datetime.now() + timedelta(hours=1)),
+}
+encoded_jwt = jwt.encode(data, private_key, algorithm="RS256")
+payload = {
+    "token": "<TOKEN>",
+    "token_type": "<TOKEN_TYPE>",
+    "client_id": "<CLIENT_ID>",
+    "client_assertion": encoded_jwt,
+    "client_assetion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+}
+response = requests.post(
+    "https://backend.noone.click/oauth${endpoint}",
+    json=payload,
+)
+print(response)
+`;
+}
+
+
+export function rustCode(endpoint: string, authMethod: string): string {
+    return authMethod === "Secret Basic" ? `
+use serde::{Serialize};
+use reqwest::Client;
+
+const TOKEN: &str = "<YOUR TOKEN>"
+const TOKEN_TYPE: &str = "<Access / Refresh>"
+
+#[derive(Serialize)]
+struct Data {
+    token: String,
+    token_type: Option<String>
+}
+
+let data = Data {
+    token: TOKEN.to_string(),
+    token_type: Some(TOKEN_TYPE)
+}
+let client = Client::new();
+client.post('https://backend.noone.click/oauth${endpoint}')
+    .basic_auth("<CLIENT_ID>", "<CLIENT_SECRET>")
+    .json(data)
+    .send()
+    .await?;
+` : authMethod === "Secret POST" ? `
+use serde::{Serialize};
+use reqwest::Client;
+
+const TOKEN: &str = "<TOKEN>"
+const TOKEN_TYPE: &str = "<Access / Refresh>"
+
+#[derive(Serialize)]
+struct Data {
+    token: String,
+    token_type: Option<String>,
+    client_id: String,
+    client_secret: String,
+}
+
+let data = Data {
+    token: TOKEN.to_string(),
+    token_type: Some(TOKEN_TYPE),
+    client_id: "<CLIENT_ID>",
+    client_secret: "<CLIENT_SECRET>"
+}
+let client = Client::new();
+client.post('https://backend.noone.click/oauth${endpoint}')
+    .json(data)
+    .send()
+    .await?;
+` : authMethod === "Secret JWT" ? `
+use serde::{Serialize, Deserialize};
+use reqwest::Client;
+use jsonwebtoken::{encode, Header};
+use time::PrimitiveDateTime;
+
+const TOKEN: &str = "<TOKEN>"
+const TOKEN_TYPE: &str = "<Access / Refresh>"
+
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Claims {
+    aud: String,
+    exp: usize,
+    jti: String,
+    iss: String,
+    sub: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Data {
+    token: String,
+    token_type: Option<String>,
+    client_id: String,
+    client_assertion: String,
+    client_assetion_type: String
+}
+
+let jti = "<UNIQUE_JWT_TOKEN_ID>";
+
+let expires_at = time::OffsetDateTime::now_utc()
+    .checked_add(1.hours());
+let claims = Claims {
+    iss: "<CLIENT_ID>",
+    sub: "<CLIENT_ID>",
+    aud: "${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token",
+    jti: jti,
+    expt: expires_at.unix_timestamp()
+}
+
+let encoded_jwt = encode(
+    &Header::default(), 
+    claims, 
+    &EncodingKey::from_secret("<CLIENT_SECRET>".as_ref()))?;
+
+let data = Data {
+    token: TOKEN.to_string(),
+    token_type: Some(TOKEN_TYPE),
+    client_id: "<CLIENT_ID>",
+    "client_assertion": encoded_jwt,
+    "client_assetion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+}
+let client = Client::new();
+client.post('https://backend.noone.click/oauth${endpoint}')
+    .json(data)
+    .send()
+    .await?;
+` : `
+use serde::{Serialize, Deserialize};
+use reqwest::Client;
+use jsonwebtoken::{encode, Header, Algorithm};
+use time::PrimitiveDateTime;
+
+const TOKEN: &str = "<TOKEN>"
+const TOKEN_TYPE: &str = "<Access / Refresh>"
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Claims {
+    aud: String,
+    exp: usize,
+    jti: String,
+    iss: String,
+    sub: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Data {
+    token: String,
+    token_type: Option<String>,
+    client_id: String,
+    client_assertion: String,
+    client_assetion_type: String
+}
+
+let jti = "<UNIQUE_JWT_TOKEN_ID>";
+
+let expires_at = time::OffsetDateTime::now_utc()
+    .checked_add(1.hours())?;
+let claims = Claims {
+    iss: "<CLIENT_ID>",
+    sub: "<CLIENT_ID>",
+    aud: "${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token",
+    jti: jti,
+    expt: expires_at.unix_timestamp()
+}
+
+let bytes = include_bytes!("privkey.pem");
+let key = EncodingKey::from_rsa_pem(&bytes)?;
+let header = Header::new(Algorithm::RS256);
+let encoded_jwt = encode(&header, claims, &key)?;
+
+let data = Data {
+    token: TOKEN.to_string(),
+    token_type: Some(TOKEN_TYPE),
+    client_id: "<CLIENT_ID>",
+    "client_assertion": encoded_jwt,
+    "client_assetion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+}
+let client = Client::new();
+client.post('https://backend.noone.click/oauth${endpoint}')
+    .json(data)
+    .send()
+    .await?;
+`;
+}

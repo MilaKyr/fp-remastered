@@ -8,7 +8,8 @@ import {
     Title
 } from "@mantine/core";
 import { IconBan, IconCheck, IconChevronDown, IconChevronUp, IconSelector, IconX } from "@tabler/icons-react";
-import { ConsentAPI, getConsents, ResourceNotFoundError, revokeConsent, ServerError, UnauthorisedError } from "@/app/(auth)/utils";
+import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { ConsentAPI, getConsents, revokeConsent } from "@/app/(auth)/utils";
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

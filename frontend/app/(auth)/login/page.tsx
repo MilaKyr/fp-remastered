@@ -12,7 +12,6 @@ import {
   Title,
   Avatar,
   Stack,
-  ScrollArea,
 } from '@mantine/core';
 import { useForm, isEmail } from '@mantine/form';
 import { notifications } from '@mantine/notifications';

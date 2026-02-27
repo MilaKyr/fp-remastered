@@ -54,7 +54,7 @@ const PasswordTab = () => {
                     </Text>
                     <Stack gap={24} py={12}>
                         <FocusTrap active={true}>
-                            <PinInput onChange={(value) => code.current = value} length={6} />
+                            <PinInput onChange={(value) => code.current = value} type={"number"} length={6} />
                         </FocusTrap>
                     </Stack>
                 </Stack>

@@ -42,10 +42,12 @@ export const HeaderMain = () => {
               Github
             </Button>
           </Group>
+          <Group gap={6}>
           <Group align="center">
             <Button size="md" autoContrast variant="filled" component={Link} href="/login">Log in</Button>
             <Button size="md" autoContrast variant="outline" component={Link} href="/register">Sign up</Button>
-
+          </Group>
+              <Button size="md" autoContrast variant="subtle" component={Link} href="/business/login">Business</Button>
           </Group>
         </Group>
       </Group>
