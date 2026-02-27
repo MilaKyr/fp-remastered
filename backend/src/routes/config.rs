@@ -1,9 +1,9 @@
 use crate::errors::ApiError;
-use crate::routes::utils::verify_user;
+use crate::routes::utils::{verify_client, verify_user};
 use crate::state::AppState;
 use actix_identity::Identity;
 use actix_web::web::{Data, Json};
-use actix_web::{get, Responder};
+use actix_web::{get, Error, Responder};
 
 #[utoipa::path(get,
     path = "profile_categories/",
@@ -39,7 +39,11 @@ async fn available_scopes(
     state: Data<AppState>,
     user: Option<Identity>,
 ) -> actix_web::Result<impl Responder> {
-    let _ = verify_user(&user, &state).await?;
+    if let Err(ApiError::Unauthorized) = verify_user(&user, &state).await {
+        if let Err(ApiError::Unauthorized) = verify_client(&user, &state).await {
+            return Err(Error::from(ApiError::Unauthorized));
+        }
+    }
     let ids = state
         .get_claim_ids()
         .await

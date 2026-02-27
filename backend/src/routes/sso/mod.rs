@@ -12,7 +12,7 @@ use crate::routes::sso::utils::{
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
-use actix_web::web::{Data, Form, Json, Query, Redirect};
+use actix_web::web::{Data, Json, Query, Redirect};
 use actix_web::{get, post, HttpResponse, Responder, Result};
 use actix_web_httpauth::extractors::basic::BasicAuth;
 use std::borrow::Cow;
@@ -49,13 +49,13 @@ pub async fn get_oauth_config() -> HttpResponse {
 )]
 #[post("/revoke")]
 pub async fn revoke_token(
-    payload: Form<HashMap<String, String>>,
+    payload: Json<HashMap<String, String>>,
     data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
     let payload = payload.into_inner();
     let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = client(&payload, &data, auth, &iss).await?;
+    let client_id = client(&payload, &data, auth, &iss).await?;
     let token = payload.get("token").ok_or(TokenError::InvalidRequest)?;
     if let Some(val) = payload.get("token_token") {
         let token_type: TokenType =
@@ -64,7 +64,7 @@ pub async fn revoke_token(
             return Err(TokenError::UnsupportedTokenType);
         }
     }
-    data.delete_token(&client, token)
+    data.delete_token(&client_id, token)
         .await
         .map_err(|_| TokenError::ServerError)?;
     Ok(HttpResponse::Ok().finish())
@@ -82,20 +82,21 @@ pub async fn revoke_token(
 )]
 #[post("/introspect")]
 pub async fn introspect(
-    payload: Form<HashMap<String, String>>,
+    payload: Json<HashMap<String, String>>,
     data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<impl Responder, TokenError> {
     let payload = payload.into_inner();
+    let backend_url = env::var("BACKEND_URL").map_err(|_| TokenError::ServerError)?;
     let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = client(&payload, &data, auth, &iss).await?;
+    let client_id = client(&payload, &data, auth, &backend_url).await?;
     let token = payload.get("token").ok_or(TokenError::InvalidRequest)?;
     let token_type = match payload.get("token_type") {
         Some(val) => serde_json::from_str::<TokenType>(val).ok(),
         None => None,
     };
     let response = data
-        .introspect_token(&client, token, &token_type, iss)
+        .introspect_token(&client_id, token, &token_type, iss)
         .await
         .map_err(|_| TokenError::ServerError)?;
     Ok(Json(response))

@@ -1,4 +1,4 @@
-use super::utils::client;
+use super::utils::{token_client};
 use crate::data_models::{GrantType, ScopeType};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
@@ -41,7 +41,7 @@ async fn handle_token_req(
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
     let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = client(payload, data, auth, &iss).await?;
+    let client = token_client(payload, data, auth, &iss).await?;
     let grant_type = payload
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest)?;

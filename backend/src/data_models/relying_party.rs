@@ -6,6 +6,7 @@ use sea_orm::DerivePartialModel;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
+use crate::errors::DatabaseError;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub enum ClientAuthorisation {
@@ -79,14 +80,17 @@ pub struct RelyingPartyEncrypted {
     pub key: String,
 }
 
-impl From<&relying_party::Model> for RelyingPartyEncrypted {
-    fn from(value: &relying_party::Model) -> Self {
-        Self {
+impl TryFrom<&relying_party::Model> for RelyingPartyEncrypted {
+    type Error = DatabaseError;
+
+    fn try_from(value: &relying_party::Model) -> Result<Self, Self::Error> {
+        let public_key = value.public_key.clone();
+        Ok(Self {
             id: value.id.clone(),
             name: value.name.clone(),
             logo: value.logo.clone(),
-            key: value.public_key.clone(),
-        }
+            key: public_key.ok_or(DatabaseError::NotFound("verified client".to_string()))?,
+        })
     }
 }
 

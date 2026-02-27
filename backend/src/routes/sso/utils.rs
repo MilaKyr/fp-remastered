@@ -13,7 +13,7 @@ use std::str::FromStr;
 use url::Url;
 use uuid::Uuid;
 
-pub(crate) async fn client(
+pub(crate) async fn token_client(
     payload: &HashMap<String, String>,
     data: &Data<AppState>,
     auth: Option<BasicAuth>,
@@ -58,7 +58,7 @@ pub(crate) async fn client(
                 Algorithm::RS256
             };
             let mut validation = Validation::new(alg);
-            validation.set_audience(&[format!("{iss}/api/sso/token")]);
+            validation.set_audience(&[format!("{iss}/oauth/token")]);
             validation.set_issuer(&[client_id.to_string()]);
             validation.set_required_spec_claims(&["sub", &client_id.to_string()]);
             let decoding_key = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
@@ -90,6 +90,89 @@ pub(crate) async fn client(
         .map_err(|_| TokenError::InvalidRequest)?;
     Ok(client)
 }
+
+pub(crate) async fn client(
+    payload: &HashMap<String, String>,
+    data: &Data<AppState>,
+    auth: Option<BasicAuth>,
+    backend_url: &String,
+) -> Result<Uuid, TokenError> {
+    let body_param = payload.get("client_id").cloned();
+    let auth_param = auth.as_ref().and_then(|value| Some(value.user_id().to_string()));
+    // if both are empty, client is bot authorised
+    if body_param.is_none() && auth_param.is_none() {
+        return Err(TokenError::InvalidClient);
+    }
+    // if both provided, but not the same, client is bot authorised
+    if body_param.is_some() && auth_param.is_some() && body_param != auth_param {
+        return Err(TokenError::InvalidClient);
+    }
+    let id = body_param.unwrap_or_else(|| auth_param.unwrap());
+    let client_id = Uuid::from_str(&id).map_err(|_| TokenError::InvalidClient)?;
+    let client_keys = data
+        .get_client_keys(&client_id)
+        .await
+        .map_err(|err| match err {
+            StateError::DatabaseError(DatabaseError::NotFound(_)) => TokenError::InvalidClient,
+            _ => TokenError::ServerError,
+        })?;
+    match client_keys.auth_method {
+        OidcAuthMethod::ClientSecretBasic => {
+            match auth {
+                Some(auth_value) => {
+                    let client_secret = auth_value.password().ok_or(TokenError::InvalidClient)?;
+                    if client_secret.to_string() != client_keys.secret {
+                        return Err(TokenError::InvalidClient);
+                    }
+
+                },
+                None => return Err(TokenError::InvalidClient)
+            }
+        }
+        OidcAuthMethod::ClientSecretPost => {
+            let client_secret = payload
+                .get("client_secret")
+                .ok_or(TokenError::InvalidClient)?;
+            if client_secret != &client_keys.secret {
+                return Err(TokenError::InvalidClient);
+            }
+        }
+        _ => {
+            let client_assertion = payload
+                .get("client_assertion")
+                .ok_or(TokenError::InvalidClient)?;
+            let alg = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
+                Algorithm::HS256
+            } else {
+                Algorithm::RS256
+            };
+            let mut validation = Validation::new(alg);
+            validation.set_audience(&[format!("{backend_url}/oauth/token")]);
+            validation.set_issuer(&[client_id.to_string()]);
+            validation.set_required_spec_claims(&["sub"]);
+            let decoding_key = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
+                DecodingKey::from_secret(client_keys.secret.as_ref())
+            } else {
+                DecodingKey::from_rsa_pem(
+                    format!(
+                        "-----BEGIN PUBLIC KEY-----\
+                 {}\
+                 -----END PUBLIC KEY-----",
+                        client_keys.public_key
+                    )
+                        .as_bytes(),
+                )
+                    .map_err(|_| TokenError::ServerError)?
+            };
+            let _ =
+                jsonwebtoken::decode::<AuthClaims>(client_assertion, &decoding_key, &validation)
+                    .map_err(|_|TokenError::InvalidClient)?;
+
+        }
+    }
+    Ok(client_id)
+}
+
 
 fn get_url_query(url: &mut Url, params: &[(&str, &str)]) {
     for (p, q) in params {

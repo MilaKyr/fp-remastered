@@ -35,6 +35,7 @@ pub async fn login(
     Ok(HttpResponse::Ok().json(logged_user))
 }
 
+
 #[get("/whoami")]
 pub async fn who_am_i(
     user: Option<Identity>,

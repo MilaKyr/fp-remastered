@@ -3,22 +3,11 @@ pub mod partial_models;
 use crate::data_models::claim::Address;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::PartialUserUpload;
-use crate::data_models::{
-    AcceptedScope, AccessHistory, Client, Consent, ConsentFull, ConsentStatus, FlatSharedProfile,
-    LoggedUserModel, LoginAttempt, LoginHistory, Profile, ProfileCategory, ProfileScopeIds,
-    RegisteredScope, RelyingPartyUserBrief, RevokedClaims, ScopeQueryResult, TokenType,
-    UploadProfile, User,
-};
-use crate::database::postgres::partial_models::{
-    ClientKeys, ConsentPartialModel, ProfileClaimsPartialModel, SharedProfileClaimsPartialModel,
-    TokenInfoModel, UserPartialModel,
-};
+use crate::data_models::{AcceptedScope, AccessHistory, Client, Consent, ConsentFull, ConsentStatus, FlatSharedProfile, LoggedUserModel, LoginAttempt, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, RevokedClaims, ScopeQueryResult, TokenType, UploadProfile, User};
+use crate::database::postgres::partial_models::{ClientCredentials, ClientKeys, ConsentPartialModel, ProfileClaimsPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel, UserPartialModel};
 use crate::database::utils::get_time;
 use crate::errors::DatabaseError;
-use entity::sea_orm_active_enums::{
-    ConsentStatus as ConsentStatusSeaOrm, IssuedTokenType, ScopeType as ScopeTypeSeaOrm,
-    VerificationStatus,
-};
+use entity::sea_orm_active_enums::{ConsentStatus as ConsentStatusSeaOrm, IssuedTokenType, OidcAuthMethod, ScopeType as ScopeTypeSeaOrm, VerificationStatus};
 use entity::*;
 use itertools::Itertools;
 use migration::Order;
@@ -33,6 +22,7 @@ use std::str::FromStr;
 use time::ext::NumericalDuration;
 use time::{Date, PrimitiveDateTime};
 use uuid::Uuid;
+use crate::data_models::business::NewClient;
 
 #[derive(Debug, Clone)]
 pub struct SQLDb {
@@ -1203,11 +1193,11 @@ impl SQLDb {
         Ok(())
     }
 
-    pub async fn delete_token(&self, client: &Client, token: &String) -> Result<(), DatabaseError> {
+    pub async fn delete_token(&self, client_id: &Uuid, token: &String) -> Result<(), DatabaseError> {
         let model = issued_token::Entity::find()
             .filter(issued_token::Column::Token.eq(token.clone()))
             .left_join(consent::Entity)
-            .filter(consent::Column::RpId.eq(client.id.clone()))
+            .filter(consent::Column::RpId.eq(client_id.clone()))
             .find_also_related(token_type::Entity)
             .one(&self.conn)
             .await?;
@@ -1236,21 +1226,21 @@ impl SQLDb {
 
     pub async fn introspect_token(
         &self,
-        client: &Client,
+        client_id: &Uuid,
         token: &String,
         token_type: &Option<TokenType>,
     ) -> Result<Option<TokenInfoModel>, DatabaseError> {
         let mut statement = issued_token::Entity::find()
             .filter(issued_token::Column::Token.eq(token.clone()))
-            .filter(issued_token::Column::ExpireAt.gt(get_time()));
+            .filter(issued_token::Column::ExpireAt.gt(get_time()))
+            .left_join(token_type::Entity);
         if let Some(token_type) = token_type {
             statement = statement
-                .left_join(token_type::Entity)
                 .filter(token_type::Column::Name.eq(token_type.to_string()))
         }
         statement
             .left_join(consent::Entity)
-            .filter(consent::Column::RpId.eq(client.id.clone()))
+            .filter(consent::Column::RpId.eq(client_id.clone()))
             .join(JoinType::LeftJoin, consent::Relation::SharedProfile.def())
             .into_partial_model()
             .one(&self.conn)
@@ -1443,4 +1433,170 @@ impl SQLDb {
             .await?;
         Ok(())
     }
+
+    pub async fn get_client_by_email(&self, email: &String) -> Result<relying_party::Model, DatabaseError> {
+        relying_party::Entity::find()
+            .filter(relying_party::Column::ContactEmail.eq(email.clone()))
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Email".to_string()))
+    }
+
+    pub async fn get_client_credentials(&self, client_id: &Uuid) -> Result<ClientCredentials, DatabaseError> {
+        relying_party::Entity::find_by_id(client_id.clone())
+            .left_join(verification_status::Entity)
+            .select_only()
+            .columns([relying_party::Column::Secret, relying_party::Column::AuthMethod])
+            .column(verification_status::Column::Name)
+            .into_partial_model::<ClientCredentials>()
+            .one(&self.conn).await?
+            .ok_or(DatabaseError::NotFound("Client".to_string()))
+    }
+
+    pub async fn registered_urls(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
+        redirect_uri::Entity::find()
+            .filter(redirect_uri::Column::RpId.eq(client_id.clone()))
+            .select_only()
+            .column(redirect_uri::Column::Uri)
+            .into_tuple::<String>()
+            .all(&self.conn)
+        .await.map_err(DatabaseError::from)
+    }
+
+    pub async fn delete_client(&self, client_id: &Uuid) -> Result<(), DatabaseError> {
+        let client = self.get_client(client_id).await?;
+        client.cascade_delete(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn delete_client_scopes(&self, client_id: &Uuid, scope_ids: Vec<i32>) -> Result<(), DatabaseError> {
+        let _ = rp_claims::Entity::delete_many()
+            .filter(Condition::all()
+                .add(rp_claims::Column::RpId.eq(client_id.clone()))
+                .add(rp_claims::Column::ClaimId.is_in(scope_ids.clone()))
+            )
+            .exec(&self.conn)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn update_client_scopes(&self, client_id: &Uuid, new: Vec<RequestedScope>, modified: Vec<RequestedScope>) -> Result<(), DatabaseError> {
+        let mut to_insert = vec![];
+        for scope in new.iter() {
+            to_insert.push(rp_claims::ActiveModel {
+                id: ActiveValue::NotSet,
+                rp_id: ActiveValue::Set(client_id.clone()),
+                claim_id: ActiveValue::Set(scope.id.clone()),
+                optional: ActiveValue::Set(scope.optional),
+                purpose: ActiveValue::Set(scope.purpose.clone()),
+                created_at: ActiveValue::Set(get_time()),
+                modified_at: Default::default(),
+            });
+        }
+        rp_claims::Entity::insert_many(to_insert).exec(&self.conn).await?;
+        for scope in modified.iter() {
+            let model = rp_claims::Entity::find()
+                .filter(Condition::all()
+                    .add(rp_claims::Column::ClaimId.eq(scope.id.clone()))
+                    .add(rp_claims::Column::RpId.eq(client_id.clone()))
+                ).one(&self.conn).await?.ok_or(DatabaseError::NotFound("Updated scopes".to_string()))?;
+            let mut active: rp_claims::ActiveModel = model.into();
+            active.purpose = ActiveValue::Set(scope.purpose.clone());
+            active.optional = ActiveValue::Set(scope.optional);
+            active.modified_at = ActiveValue::Set(Some(get_time()));
+            active.save(&self.conn).await?;
+        }
+        let client = relying_party::Entity::find_by_id(client_id.clone())
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Client".to_string()))?;
+        let mut active: relying_party::ActiveModel  = client.into();
+        let in_review = verification_status::Entity::find()
+            .filter(verification_status::Column::Name.eq(VerificationStatus::InReview))
+            .one(&self.conn).await?.ok_or(DatabaseError::FailedQuery("Verification status not found".to_string()))?;
+        active.status_id = ActiveValue::Set(in_review.id.clone());
+        active.modified_at = ActiveValue::Set(Some(get_time()));
+        active.save(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn get_client_redirects(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
+        redirect_uri::Entity::find()
+            .filter(redirect_uri::Column::RpId.eq(client_id.clone()))
+            .select_only()
+            .column(redirect_uri::Column::Uri)
+            .into_tuple::<String>()
+            .all(&self.conn)
+            .await.map_err(DatabaseError::from)
+    }
+
+    pub async fn update_redirects(&self, client_id: &Uuid, new_redirects: Vec<String>,
+                                  to_delete: Vec<String>) -> Result<(), DatabaseError> {
+        redirect_uri::Entity::delete_many()
+            .filter(Condition::all()
+                .add(redirect_uri::Column::RpId.eq(client_id.clone()))
+                .add(redirect_uri::Column::Uri.is_in(to_delete))
+            ).exec(&self.conn)
+            .await?;
+        let mut to_insert = vec![];
+        for new_redirect in new_redirects.iter() {
+            to_insert.push(
+                redirect_uri::ActiveModel {
+                    id: ActiveValue::NotSet,
+                    rp_id: ActiveValue::Set(client_id.clone()),
+                    uri: ActiveValue::Set(new_redirect.clone()),
+                    created_at: ActiveValue::Set(get_time()),
+                    modified_at: Default::default(),
+                }
+            )
+        }
+        redirect_uri::Entity::insert_many(to_insert).exec(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn update_client_auth(&self, client_id: &Uuid, key: String, auth_method: OidcAuthMethod) -> Result<(), DatabaseError> {
+        let model = relying_party::Entity::find_by_id(client_id.clone())
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Client".to_string()))?;
+        let mut active: relying_party::ActiveModel = model.into();
+        active.public_key = ActiveValue::Set(Some(key));
+        active.auth_method = ActiveValue::Set(auth_method);
+        active.modified_at = ActiveValue::Set(Some(get_time()));
+        active.save(&self.conn).await?;
+        Ok(())
+    }
+
+    pub async fn update_contact_email(&self, client_id: &Uuid, email: &String) -> Result<String, DatabaseError> {
+        let model = relying_party::Entity::find_by_id(client_id.clone())
+            .one(&self.conn)
+            .await?
+            .ok_or(DatabaseError::NotFound("Client".to_string()))?;
+        let old_email = model.contact_email.clone();
+        let mut active: relying_party::ActiveModel = model.into();
+        active.contact_email = ActiveValue::Set(email.clone());
+        active.modified_at = ActiveValue::Set(Some(get_time()));
+        active.save(&self.conn).await?;
+        Ok(old_email)
+    }
+
+    pub async fn register_client(&self, client: NewClient) -> Result<Uuid, DatabaseError> {
+        let client_id = Uuid::new_v4();
+        let status = verification_status::Entity::find()
+            .filter(verification_status::Column::Name.eq(VerificationStatus::VerificationNeeded))
+            .one(&self.conn).await?.ok_or(DatabaseError::FailedQuery("Verification status not found".to_string()))?;
+        let new_client = relying_party::ActiveModel {
+            id: ActiveValue::Set(client_id.clone()),
+            status_id: ActiveValue::Set(status.id.clone()),
+            name: ActiveValue::Set(client.name.clone()),
+            logo: ActiveValue::Set(client.logo.clone()),
+            auth_method: ActiveValue::Set(OidcAuthMethod::ClientSecretBasic),
+            contact_email: ActiveValue::Set(client.contact_email.clone()),
+            created_at: ActiveValue::Set(get_time()),
+            ..Default::default()
+        };
+        new_client.save(&self.conn).await?;
+        Ok(client_id)
+    }
+
 }

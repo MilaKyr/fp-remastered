@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 pub enum EmailType {
     Welcome,
     EmailChange,
-    NewConsent
+    NewConsent,
+    BusinessLogin,
+    BusinessWelcome
 }
 
 
@@ -12,8 +14,10 @@ impl EmailType {
     pub fn template_id(&self) -> String {
         match self {
             EmailType::Welcome =>  env::var("EMAIL_WELCOME_TEMPLATE_UUID").expect("Failed to find EMAIL_TEMPLATE_UUID in .env"),
+            EmailType::BusinessWelcome =>  env::var("EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID").expect("Failed to find EMAIL_TEMPLATE_UUID in .env"),
             EmailType::EmailChange => env::var("EMAIL_CHANGE_TEMPLATE_UUID").expect("Failed to find EMAIL_CHANGE_TEMPLATE_UUID in .env"),
             EmailType::NewConsent => env::var("EMAIL_CONSENT_TEMPLATE_UUID").expect("Failed to find EMAIL_CONSENT_TEMPLATE_UUID in .env"),
+            EmailType::BusinessLogin => env::var("EMAIL_BUSINESS_TEMPLATE_UUID").expect("Failed to find EMAIL_BUSINESS_TEMPLATE_UUID in .env"),
         }
     }
 }
@@ -50,17 +54,20 @@ pub struct TemplateVariables {
     pub company_info_city: String,
     pub company_info_country: String,
     pub company_info_zip_code: String,
-    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rp_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>
 }
 
 impl TemplateVariables {
-    pub fn new_with_name(name: String) -> Self {
+    pub fn new() -> Self {
         let company_name = env::var("EMAIL_COMPANY_NAME")
             .expect("Failed to find EMAIL_COMPANY_NAME in .env");
         Self {
@@ -69,10 +76,11 @@ impl TemplateVariables {
             company_info_city: "Warsaw".to_string(),
             company_info_country: "Poland".to_string(),
             company_info_zip_code: "03-0000".to_string(),
-            name,
+            name: None,
             token: None,
             email: None,
             rp_name: None,
+            code: None,
         }
     }
 }
@@ -89,8 +97,9 @@ pub struct EmailStructure {
 impl EmailStructure {
 
     pub fn new_welcome(name: String, token: String) -> EmailStructure {
-        let mut template_variables = TemplateVariables::new_with_name(name);
+        let mut template_variables = TemplateVariables::new();
         template_variables.token = Some(token);
+        template_variables.name = Some(name);
         Self {
             from: FromAddress::default(),
             to: vec![],
@@ -101,8 +110,9 @@ impl EmailStructure {
     }
 
     pub fn new_email_change(name: String, email: String) -> EmailStructure {
-        let mut template_variables = TemplateVariables::new_with_name(name);
+        let mut template_variables = TemplateVariables::new();
         template_variables.email = Some(email);
+        template_variables.name = Some(name);
         Self {
             from: FromAddress::default(),
             to: vec![],
@@ -112,14 +122,32 @@ impl EmailStructure {
     }
 
     pub fn new_consent(name: String, rp_name: String) -> EmailStructure {
-        let mut template_variables = TemplateVariables::new_with_name(name);
+        let mut template_variables = TemplateVariables::new();
         template_variables.rp_name = Some(rp_name);
+        template_variables.name = Some(name);
         Self {
             from: FromAddress::default(),
             to: vec![],
             template_uuid: EmailType::NewConsent.template_id(),
             template_variables
         }
+    }
+
+    pub fn new_business_login(code: &String) -> EmailStructure {
+        let mut template_variables = TemplateVariables::new();
+        template_variables.token = Some(code.clone());
+        Self {
+            from: FromAddress::default(),
+            to: vec![],
+            template_uuid: EmailType::BusinessLogin.template_id(),
+            template_variables
+        }
+    }
+
+    pub fn business_welcome(name: &String, code: &String) -> EmailStructure {
+        let mut email = Self::new_welcome(name.clone(), code.clone());
+        email.template_uuid = EmailType::BusinessWelcome.template_id();
+        email
     }
 }
 

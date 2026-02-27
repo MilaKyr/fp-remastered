@@ -1,4 +1,5 @@
 use std::env;
+use reqwest::Client;
 use crate::errors::StateError;
 use crate::data_models::{EmailStructure, ToAddress};
 
@@ -12,7 +13,7 @@ impl SMTP {
             .expect("Failed to find EMAIL_API_KEY in .env");
         let url = env::var("EMAIL_SEND_URL")
             .expect("Failed to find EMAIL_SEND_URL in .env");
-        let client = reqwest::Client::new();
+        let client = Client::new();
         client.post(url)
             .header("Authorization", format!("Bearer {api_token}"))
             .json(&email)
@@ -37,6 +38,18 @@ impl SMTP {
 
     pub async fn email_change(email_address: &String, name: &String, new_email: &String,) -> Result<(), StateError> {
         let mut email = EmailStructure::new_email_change(name.clone(), new_email.clone());
+        email.to.push(ToAddress{email: email_address.clone()});
+        Self::send_request(email).await
+    }
+
+    pub async fn business_login(email_address: &String, code: &String) -> Result<(), StateError> {
+        let mut email = EmailStructure::new_business_login(code);
+        email.to.push(ToAddress{email: email_address.clone()});
+        Self::send_request(email).await
+    }
+
+    pub async fn business_welcome(email_address: &String, name: &String, token: &String) -> Result<(), StateError> {
+        let mut email = EmailStructure::business_welcome(name, token);
         email.to.push(ToAddress{email: email_address.clone()});
         Self::send_request(email).await
     }

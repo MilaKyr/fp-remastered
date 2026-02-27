@@ -6,6 +6,7 @@ mod jwt;
 mod routes;
 mod state;
 mod smtp;
+mod utils;
 
 use crate::routes::sso::auth::{authorize_client, authorize_client_get};
 use crate::routes::token::get_token;
@@ -124,9 +125,27 @@ fn init(cfg: &mut web::ServiceConfig) {
             )
             .service(
                 scope("/client")
-                    .service(get_client_info)
+                    .service(check_client_scopes)
                     .service(get_client_basic),
-            ),
+            )
+            .service(
+                scope("/business")
+                    .service(delete_client)
+                    .service(preregister_client)
+                    .service(create_client)
+                    .service(client_login)
+                    .service(client_login_code)
+                    .service(whoami_client)
+                    .service(scopes)
+                    .service(create_scopes)
+                    .service(redirects)
+                    .service(update_email)
+                    .service(update_auth)
+                    .service(upload_files)
+                    .route("/files/domain", web::get().to(get_domain_file))
+                    .route("/files/features", web::get().to(get_features_file))
+            )
+
     )
         .service(healthcheck);
 }
@@ -240,7 +259,9 @@ async fn main() -> std::io::Result<()> {
                     .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
                     .allowed_origin("https://noone.click")
-                    .supports_credentials(),
+                    .allowed_origin("http://127.0.0.1:3000")
+                    .supports_credentials()
+                    .expose_headers(["content-Disposition", "Content-Disposition", "CONTENT-DISPOSITION"]),
             )
     })
     .keep_alive(Duration::from_secs(keep_alive_sec))

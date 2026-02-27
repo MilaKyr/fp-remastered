@@ -14,6 +14,8 @@ pub mod user;
 pub mod user_info;
 mod utils;
 pub mod email;
+pub mod business;
+pub mod traits;
 
 use base64::prelude::*;
 use base64::Engine;
@@ -22,6 +24,7 @@ use std::fmt::{Display, Formatter};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub use traits::*;
 pub use access_history::*;
 pub use claim::*;
 pub use consent::*;

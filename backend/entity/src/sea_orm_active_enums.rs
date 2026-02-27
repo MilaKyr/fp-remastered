@@ -31,6 +31,8 @@ pub enum VerificationStatus {
     Denied,
     #[sea_orm(string_value = "in_review")]
     InReview,
+    #[sea_orm(string_value = "verification_needed")]
+    VerificationNeeded,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]

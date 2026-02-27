@@ -33,7 +33,7 @@ pub struct ScopeResponse {
     )
 )]
 #[post("/{client_id}")]
-pub async fn get_client_info(
+pub async fn check_client_scopes(
     client_id: Path<Uuid>,
     payload: Json<ScopeToCheck>,
     state: Data<AppState>,
@@ -52,6 +52,9 @@ pub async fn get_client_info(
     };
     Ok(Json(response))
 }
+
+
+
 
 #[utoipa::path(
     get,
@@ -75,3 +78,5 @@ pub async fn get_client_basic(
         .map_err(|_| ApiError::BadClientData)?;
     Ok(Json(rp))
 }
+
+

@@ -1,4 +1,4 @@
-use entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, OidcAuthMethod, ScopeType};
+use entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, OidcAuthMethod, ScopeType, VerificationStatus};
 use sea_orm::prelude::{TimeDateTime};
 use sea_orm::DerivePartialModel;
 use time::{Date, PrimitiveDateTime};
@@ -127,4 +127,20 @@ pub struct UserPartialModel {
     pub auth: Auth,
     #[sea_orm(nested)]
     pub user_settings: UserSettingOtp,
+}
+
+#[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "entity::verification_status::Entity")]
+pub struct VerificationStatusPartial {
+    pub name: VerificationStatus,
+}
+
+#[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "entity::relying_party::Entity")]
+pub struct ClientCredentials {
+    #[sea_orm(nested)]
+    pub verification_status: VerificationStatusPartial,
+    pub contact_email: String,
+    pub secret: Option<String>,
+    pub auth_method: OidcAuthMethod
 }

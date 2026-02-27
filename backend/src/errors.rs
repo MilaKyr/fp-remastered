@@ -114,8 +114,12 @@ pub enum StateError {
     OtpFailed,
     #[error("OTP failed: {0}")]
     OtpTimeError(#[from] std::time::SystemTimeError),
-    #[error("Mail faild: {0}")]
-    MailError(#[from] reqwest::Error)
+    #[error("Mail failed: {0}")]
+    MailError(#[from] reqwest::Error),
+    #[error("Already exists")]
+    AlreadyExists,
+    #[error("File parsing error")]
+    IOError(#[from] std::io::Error),
 }
 
 #[derive(Debug, Display, derive_more::derive::Error)]
@@ -171,7 +175,7 @@ pub enum ApiError {
     Unauthorized,
 
     #[display("already registered")]
-    UserAlreadyRegistered,
+    AlreadyRegistered,
 
     #[display("forbidden")]
     Forbidden,
@@ -183,7 +187,7 @@ impl ResponseError for ApiError {
             ApiError::BadClientData => StatusCode::BAD_REQUEST,
             ApiError::NotFound => StatusCode::NOT_FOUND,
             ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
-            ApiError::UserAlreadyRegistered => StatusCode::CONFLICT,
+            ApiError::AlreadyRegistered => StatusCode::CONFLICT,
             ApiError::Forbidden => StatusCode::FORBIDDEN,
         }
     }
@@ -209,7 +213,7 @@ impl From<StateError> for ApiError {
             StateError::UuidError(_) => ApiError::BadClientData,
             StateError::Request(RequestError::Unauthorised) => ApiError::Unauthorized,
             StateError::Request(RequestError::UserAlreadyRegistered) => {
-                ApiError::UserAlreadyRegistered
+                ApiError::AlreadyRegistered
             }
             StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => {
                 ApiError::Unauthorized
@@ -223,6 +227,8 @@ impl From<StateError> for ApiError {
             StateError::JwtError(_) => ApiError::InternalError,
             StateError::OtpFailed => ApiError::Forbidden,
             StateError::OtpTimeError(_) => ApiError::Forbidden,
+            StateError::AlreadyExists => ApiError::AlreadyRegistered,
+            StateError::IOError(_) => ApiError::InternalError,
         }
     }
 }

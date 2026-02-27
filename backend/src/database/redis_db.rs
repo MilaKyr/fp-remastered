@@ -7,7 +7,6 @@ use redis::{AsyncCommands, ExistenceCheck, HashFieldExpirationOptions, SetExpiry
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use uuid::Uuid;
-use crate::routes::RegistrationCredentials;
 
 const JWKS_EXPIRATION_SEC: u64 = 2 * 86400;
 const JWKS_KEY: &'static str = "jwks";
@@ -32,20 +31,16 @@ impl SSODb {
             .map_err(|err| DatabaseError::RedisError(err))
     }
 
-    pub async fn save_temporary_registration(&self, token: &String, credentials: RegistrationCredentials) -> Result<(), DatabaseError> {
+    pub async fn save_temporary_registration(&self, token: &String, registration: String) -> Result<(), DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let registration = serde_json::to_string(&credentials)?;
         conn.set::<_, _, ()>(token.clone(), registration).await?;
         Ok(())
     }
 
-    pub async fn get_temporary_registered(&self, token: &String) -> Result<RegistrationCredentials, DatabaseError> {
+    pub async fn get_temporary_registered(&self, token: &String) -> Result<String, DatabaseError> {
         let mut conn = self.new_connection().await?;
         let registration: Option<String> = conn.get_del(token.clone()).await?;
-        if let Some(prev_reg) = registration {
-            return serde_json::from_str::<RegistrationCredentials>(&prev_reg).map_err(DatabaseError::from)
-        }
-        Err(DatabaseError::NotFound("No one registered".to_string()))
+        registration.ok_or(DatabaseError::NotFound("No one registered".to_string()))
     }
 
 
@@ -210,5 +205,20 @@ impl SSODb {
             );
         }
         Ok(to_return)
+    }
+
+    pub async fn save_login_code(&self, email: &String, code: &String) -> Result<(), DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let opts = SetOptions::default()
+            .with_expiration(SetExpiry::EX(300)); // 5 min
+        conn.set_options(email.to_string(), code.to_string(), opts)
+            .await
+            .map_err(|err| DatabaseError::RedisError(err))
+    }
+
+    pub async fn get_login_code(&self, email: &String) -> Result<String, DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let code: Option<String> = conn.get(email.to_string()).await.map_err(|err| DatabaseError::RedisError(err))?;
+        code.ok_or_else(|| DatabaseError::NotFound(email.to_string()))
     }
 }

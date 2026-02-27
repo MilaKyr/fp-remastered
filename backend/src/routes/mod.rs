@@ -9,6 +9,7 @@ pub mod shared_profile_claims;
 pub mod sso;
 pub mod user;
 mod utils;
+pub mod business;
 
 use actix_identity::Identity;
 pub use auth::*;
@@ -21,6 +22,7 @@ pub use settings::*;
 pub use shared_profile_claims::*;
 pub use sso::*;
 pub use user::*;
+pub use business::*;
 
 use crate::data_models::FlatProfile;
 use crate::errors::ApiError;
@@ -39,6 +41,7 @@ pub struct LoginCredentials {
     pub master_password_hash: String,
     pub id_token: Option<String>
 }
+
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct RegistrationCredentials {

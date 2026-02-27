@@ -10,3 +10,4 @@ curl.sh
 .env
 /ecdsa
 /rsa
+/uploads/*

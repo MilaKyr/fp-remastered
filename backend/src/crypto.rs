@@ -13,6 +13,8 @@ use sha2::Digest;
 pub const URLSAFE_BASE64: &[u8] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
+pub const ALPHANUMERIC: &[u8] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 #[derive(Debug, Clone)]
 pub struct Crypto {}
 
@@ -72,6 +74,17 @@ impl Crypto {
 
     pub fn generate_auth_code() -> String {
         Self::generate_token(15)
+    }
+
+    pub fn generate_login_code() -> String {
+        let mut rng = rand::rngs::StdRng::from_os_rng();
+        let uniform = Uniform::new(0, ALPHANUMERIC.len()).unwrap();
+        (0..8)
+            .map(|_| {
+                let idx = rng.sample(uniform);
+                ALPHANUMERIC[idx] as char
+            })
+            .collect()
     }
 
     pub fn at_hash(access_token: &String) -> String {

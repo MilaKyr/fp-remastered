@@ -3,27 +3,27 @@ use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::{LoggedUserResponse, PartialUserUpload};
-use crate::data_models::{
-    AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem,
-    ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled,
-    OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope,
-    RelyingPartyUserBrief, RevokedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile,
-    User, UserInfoResponse,
-};
+use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, RevokedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse};
 use crate::database::postgres::partial_models::ClientKeys;
 use crate::database::Database;
 use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenError};
 use crate::jwt::Jwt;
-use crate::routes::{LoginCredentials, RegistrationCredentials};
+use crate::routes::{LoginCredentials, RegistrationCredentials, UploadForm};
 use jwk_kit::jwk::Jwks;
 use rand::Rng;
 use sea_orm::DatabaseConnection;
 use std::collections::HashSet;
+use std::env::current_dir;
+use std::fs;
+use std::path::PathBuf;
 use rand_core::SeedableRng;
 use time::OffsetDateTime;
 use totp_rs::{Algorithm, Secret, TOTP};
+use url::Url;
 use uuid::Uuid;
+use crate::data_models::business::{AboutClient, AuthSettings, ClientCredentials, ClientEmail, ClientLogin, NewClient, OIDCAuthMethod, UpdateEmail, VerificationStatus};
 use crate::smtp::SMTP;
+use crate::utils::{find_modified_scope, find_new, find_new_scope};
 
 #[derive(Debug, Clone)]
 pub struct AppState {
@@ -196,12 +196,13 @@ impl AppState {
         }
         let password = Crypto::hash_password(registration.master_password_hash.as_bytes())?;
         let id_token = Crypto::generate_token(150);
-        let reg = RegistrationCredentials {
+        let registration_encoded = RegistrationCredentials {
             email: registration.email.clone(),
             master_password_hash: password,
             protected_symmetric_key: registration.protected_symmetric_key.clone(),
         };
-        self.db.save_temporary_registration(&id_token, reg).await?;
+        let to_save = serde_json::to_string(&registration_encoded)?;
+        self.db.save_temporary_registration(&id_token, to_save).await?;
         SMTP::welcome_email(&registration.email, &id_token).await?;
         Ok(())
     }
@@ -597,21 +598,21 @@ impl AppState {
             .map_err(StateError::from)
     }
 
-    pub async fn delete_token(&self, client: &Client, token: &String) -> Result<(), StateError> {
+    pub async fn delete_token(&self, client_id: &Uuid, token: &String) -> Result<(), StateError> {
         self.db
-            .delete_token(client, &token)
+            .delete_token(client_id, &token)
             .await
             .map_err(StateError::from)
     }
 
     pub async fn introspect_token(
         &self,
-        client: &Client,
+        client_id: &Uuid,
         token: &String,
         token_type: &Option<TokenType>,
         iss: String,
     ) -> Result<IntrospectResponse, StateError> {
-        match self.db.introspect_token(client, token, token_type).await? {
+        match self.db.introspect_token(client_id, token, token_type).await? {
             None => Ok(IntrospectResponse::inactive()),
             Some(token_info) => {
                 let sub = Crypto::hash_user_id(
@@ -775,5 +776,134 @@ impl AppState {
     pub async fn use_exists(&self, user_id: &Uuid) -> Result<(), StateError> {
         let _ = self.db.get_user(user_id).await?;
         Ok(())
+    }
+    
+    pub async fn client_exists(&self, client_id: &Uuid) -> Result<(), StateError> {
+        let _ = self.db.get_client(client_id).await?;
+        Ok(())
+    }
+
+    pub async fn check_client_email(&self, client_email: ClientEmail) -> Result<(), StateError> {
+        self.db.check_client_email(&client_email.email).await?;
+        let code = Crypto::generate_login_code();
+        SMTP::business_login(&client_email.email, &code).await?;
+        let hash = Crypto::hash_password(code.as_bytes())?;
+        self.db.save_login_code(&client_email.email, &hash).await?;
+        Ok(())
+    }
+
+    pub async fn login_client(&self, client: ClientLogin) -> Result<Uuid, StateError> {
+        let saved_code = self.db.get_login_code(&client.email).await?;
+        Crypto::verify_password(&saved_code, client.code.as_bytes())?;
+        let client_id = self.db.get_client_id(&client.email).await?;
+        Ok(client_id)
+
+    }
+
+    pub async fn about_client(&self, client_id: &Uuid) -> Result<AboutClient, StateError> {
+         let client = self.db.get_client(client_id).await.map_err(StateError::from)?;
+        let credentials = self.db.get_client_credentials(client_id).await?;
+        Ok(AboutClient {
+            logo: client.logo.clone(),
+            name: client.name.clone(),
+            key: client.key.clone(),
+            email: credentials.contact_email.clone(),
+            verification_status: VerificationStatus::from(&credentials.verification_status.name),
+            credentials: ClientCredentials {
+                secret: credentials.secret.clone(),
+                id: client.id.clone(),
+                auth_method: OIDCAuthMethod::from(&credentials.auth_method),
+            },
+        })
+
+    }
+
+    pub async fn registered_scopes(&self, client_id: &Uuid) -> Result<Vec<RegisteredScope>, StateError> {
+        self.db.get_registered_scopes(client_id).await.map_err(StateError::from)
+    }
+
+    pub async fn registered_urls(&self, client_id: &Uuid) -> Result<Vec<String>, StateError> {
+        self.db.registered_urls(client_id).await.map_err(StateError::from)
+    }
+
+    pub async fn delete_client(&self, client_id: &Uuid) -> Result<(), StateError> {
+        self.db.delete_client(client_id).await.map_err(StateError::from)
+    }
+
+    pub async fn register_scopes(&self, client_id: &Uuid, scopes: Vec<RequestedScope>) -> Result<VerificationStatus, StateError> {
+        let registered = self.db.get_registered_scopes(client_id).await?;
+        let new = find_new_scope(&scopes, &registered);
+        let delete = find_new_scope(&registered, &scopes);
+        let modified = find_modified_scope(&scopes, &registered);
+        let current_status = self.db.get_client_credentials(client_id).await?;
+        if new.is_empty() && delete.is_empty() && modified.is_empty() {
+            return Ok(VerificationStatus::from(&current_status.verification_status.name));
+        }
+        self.db.delete_client_scopes(client_id,
+                                     delete.iter()
+                                         .map(|s| s.scope_type_id.clone())
+                                         .collect()).await?;
+
+        if !new.is_empty() || !modified.is_empty() {
+            self.db.update_client_scopes(client_id, new, modified).await?;
+            return Ok(VerificationStatus::InReview)
+        }
+        Ok(VerificationStatus::from(&current_status.verification_status.name))
+    }
+
+    pub async fn update_client_auth(&self, client_id: &Uuid, settings: AuthSettings) -> Result<(), StateError> {
+        self.update_redirects(client_id, settings.redirects).await?;
+        self.db.update_client_auth(client_id, settings.key, settings.auth_method).await?;
+        Ok(())
+    }
+
+    pub async fn update_redirects(&self, client_id: &Uuid, redirects: Vec<Url>) -> Result<(), StateError> {
+        let saved_redirects = self.db.get_client_redirects(client_id).await?;
+        let redirects: Vec<_> = redirects.into_iter().map(|v| v.to_string()).collect();
+        let new_redirects = find_new(&redirects, &saved_redirects);
+        let delete_redirects = find_new(&saved_redirects, &redirects);
+        self.db.update_redirects(client_id, new_redirects, delete_redirects).await.map_err(StateError::from)
+    }
+
+    pub async fn update_contact_email(&self, client_id: &Uuid, email: UpdateEmail) -> Result<(), StateError> {
+        let old_email = self.db.update_contact_email(client_id, &email.email).await?;
+        let client = self.db.get_client(client_id).await?;
+        SMTP::email_change(&old_email, &client.name, &email.email).await?;
+        Ok(())
+    }
+
+    pub async fn preregister_client(&self, client: NewClient) -> Result<(), StateError> {
+        match self.db.get_client_id(&client.contact_email).await {
+            Ok(_) => Err(StateError::AlreadyExists),
+            Err(DatabaseError::NotFound(_)) => {
+                let code = Crypto::generate_token(20);
+                self.db.save_login_code(&client.contact_email, &code).await?;
+                let registration = serde_json::to_string(&client)?;
+                SMTP::business_welcome(&client.contact_email, &client.name, &code).await?;
+                self.db.save_temporary_registration(&code, registration).await?;
+                Ok(())
+            },
+            Err(e) => Err(StateError::from(e)),
+        }
+    }
+
+    pub async fn register_client(&self, client: ClientLogin) -> Result<Uuid, StateError> {
+        let saved_code = self.db.get_login_code(&client.email).await?;
+        Crypto::verify_password(&saved_code, client.code.as_bytes())?;
+        let id = self.db.register_client(&saved_code).await?;
+        Ok(id)
+    }
+
+    pub async fn save_files(&self, client_id: &Uuid, file: UploadForm) -> Result<(), StateError> {
+        let directory = self.get_directory(client_id)?.join(file.name.0);
+        fs::create_dir_all(directory.clone())?;
+        let full_path = directory.join(file.file.file_name.unwrap_or("tmp".to_string()));
+        file.file.file.persist(full_path).map_err(|err| StateError::IOError(err.error))?;
+        Ok(())
+    }
+
+    pub fn get_directory(&self, client_id: &Uuid) -> Result<PathBuf, StateError> {
+        let current_dir = current_dir()?;
+        Ok(current_dir.join("uploads").join(format!("{client_id}")))
     }
 }

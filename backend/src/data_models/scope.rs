@@ -8,6 +8,7 @@ use std::fmt;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use utoipa::ToSchema;
+use crate::data_models::traits::Scope;
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Hash)]
 pub struct RequestedScope {
@@ -16,6 +17,19 @@ pub struct RequestedScope {
     pub optional: bool,
 }
 
+impl Scope for RequestedScope {
+    fn id(&self) -> i32 {
+        self.id
+    }
+
+    fn purpose(&self) -> String {
+        self.purpose.clone()
+    }
+
+    fn optional(&self) -> bool {
+        self.optional
+    }
+}
 impl From<&RegisteredScope> for RequestedScope {
     fn from(value: &RegisteredScope) -> Self {
         Self {
@@ -83,9 +97,9 @@ impl ConsentScope {
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy, ToSchema, Hash)]
 pub enum ScopeType {
-    #[serde(alias = "open_id")]
+    #[serde(alias = "open_id", rename(serialize = "open_id"))]
     OpenId,
-    #[serde(alias = "auth_time")]
+    #[serde(alias = "auth_time", rename(serialize = "open_id"))]
     AuthTime,
     #[serde(untagged)]
     Profile(ClaimName),
@@ -210,10 +224,26 @@ impl From<entity::sea_orm_active_enums::ScopeType> for ScopeType {
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema)]
 pub struct RegisteredScope {
+    #[serde(rename(serialize = "key"))]
     pub scope_type_id: i32,
     pub scope_type: ScopeType,
     pub purpose: String,
     pub optional: bool,
+}
+
+
+impl Scope for RegisteredScope {
+    fn id(&self) -> i32 {
+        self.scope_type_id
+    }
+
+    fn purpose(&self) -> String {
+        self.purpose.clone()
+    }
+
+    fn optional(&self) -> bool {
+        self.optional
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, FromQueryResult)]

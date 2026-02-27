@@ -9,29 +9,29 @@ use utoipa::ToSchema;
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Copy, ToSchema, Default)]
 pub enum ClaimName {
     #[default]
-    #[serde(alias = "photo")]
+    #[serde(alias = "photo", rename(serialize = "photo"))]
     Photo,
-    #[serde(alias = "title")]
+    #[serde(alias = "title", rename(serialize = "title"))]
     Title,
-    #[serde(alias = "gender")]
+    #[serde(alias = "gender", rename(serialize = "gender"))]
     Gender,
-    #[serde(alias = "name")]
+    #[serde(alias = "name", rename(serialize = "name"))]
     Name,
-    #[serde(alias = "surname")]
+    #[serde(alias = "surname", rename(serialize = "surname"))]
     Surname,
-    #[serde(alias = "occupation")]
+    #[serde(alias = "occupation", rename(serialize = "occupation"))]
     Occupation,
-    #[serde(alias = "date_of_birth")]
+    #[serde(alias = "date_of_birth", rename(serialize = "date_of_birth"))]
     DateOfBirth,
-    #[serde(alias = "company")]
+    #[serde(alias = "company", rename(serialize = "company"))]
     Company,
-    #[serde(alias = "username")]
+    #[serde(alias = "username", rename(serialize = "username"))]
     Username,
-    #[serde(alias = "email")]
+    #[serde(alias = "email", rename(serialize = "email"))]
     Email,
-    #[serde(alias = "address")]
+    #[serde(alias = "address", rename(serialize = "address"))]
     Address,
-    #[serde(alias = "phone")]
+    #[serde(alias = "phone", rename(serialize = "phone"))]
     Phone,
 }
 

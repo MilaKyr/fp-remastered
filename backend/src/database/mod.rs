@@ -5,12 +5,8 @@ mod utils;
 use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::PartialUserUpload;
-use crate::data_models::{
-    AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType,
-    LoggedUserModel, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope,
-    RelyingPartyUserBrief, RevokedClaims, TokenType, UploadProfile, User, PKCE,
-};
-use crate::database::postgres::partial_models::{ClientKeys, TokenInfoModel};
+use crate::data_models::{AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType, LoggedUserModel, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, RevokedClaims, TokenType, UploadProfile, User, PKCE};
+use crate::database::postgres::partial_models::{ClientCredentials, ClientKeys, TokenInfoModel};
 use crate::errors::DatabaseError;
 use jwk_kit::jwk::Jwks;
 pub use postgres::SQLDb;
@@ -20,6 +16,8 @@ use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use time::{Date, OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
+use entity::sea_orm_active_enums::OidcAuthMethod;
+use crate::data_models::business::{NewClient, OIDCAuthMethod};
 use crate::routes::RegistrationCredentials;
 
 #[derive(Debug, Clone)]
@@ -272,7 +270,7 @@ impl Database {
         client_id: &Uuid,
     ) -> Result<RelyingPartyEncrypted, DatabaseError> {
         let client = self.sql_db.get_client(client_id).await?;
-        Ok(RelyingPartyEncrypted::from(&client))
+        Ok(RelyingPartyEncrypted::try_from(&client)?)
     }
     pub async fn get_client_basic(
         &self,
@@ -333,10 +331,10 @@ impl Database {
 
     pub async fn delete_token(
         &self,
-        client: &ClientModel,
+        client_id: &Uuid,
         token: &String,
     ) -> Result<(), DatabaseError> {
-        self.sql_db.delete_token(client, token).await
+        self.sql_db.delete_token(client_id, token).await
     }
 
     pub async fn delete_oauth_tokens(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
@@ -345,12 +343,12 @@ impl Database {
 
     pub async fn introspect_token(
         &self,
-        client: &Client,
+        client_id: &Uuid,
         token: &String,
         token_type: &Option<TokenType>,
     ) -> Result<Option<TokenInfoModel>, DatabaseError> {
         self.sql_db
-            .introspect_token(client, token, token_type)
+            .introspect_token(client_id, token, token_type)
             .await
     }
 
@@ -431,8 +429,8 @@ impl Database {
             .collect())
     }
 
-    pub async fn save_temporary_registration(&self, token: &String, credentials: RegistrationCredentials) -> Result<(), DatabaseError> {
-        self.sso_db.save_temporary_registration(token, credentials).await
+    pub async fn save_temporary_registration(&self, token: &String, registration: String) -> Result<(), DatabaseError> {
+        self.sso_db.save_temporary_registration(token, registration).await
     }
 
     pub async fn get_profile_id_from_consent(
@@ -459,10 +457,11 @@ impl Database {
         id_token: &String,
     ) -> Result<(Uuid, String), DatabaseError> {
         let temporary_saved = self.sso_db.get_temporary_registered(id_token).await?;
+        let registration = serde_json::from_str::<RegistrationCredentials>(&temporary_saved)?;
         let id = self.sql_db
-            .register_user(&temporary_saved.email, &temporary_saved.master_password_hash, &temporary_saved.protected_symmetric_key)
+            .register_user(&registration.email, &registration.master_password_hash, &registration.protected_symmetric_key)
             .await?;
-        Ok((id, temporary_saved.protected_symmetric_key.clone()))
+        Ok((id, registration.protected_symmetric_key.clone()))
     }
 
     pub async fn delete_profile(
@@ -536,4 +535,64 @@ impl Database {
             .delete_shared_claims(user_id, consent_id, claims)
             .await
     }
+
+    pub async fn check_client_email(&self, email: &String) -> Result<(), DatabaseError> {
+        let _  = self.sql_db.get_client_by_email(email).await?;
+        Ok(())
+    }
+    pub async fn get_client_id(&self, email: &String) -> Result<Uuid, DatabaseError> {
+        let client  = self.sql_db.get_client_by_email(email).await?;
+        Ok(client.id.clone())
+    }
+
+    pub async fn save_login_code(&self, email: &String, code: &String) -> Result<(), DatabaseError> {
+        self.sso_db.save_login_code(email, code).await
+    }
+
+    pub async fn get_login_code(&self, email: &String) -> Result<String, DatabaseError> {
+        self.sso_db.get_login_code(email).await
+    }
+
+    pub async fn get_client_credentials(&self, client_id: &Uuid) -> Result<ClientCredentials, DatabaseError> {
+        self.sql_db.get_client_credentials(client_id).await
+    }
+
+    pub async fn delete_client(&self, client_id: &Uuid) -> Result<(), DatabaseError> {
+        self.sql_db.delete_client(client_id).await
+    }
+    pub async fn registered_urls(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
+        self.sql_db.registered_urls(client_id).await
+    }
+
+    pub async fn delete_client_scopes(&self, client_id: &Uuid, scope_ids: Vec<i32>) -> Result<(), DatabaseError> {
+        self.sql_db.delete_client_scopes(client_id, scope_ids).await
+    }
+
+    pub async fn update_client_scopes(&self, client_id: &Uuid, new: Vec<RequestedScope>, modified: Vec<RequestedScope>) -> Result<(), DatabaseError> {
+        self.sql_db.update_client_scopes(client_id, new, modified).await
+    }
+
+    pub async fn get_client_redirects(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
+        self.sql_db.get_client_redirects(client_id).await
+    }
+
+    pub async fn update_redirects(&self, client_id: &Uuid, new_redirects: Vec<String>,
+                                  to_delete: Vec<String>) -> Result<(), DatabaseError> {
+        self.sql_db.update_redirects(client_id, new_redirects, to_delete).await
+    }
+
+    pub async fn update_client_auth(&self, client_id: &Uuid, key: String, auth_method: OIDCAuthMethod) -> Result<(), DatabaseError> {
+        self.sql_db.update_client_auth(client_id, key, OidcAuthMethod::from(&auth_method)).await
+    }
+
+    pub async fn update_contact_email(&self, client_id: &Uuid, email: &String) -> Result<String, DatabaseError> {
+        self.sql_db.update_contact_email(client_id, email).await
+    }
+
+    pub async fn register_client(&self, code: &String) -> Result<Uuid, DatabaseError> {
+        let saved = self.sso_db.get_temporary_registered(code).await?;
+        let client: NewClient = serde_json::from_str(&saved)?;
+        self.sql_db.register_client(client).await
+    }
+
 }
