@@ -34,7 +34,7 @@ export default function RegistrationForm() {
             if (status === "success") {
                 setSuccess(true);
             }
-        } catch  {
+        } catch {
             form.setErrors({
                 email: "Look like this company is already registered. Please, login instead",
                 name: "Look like this company is already registered. Please, login instead"

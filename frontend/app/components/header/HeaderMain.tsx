@@ -1,56 +1,87 @@
 'use client'
 import Link from 'next/link';
 import {
-  Button, Group, Image, useMantineColorScheme, useComputedColorScheme,
-  ActionIcon
+  Button, Group,
+  Burger,
+  Divider,
+  Menu,
 } from '@mantine/core';
-import { IconBrandGithub, IconMoon, IconSun } from '@tabler/icons-react';
+import {  IconBrandGithub, IconLogin2, IconTie,  IconUserPlus } from '@tabler/icons-react';
 import { Header } from './Header';
-
+import { useDisclosure } from '@mantine/hooks';
+import { NooneLogo, NooneLogoMini } from '../Logo';
+import { ThemeColorIcon } from '../buttons/ThemeColorIcon';
 
 export const HeaderMain = () => {
-  const { setColorScheme } = useMantineColorScheme();
-  const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+  const [opened, { toggle }] = useDisclosure();
 
   return (
     <Header >
-      <Group align="center" justify="space-between">
-
-        <Group align="center" justify="center">
-          <Link href="/" >
-            <Image
-              w="auto"
-              fit="contain"
-              src='/logoHorisontal-1.png' />
-          </Link>
+      <Group justify='space-between' hiddenFrom='sm' px={{ base: 20, xs: 10, sm: 20, md: 68, lg: 128, xl: 128 }} my={10}>
+        <Link href="/">
+          <NooneLogoMini hiddenFrom='sm' size={56} />
+        </Link>
+        <Group>
+          <ThemeColorIcon />
+          <Menu shadow="md" width={200}>
+            <Menu.Target>
+              <Burger
+                opened={opened}
+                onClick={toggle}
+                hiddenFrom="sm"
+                size="sm"
+              />
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<IconTie size={14} />}>
+                <a href={"/business/login"}>Business</a>
+              </Menu.Item>
+              <Menu.Item leftSection={<IconLogin2 size={14} />}>
+                <a href={"/login"}>Login</a>
+              </Menu.Item>
+              <Menu.Item leftSection={<IconUserPlus size={14} />}>
+                <a href={"/register"}>Sign up</a>
+              </Menu.Item>
+              <Divider />
+              <Menu.Item leftSection={<IconBrandGithub size={14} />}>
+                <a href={"/"}>Github</a>
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         </Group>
+      </Group>
 
-        <Group gap={32}>
-          <Group align="center"
-            wrap="wrap">
 
-            <ActionIcon
-              onClick={() => setColorScheme(computedColorScheme === 'light' ? 'dark' : 'light')}
-              variant="default"
-              size="xl"
-              aria-label="Toggle color scheme"
-            >{
-                computedColorScheme === 'light' ? <IconSun /> : <IconMoon />
-              }
-            </ActionIcon>
-            <Button size="md" leftSection={<IconBrandGithub size={20} />} variant="default">
-              Github
-            </Button>
+      <Group visibleFrom='sm' justify='space-between'>
+        <Link href="/" >
+          <NooneLogo visibleFrom='sm' />
+        </Link>
+
+        <Group align="center" justify="space-between">
+          <Group align="center" justify="center">
           </Group>
-          <Group gap={6}>
-          <Group align="center">
-            <Button size="md" autoContrast variant="filled" component={Link} href="/login">Log in</Button>
-            <Button size="md" autoContrast variant="outline" component={Link} href="/register">Sign up</Button>
-          </Group>
+
+          <Group gap={32}>
+            <Group align="center"
+              wrap="wrap">
+              <ThemeColorIcon />
+              <Button size="md" leftSection={<IconBrandGithub size={20} />} variant="default">
+                Github
+              </Button>
+            </Group>
+            <Group gap={6}>
+              <Group align="center">
+                <Button size="md" autoContrast variant="filled" component={Link} href="/login">Log in</Button>
+                <Button size="md" autoContrast variant="outline" component={Link} href="/register">Sign up</Button>
+              </Group>
               <Button size="md" autoContrast variant="subtle" component={Link} href="/business/login">Business</Button>
+            </Group>
           </Group>
         </Group>
       </Group>
+
+
+
     </Header>
   )
 };

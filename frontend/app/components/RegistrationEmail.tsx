@@ -18,7 +18,7 @@ export const RegistrationEmail = (props: { email: string }) => {
                             <Text>We’ve sent an activation link to {props.email} — please check your inbox (and spam folder, just in case!).</Text>
                             <Text>Click the link in the email to activate your NoOne account.</Text>
                             <Text><Text fw={700} component="span">Didn’t get the email?</Text> You might already have a NoOne account with this email.</Text>
-                            <Text>Try <Text component="a" href={"/login"}>logging</Text> in to update your profile — or give it another go in a few minutes. Sometimes it’s just a small technical hiccup!</Text>
+                            <Text>Try <Text component="a" tw={"underline"} href={"/login"}>logging</Text> in to update your profile — or give it another go in a few minutes. Sometimes it’s just a small technical hiccup!</Text>
                         </Stack>
                     </Stack>
                 </Group>

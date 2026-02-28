@@ -1,4 +1,4 @@
-import { Group, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 
 
 
@@ -9,7 +9,6 @@ export function Header({
 }) {
     return (
         <Stack
-            px={128}
             gap={0}
             style={{ backgroundColor: '#191919' }}
         >   

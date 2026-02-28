@@ -9,10 +9,18 @@ import { useCallback } from "react";
 import { useDisclosure } from "@mantine/hooks";
 import { cleanSearchParams } from "@/app/(auth)/login/utils";
 
+/**
+ * Page for twp-factoru authenrication 
+ * Opens up after user logins with email and apssword, if they have 2FA turned on
+ */
 export default function TwoFactorAuth() {
+    // router to navigate user to the dashboard on successfull login
     const router = useRouter();
+    // search params used if user is redirected for SSO
     const searchParams = useSearchParams();
+    // destination 
     const callbackUrl = searchParams.get('callbackUrl') || '/dashboard';
+    // indicator if use should code form auth app or 
     const [isCode, { toggle }] = useDisclosure(false);
 
     const codeForm = useForm({

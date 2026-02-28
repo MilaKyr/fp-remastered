@@ -1,11 +1,10 @@
 'use client';
 import React from "react";
-import { useColorScheme, useDisclosure } from '@mantine/hooks';
+import { useDisclosure } from '@mantine/hooks';
 import { FaCheckCircle } from "react-icons/fa";
 import { CgDanger } from "react-icons/cg";
 import {
   Button,
-  Container,
   Group,
   Paper,
   PasswordInput,
@@ -13,8 +12,6 @@ import {
   TextInput,
   Title,
   Stack,
-  Image,
-  Space,
 } from '@mantine/core';
 import * as crypto from 'node:crypto';
 import { useForm, isEmail, hasLength, matchesField } from '@mantine/form';
@@ -28,7 +25,6 @@ import { nprogress } from "@mantine/nprogress";
 import { RegistrationEmail } from "@/app/components/RegistrationEmail";
 
 export default function RegistrationForm() {
-  const theme = useColorScheme();
   const [loading, { open, close }] = useDisclosure(false);
   const [tooMuchReq, handlerTooMuchReq] = useDisclosure(false);
   const [tooMuchPwnd, handlerTooMuchPwnd] = React.useState<boolean>(false);
@@ -196,8 +192,9 @@ export default function RegistrationForm() {
   return (
     <Stack justify="center" align="center">
       {!success ? (
-         <Stack maw={520}>
-        <Stack px={64} py={120}>
+        <Stack maw={520}>
+        <Stack px={{xs: 0, sm: 0, md: 64, lg: 64, xl: 64}} 
+        py={{base: 60, xs: 120, sm: 120, md: 120, lg: 120, xl: 120}}>
           <Title ta="center" >
             Welcome to NoOne!
           </Title>
@@ -243,7 +240,7 @@ export default function RegistrationForm() {
                     <Text
                       size="sm"
                       c={passwordBreachedStatus === "unbreached" ? "green" : "red"}>
-                      {passwordBreachedStatus === "unbreached" ? "No breaches" : "Breached! Consider changing the password"}
+                      {passwordBreachedStatus === "unbreached" ? "✨ No breaches!" : "Breached! Please, create another password"}
                     </Text>
                   </Group>
                 )

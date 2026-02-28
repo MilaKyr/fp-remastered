@@ -1,0 +1,21 @@
+import { ActionIcon, useComputedColorScheme, useMantineColorScheme } from "@mantine/core"
+import { IconSun } from "@tabler/icons-react"
+import { BsMoonStarsFill } from "react-icons/bs"
+
+export const ThemeColorIcon = () => {
+    const { setColorScheme } = useMantineColorScheme();
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+
+    return (
+        <ActionIcon
+            onClick={() => setColorScheme(computedColorScheme === 'light' ? 'dark' : 'light')}
+            variant="subtle"
+            color={computedColorScheme === 'light' ? "#5f3dc4" : "#fff3bf"}
+            aria-label="Toggle color scheme"
+        >{
+                computedColorScheme === 'light' ? <BsMoonStarsFill /> : < IconSun />
+            }
+        </ActionIcon>
+
+    )
+}
