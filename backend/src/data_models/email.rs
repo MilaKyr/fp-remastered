@@ -13,8 +13,8 @@ pub enum EmailType {
 impl EmailType {
     pub fn template_id(&self) -> String {
         match self {
-            EmailType::Welcome =>  env::var("EMAIL_WELCOME_TEMPLATE_UUID").expect("Failed to find EMAIL_TEMPLATE_UUID in .env"),
-            EmailType::BusinessWelcome =>  env::var("EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID").expect("Failed to find EMAIL_TEMPLATE_UUID in .env"),
+            EmailType::Welcome =>  env::var("EMAIL_WELCOME_TEMPLATE_UUID").expect("Failed to find EMAIL_WELCOME_TEMPLATE_UUID in .env"),
+            EmailType::BusinessWelcome =>  env::var("EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID").expect("Failed to find EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID in .env"),
             EmailType::EmailChange => env::var("EMAIL_CHANGE_TEMPLATE_UUID").expect("Failed to find EMAIL_CHANGE_TEMPLATE_UUID in .env"),
             EmailType::NewConsent => env::var("EMAIL_CONSENT_TEMPLATE_UUID").expect("Failed to find EMAIL_CONSENT_TEMPLATE_UUID in .env"),
             EmailType::BusinessLogin => env::var("EMAIL_BUSINESS_TEMPLATE_UUID").expect("Failed to find EMAIL_BUSINESS_TEMPLATE_UUID in .env"),
