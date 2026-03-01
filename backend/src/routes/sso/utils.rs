@@ -22,15 +22,34 @@ pub(crate) async fn token_client(
     let redirect_uri = payload
         .get("redirect_uri")
         .ok_or(TokenError::InvalidRequest)?;
-    let client_id = payload.get("client_id").ok_or(TokenError::InvalidRequest)?;
-    let client_id = Uuid::from_str(client_id).map_err(|_| TokenError::InvalidClient)?;
+    let body_param = payload.get("client_id").cloned();
+    let auth_param = auth.as_ref().and_then(|value| Some(value.user_id().to_string()));
+    // if both are empty, client is bot authorised
+    if body_param.is_none() && auth_param.is_none() {
+        return Err(TokenError::InvalidClient);
+    }
+    // if both provided, but not the same, client is bot authorised
+    if body_param.is_some() && auth_param.is_some() && body_param != auth_param {
+        return Err(TokenError::InvalidClient);
+    }
+    let id = body_param.unwrap_or_else(|| auth_param.unwrap());
+    let client_id = Uuid::from_str(&id).map_err(|_| TokenError::InvalidClient).map_err(|err| {
+        println!("error {err:?}");
+        err
+    })?;
     let client_keys = data
         .get_client_keys(&client_id)
         .await
-        .map_err(|err| match err {
-            StateError::DatabaseError(DatabaseError::NotFound(_)) => TokenError::InvalidClient,
-            _ => TokenError::ServerError,
-        })?;
+        .map_err(|err| {
+            println!("keys error {err:?}");
+            match err {
+                StateError::DatabaseError(DatabaseError::NotFound(_)) => TokenError::InvalidClient,
+                _ => TokenError::ServerError,
+            }
+        }).map_err(|err| {
+        println!("error {err:?}");
+        err
+    })?;
     match client_keys.auth_method {
         OidcAuthMethod::ClientSecretBasic => {
             if let Some(auth_value) = auth {

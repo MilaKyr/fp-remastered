@@ -41,11 +41,20 @@ async fn handle_token_req(
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
     let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = token_client(payload, data, auth, &iss).await?;
+    let client = token_client(payload, data, auth, &iss).await.map_err(|err| {
+        println!("error {err:?}");
+        err
+    })?;
     let grant_type = payload
         .get("grant_type")
-        .ok_or(TokenError::InvalidRequest)?;
-    let response = match GrantType::from_str(grant_type)? {
+        .ok_or(TokenError::InvalidRequest).map_err(|err| {
+        println!("error {err:?}");
+        err
+    })?;
+    let response = match GrantType::from_str(grant_type).map_err(|err| {
+        println!("error {err:?}");
+        err
+    })? {
         GrantType::AuthorizationCode => {
             data.validate_redirect_uri_from_auth(&client)
                 .await
