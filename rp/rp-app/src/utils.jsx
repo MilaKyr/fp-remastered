@@ -17,6 +17,7 @@ export async function decryptData(user_data, encodedKey, wrapKey) {
         pemHeader.length,
         wrapKey.length - pemFooter.length,
     );
+    
     const binaryDerString = window.atob(pemContents);
     const binaryDer = str2ab(binaryDerString);
     const key = await crypto.subtle.importKey(
@@ -31,7 +32,7 @@ export async function decryptData(user_data, encodedKey, wrapKey) {
     );
     const bufferSymKey = Buffer.from(encodedKey, 'base64');
     const decryptedSymKey = await crypto.subtle.unwrapKey("raw", bufferSymKey, key, { name: 'RSA-OAEP' },
-        { name: "AES-CBC" }, true, ["decrypt"],
+        { name: "AES-CBC" }, false, ["decrypt"],
     );
     await decodeProfileData(user_data, decryptedSymKey);
     return user_data;
