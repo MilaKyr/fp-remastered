@@ -71,20 +71,22 @@ app.get('/api/data', (req, res) => {
 app.get("/redirect", async (req, res) => {
   // Extract the code from the query parameters
   const code = req.query.code;
-    console.log("code", code);
-  const response = await fetch(`${process.env.TOKEN_URL}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+    console.log("code", code, process.env.TOKEN_URL);
+  const body = JSON.stringify({
       code: req.query.code,
       client_id: process.env.CLIENT_ID,
       client_secret: process.env.CLIENT_SECRET,
       redirect_uri: process.env.REDIRECT_URI,
       grant_type: "authorization_code",
       code_verifier: process.env.PKCE_ORIGINAL,
-    }),
+    });
+    console.log("body", body);
+  const response = await fetch(`${process.env.TOKEN_URL}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: body,
   });
   console.log("response", response.status_code);
   const data = await response.json();
@@ -123,6 +125,6 @@ app.get('/api/me/:id', async (req, res) => {
     });
 });
 
-app.listen(8080, () => {
-  console.log('Server running on port 8080');
+app.listen(1000, () => {
+  console.log('Server running on port 1000');
 }); 
