@@ -133,10 +133,12 @@ pub async fn get_token(
     })?;
     println!("{iss:?}");
     let payload = payload.into_inner();
+    println!("payload {payload:?}");
     let client = token_client(&payload, &data, auth, &iss).await.map_err(|err| {
         println!("error {err:?}");
         err
     })?;
+    println!("client {client:?}");
     let grant_type = payload
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest).map_err(|err| {
