@@ -207,12 +207,6 @@ export default function Profiles() {
     return (
         <>
             <BluredModal
-                opened={randomSeen}
-                onClose={closeRandom}
-                children={<RandomProfile onSelect={selectRandom} />}
-                title="Random profile"
-            />
-            <BluredModal
                 opened={newSeen}
                 onClose={closeNew}
                 children={<ProfileForm submitLabel="Save" required={new Set()}
@@ -231,27 +225,11 @@ export default function Profiles() {
             <Group justify="space-between" py={12}>
                 <Title>Profiles</Title>
                 <Flex justify="flex-end">
-                    <Group gap={'xs'} align="flex-end" >
                         <Button aria-label="Create new profile"
                             leftSection={<IconCirclePlusFilled size={20} />}
                             autoContrast
                             onClick={openNew}
                         >Create new</Button>
-                        <Group gap={6} justify="flex-end" align="flex-start">
-
-                            <Button
-                                aria-label="Create random profile"
-                                leftSection={<GiCardRandom size={20} />}
-                                autoContrast
-                                variant="light"
-                                onClick={openRandom}
-                            >Create random</Button>
-                            <InfoIcon label="Random profiles are generated without email" iconSize={16} />
-                        </Group>
-
-
-
-                    </Group>
                 </Flex>
             </Group>
             {profiles && profiles.length > 0 ? (
