@@ -145,6 +145,8 @@ pub async fn get_token(
         println!("error {err:?}");
         err
     })?;
+    println!("grant_type {grant_type:?}");
+    println!("{:?}", GrantType::from_str(grant_type));
     let response = match GrantType::from_str(grant_type).map_err(|err| {
         println!("error {err:?}");
         err
@@ -152,18 +154,23 @@ pub async fn get_token(
         GrantType::AuthorizationCode => {
             data.validate_redirect_uri_from_auth(&client)
                 .await
-                .map_err(|err| match err {
-                    StateError::DatabaseError(DatabaseError::NotFound(_)) => {
-                        TokenError::InvalidRequest
+                .map_err(|err| {
+                    println!("error validate: {err:?}");
+                    match err {
+                        StateError::DatabaseError(DatabaseError::NotFound(_)) => {
+                            TokenError::InvalidRequest
+                        }
+                        _ => TokenError::ServerError,
                     }
-                    _ => TokenError::ServerError,
                 })?;
             let code_verifier = payload
                 .get("code_verifier")
                 .ok_or(TokenError::InvalidRequest)?;
+            println!("{code_verifier:?}");
             data.validate_pkce(&client, code_verifier)
                 .await
                 .map_err(|_| TokenError::InvalidRequest)?;
+            println!("valid validate_pkce");
             let code = payload.get("code").ok_or(TokenError::InvalidRequest)?;
             let consent_id = data
                 .validate_code(&client.id, code)

@@ -153,6 +153,7 @@ impl Database {
         client: &ClientModel,
     ) -> Result<(), DatabaseError> {
         let saved_uri = self.sso_db.get_redirect(client).await?;
+        println!("{saved_uri:?}");
         match saved_uri {
             Some(uri) => {
                 if uri == client.redirect_uri {
