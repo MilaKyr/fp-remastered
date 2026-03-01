@@ -123,5 +123,6 @@ pub async fn get_token(
     data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
+    println!("reached token!");
     handle_token_req(&payload.into_inner(), &data, auth).await
 }
