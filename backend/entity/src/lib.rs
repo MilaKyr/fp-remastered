@@ -15,7 +15,7 @@ pub mod rp_claims;
 pub mod rp_documents;
 pub mod scope;
 pub mod sea_orm_active_enums;
-pub mod shared_profile;
+// pub mod ___shared_profile;
 pub mod shared_profile_claims;
 pub mod token_type;
 pub mod user_auth_tokens;

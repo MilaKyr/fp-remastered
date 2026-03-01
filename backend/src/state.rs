@@ -3,7 +3,7 @@ use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::{LoggedUserResponse, PartialUserUpload};
-use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, RevokedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse};
+use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse};
 use crate::database::postgres::partial_models::ClientKeys;
 use crate::database::Database;
 use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenError};
@@ -215,10 +215,10 @@ impl AppState {
         access_token: &String,
     ) -> Result<String, StateError> {
         let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
-        let user_id = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
+        let sub = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
         let last_auth = self.db.get_last_auth(&consent_id).await?;
         let mut id_token = IdToken::new_with_scope(scopes)?;
-        id_token.sub = user_id;
+        id_token.sub = sub;
         id_token.aud = client.id.to_string();
         id_token.nonce = self.db.get_nonce(&client).await?;
         id_token.auth_time = last_auth.assume_utc().unix_timestamp();
@@ -533,11 +533,11 @@ impl AppState {
     pub async fn update_shared_claims(
         &self,
         user_id: &Uuid,
-        consent_id: Uuid,
-        scopes: Vec<AcceptedScope>,
+        consent_id: &Uuid,
+        claims: UpdatedClaims,
     ) -> Result<(), StateError> {
         self.db
-            .update_granted_scopes(user_id, consent_id, scopes)
+            .update_shared_claims(user_id, consent_id, claims)
             .await
             .map_err(StateError::from)
     }
@@ -551,18 +551,6 @@ impl AppState {
 
     pub async fn get_claim_ids(&self) -> Result<ProfileScopeIds, StateError> {
         self.db.get_scope_ids().await.map_err(StateError::from)
-    }
-
-    pub async fn delete_shared_claims(
-        &self,
-        user_id: &Uuid,
-        consent_id: &Uuid,
-        claims: &RevokedClaims,
-    ) -> Result<(), StateError> {
-        self.db
-            .delete_shared_claims(user_id, consent_id, claims)
-            .await
-            .map_err(StateError::from)
     }
 
     pub async fn delete_consents(&self, user_id: &Uuid) -> Result<(), StateError> {
@@ -616,7 +604,7 @@ impl AppState {
             None => Ok(IntrospectResponse::inactive()),
             Some(token_info) => {
                 let sub = Crypto::hash_user_id(
-                    token_info.consent.shared_profile.id.as_bytes(),
+                    token_info.consent.profile_id.as_bytes(),
                     &token_info.consent.id.to_string(),
                 )?;
                 let assigned_scopes = self.db.get_assigned_scopes(token).await?;

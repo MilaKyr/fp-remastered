@@ -6,6 +6,7 @@
 	  "logo_name": "overly.png",
 	  "auth_method": "PrivateKeyJwt",
 	  "contact_email": "contact@overly.com",
+	  "key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn/X0Mv2iO+JqfUWWCbKjvS4v9T+rDcrDDC6NtagCFPyaNT1LywRsyNGuM7I8MeuzTrOkwsBeXi15nYbvz3Hvic7t2rNkN+APkJQbyb54Oubj1pjd1PtuZXoZZT/BzxwnrnWmbPoMi/NjeSdMKqnrnrnlxeVGONE74/e/7rgugSe9VS6eU2d96d0n79GE6uu7YzKb6xQJntjHJcrgV2ZBB9wrtqiXDFxvFs0Pzyq43Jpm/wweI49TbdAvK3gaIE92FE0awId7DoNKLAD5FgQG2mhlThX2iIvP+ho/vNiixOmfTGPtb9BL0JBTl682p5nIGBzYnXC2KZUR+o085WmhYwIDAQAB\n-----END PUBLIC KEY-----",
 	  "secret": "r6ikXMOwZvk1lGLtuAH6K4NqEaMzHvQx",
 	  "public_key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn/X0Mv2iO+JqfUWWCbKjvS4v9T+rDcrDDC6NtagCFPyaNT1LywRsyNGuM7I8MeuzTrOkwsBeXi15nYbvz3Hvic7t2rNkN+APkJQbyb54Oubj1pjd1PtuZXoZZT/BzxwnrnWmbPoMi/NjeSdMKqnrnrnlxeVGONE74/e/7rgugSe9VS6eU2d96d0n79GE6uu7YzKb6xQJntjHJcrgV2ZBB9wrtqiXDFxvFs0Pzyq43Jpm/wweI49TbdAvK3gaIE92FE0awId7DoNKLAD5FgQG2mhlThX2iIvP+ho/vNiixOmfTGPtb9BL0JBTl682p5nIGBzYnXC2KZUR+o085WmhYwIDAQAB",
 	  "documents": [
@@ -38,6 +39,7 @@
 	  "logo_name": "sharp_view.png",
 	  "auth_method": "ClientSecretJwt",
 	  "contact_email": "contact@sharpview.com",
+	  "key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApJTMFyPQey4YPhWGdFtd4U0L7tSiCyobGwwv5P680GlWaoYGPw0dfhllWjrQHyLCKKIE75SZJ/iP5nzKhr4v8UN7Ls+VslxIFVtWuUsA/QisMPXBt0HaYLSv2BmeNqmFXS/XkK0DSKDcDU7BsexqUKvbjgIjRGh7vPNxZkMwjiXv3iIB/ErDuQvM49b1oe1QkY7sX3hFHfsL2nQ90vNftIp6bUNxj4CXIn/OewZQEM+h2TEO5B7GOkUzdn2CmiwckO6GgKmDkRrwELn7kettbWBWmbWWCz4elYdjOsyBzswfZURjggjm6FL8DEJyVT1fThNOqXtnEZ/LhUyARqqCAQIDAQAB\n-----END PUBLIC KEY-----",
 	  "secret": "NltfC7umhwKgOUPoS7IUb4dawNID9KSz",
 	  "public_key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApJTMFyPQey4YPhWGdFtd4U0L7tSiCyobGwwv5P680GlWaoYGPw0dfhllWjrQHyLCKKIE75SZJ/iP5nzKhr4v8UN7Ls+VslxIFVtWuUsA/QisMPXBt0HaYLSv2BmeNqmFXS/XkK0DSKDcDU7BsexqUKvbjgIjRGh7vPNxZkMwjiXv3iIB/ErDuQvM49b1oe1QkY7sX3hFHfsL2nQ90vNftIp6bUNxj4CXIn/OewZQEM+h2TEO5B7GOkUzdn2CmiwckO6GgKmDkRrwELn7kettbWBWmbWWCz4elYdjOsyBzswfZURjggjm6FL8DEJyVT1fThNOqXtnEZ/LhUyARqqCAQIDAQAB",
 	  "documents": [
@@ -111,6 +113,7 @@
 	  "logo_name": "itsy.png",
 	  "auth_method": "ClientSecretBasic",
 	  "contact_email": "contact@itsy.com",
+	  "key": null,
 	  "secret": "2AjCT2LWaFkSJk55VJgL6uWitzvtySK8",
 	  "documents": [],
 	  "redirect_uri": [
@@ -150,6 +153,7 @@
 	  "logo_name": "snoop_corp.png",
 	  "auth_method": "ClientSecretPost",
 	  "secret": "VcIozJQQNwRs6LPya27Nt6VWO16ixSRx",
+	  "key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu2qXh+9R3S5V1wYB9D88/d3KpIGqJ1FiBULo5rTmM0Nh+3jsbbhwfu27gyS51I6daLZdDuH75A/iY9aBxNmVUBxn2jg0nemT8Au6RkiK0Zd0c2j2DvuZI/3ikLpjp+UVEz6kOx7E0D0xtSWn3etiF14BVwNKetD5i5AeDVzaRbquN9btwSZYu/CFnpsZq/xtwk8xAIhMNhC6E4PKkw5SvPc6q1r07oviBN7iGWWbgBn9YlQOjFkQogxQTM80Z6CYe2B6r0iklPxqFDaYXstH57/QYNxBeA+DmwXFvPzjUgbzrT6yZj7Uy96JTXUof1dOKxStkSk7Lj8qT6PT1h8bAwIDAQAB\n-----END PUBLIC KEY-----",
 	  "contact_email": "contact@snoopcorp.com",
 	  "public_key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu2qXh+9R3S5V1wYB9D88/d3KpIGqJ1FiBULo5rTmM0Nh+3jsbbhwfu27gyS51I6daLZdDuH75A/iY9aBxNmVUBxn2jg0nemT8Au6RkiK0Zd0c2j2DvuZI/3ikLpjp+UVEz6kOx7E0D0xtSWn3etiF14BVwNKetD5i5AeDVzaRbquN9btwSZYu/CFnpsZq/xtwk8xAIhMNhC6E4PKkw5SvPc6q1r07oviBN7iGWWbgBn9YlQOjFkQogxQTM80Z6CYe2B6r0iklPxqFDaYXstH57/QYNxBeA+DmwXFvPzjUgbzrT6yZj7Uy96JTXUof1dOKxStkSk7Lj8qT6PT1h8bAwIDAQAB",
 	  "documents": [

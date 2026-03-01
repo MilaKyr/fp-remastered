@@ -54,23 +54,16 @@ pub struct ConsentStatusPartialModel {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "entity::shared_profile::Entity")]
-pub struct SharedProfilePartialModel {
-    pub id: Uuid,
-    pub profile_id: Uuid,
-}
-#[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "entity::consent::Entity")]
 pub struct ConsentPartialModel {
     pub id: Uuid,
+    pub profile_id: Uuid,
     pub expire_at: Date,
     pub created_at: Date,
     #[sea_orm(nested)]
     pub status: ConsentStatusPartialModel,
     #[sea_orm(nested)]
     pub relying_party: RelyingPartyPartialModel,
-    #[sea_orm(nested)]
-    pub shared_profile: SharedProfilePartialModel,
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
@@ -85,8 +78,7 @@ pub struct TokenModel {
 pub struct TokenConsentInfo {
     pub id: Uuid,
     pub rp_id: Uuid,
-    #[sea_orm(nested)]
-    pub shared_profile: SharedProfilePartialModel,
+    pub profile_id: Uuid,
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]

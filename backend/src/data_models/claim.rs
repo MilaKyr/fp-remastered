@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
+use time::Date;
 use utoipa::ToSchema;
 
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Copy, ToSchema, Default)]
@@ -155,8 +156,9 @@ impl TryFrom<ScopeType> for ClaimName {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, ToSchema, Default)]
-pub struct RevokedClaims {
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, ToSchema)]
+pub struct UpdatedClaims {
     pub ids: Vec<i32>,
     pub address_claims: Vec<String>,
+    pub new_expiration: Option<Date>,
 }

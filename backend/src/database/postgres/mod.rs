@@ -3,15 +3,13 @@ pub mod partial_models;
 use crate::data_models::claim::Address;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::PartialUserUpload;
-use crate::data_models::{AcceptedScope, AccessHistory, Client, Consent, ConsentFull, ConsentStatus, FlatSharedProfile, LoggedUserModel, LoginAttempt, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, RevokedClaims, ScopeQueryResult, TokenType, UploadProfile, User};
+use crate::data_models::{AcceptedScope, AccessHistory, Client, Consent, ConsentFull, ConsentStatus, FlatSharedProfile, LoggedUserModel, LoginAttempt, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, ScopeQueryResult, TokenType, UploadProfile, User};
 use crate::database::postgres::partial_models::{ClientCredentials, ClientKeys, ConsentPartialModel, ProfileClaimsPartialModel, SharedProfileClaimsPartialModel, TokenInfoModel, UserPartialModel};
 use crate::database::utils::get_time;
 use crate::errors::DatabaseError;
 use entity::sea_orm_active_enums::{ConsentStatus as ConsentStatusSeaOrm, IssuedTokenType, OidcAuthMethod, ScopeType as ScopeTypeSeaOrm, VerificationStatus};
 use entity::*;
 use itertools::Itertools;
-use migration::Order;
-use sea_orm::sea_query::NullOrdering;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, Condition, DatabaseConnection, EntityTrait,
     JoinType, ModelTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait,
@@ -372,12 +370,11 @@ impl SQLDb {
         consent_id: &Uuid,
     ) -> Result<Vec<AcceptedScope>, DatabaseError> {
         let shared_profile_claims = shared_profile_claims::Entity::find()
-            .left_join(shared_profile::Entity)
             .left_join(scope::Entity)
             .left_join(consent_status::Entity)
             .filter(
                 Condition::all()
-                    .add(shared_profile::Column::ConsentId.eq(consent_id.clone()))
+                    .add(shared_profile_claims::Column::ConsentId.eq(consent_id.clone()))
                     .add(consent_status::Column::Name.eq(ConsentStatusSeaOrm::Accepted)),
             )
             .select_only()
@@ -467,14 +464,14 @@ impl SQLDb {
     }
 
     fn create_shared_profile_claim(
-        shared_profile_id: &Uuid,
+        consent_id: &Uuid,
         scope: &AcceptedScope,
         status_id: i32,
         time: PrimitiveDateTime,
     ) -> shared_profile_claims::ActiveModel {
         shared_profile_claims::ActiveModel {
             id: ActiveValue::Set(Uuid::new_v4()),
-            shared_profile_id: ActiveValue::Set(shared_profile_id.clone()),
+            consent_id: ActiveValue::Set(consent_id.clone()),
             claim_id: ActiveValue::Set(scope.scope_type_id.clone()),
             status_id: ActiveValue::Set(status_id.clone()),
             value: ActiveValue::Set(scope.value.clone()),
@@ -512,31 +509,22 @@ impl SQLDb {
         {
             preexisting_consent.cascade_delete(&self.conn).await?;
         }
+        let consent_id = Uuid::new_v4();
         let consent_active = consent::ActiveModel {
-            id: ActiveValue::Set(Uuid::new_v4()),
+            id: ActiveValue::Set(consent_id.clone()),
             key: ActiveValue::Set(consent.key.clone()),
-            rp_id: ActiveValue::Set(consent.rp_id),
+            rp_id: ActiveValue::Set(consent.rp_id.clone()),
+            profile_id: ActiveValue::Set(consent.profile_id.clone()),
             user_id: ActiveValue::Set(user_id.clone()),
             status_id: ActiveValue::Set(accepted.id.clone()),
             expire_at: ActiveValue::Set(expire_at.date()),
             created_at: ActiveValue::Set(time.date()),
         };
-        let consent_model = consent::Entity::insert(consent_active)
-            .exec_with_returning(&self.conn)
-            .await?;
-        let consent_id = consent_model.id.clone();
-        let shared_profile_active = shared_profile::ActiveModel {
-            id: ActiveValue::Set(Uuid::new_v4()),
-            consent_id: ActiveValue::Set(consent_id.clone()),
-            profile_id: ActiveValue::Set(consent.profile_id.clone()),
-        };
-        let shared_profile_model = shared_profile::Entity::insert(shared_profile_active)
-            .exec_with_returning(&self.conn)
-            .await?;
+        consent_active.insert(&self.conn).await?;
         let mut scopes = vec![];
         for sc in consent.scopes.iter() {
             let scope_active =
-                SQLDb::create_shared_profile_claim(&shared_profile_model.id, sc, accepted.id, time);
+                SQLDb::create_shared_profile_claim(&consent_id,  sc, accepted.id, time);
             scopes.push(scope_active);
         }
         shared_profile_claims::Entity::insert_many(scopes)
@@ -653,14 +641,13 @@ impl SQLDb {
         &self,
         consent_id: &Uuid,
     ) -> Result<Uuid, DatabaseError> {
-        shared_profile::Entity::find()
-            .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
+        consent::Entity::find_by_id(consent_id.clone())
             .select_only()
-            .column(shared_profile::Column::ProfileId)
+            .column(consent::Column::ProfileId)
             .into_tuple()
             .one(&self.conn)
             .await?
-            .ok_or(DatabaseError::NotFound(consent_id.to_string()))
+            .ok_or(DatabaseError::NotFound("Profile for consent".to_string()))
     }
 
     pub async fn check_consent_exists(
@@ -705,11 +692,6 @@ impl SQLDb {
             .filter(profile::Column::UserId.eq(user_id.clone()))
             .with((profile_claim::Entity, scope::Entity))
             .with(category::Entity)
-            .order_by_with_nulls(
-                profile::Column::ModifiedAt,
-                Order::Desc,
-                NullOrdering::First,
-            )
             .order_by_desc(profile::Column::CreatedAt)
             .all(&self.conn)
             .await?;
@@ -719,10 +701,10 @@ impl SQLDb {
                 .filter(consent::Column::UserId.eq(user_id.clone()))
                 .left_join(consent_status::Entity)
                 .filter(
-                    consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted),
+                    Condition::all()
+                        .add(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
+                        .add(consent::Column::ProfileId.eq(model.id.clone()))
                 )
-                .left_join(shared_profile::Entity)
-                .filter(shared_profile::Column::ProfileId.eq(model.id.clone()))
                 .left_join(relying_party::Entity)
                 .select_only()
                 .columns([
@@ -974,22 +956,18 @@ impl SQLDb {
             .filter(consent::Column::UserId.eq(user_id.clone()))
             .left_join(relying_party::Entity)
             .left_join(consent_status::Entity)
-            .left_join(shared_profile::Entity)
             .select_only()
             .columns([
                 consent::Column::Id,
                 consent::Column::CreatedAt,
                 consent::Column::ExpireAt,
+                consent::Column::ProfileId,
             ])
             .column(consent_status::Column::Name)
             .columns([
                 relying_party::Column::Id,
                 relying_party::Column::Name,
                 relying_party::Column::Logo,
-            ])
-            .columns([
-                shared_profile::Column::Id,
-                shared_profile::Column::ProfileId,
             ])
             .into_partial_model::<ConsentPartialModel>()
             .one(&self.conn)
@@ -1000,8 +978,7 @@ impl SQLDb {
             )))?;
         let shared_profile_claims = shared_profile_claims::Entity::find()
             .filter(
-                shared_profile_claims::Column::SharedProfileId
-                    .eq(consent.shared_profile.id.clone()),
+                shared_profile_claims::Column::ConsentId.eq(consent_id.clone())
             )
             .left_join(scope::Entity)
             .select_only()
@@ -1042,7 +1019,7 @@ impl SQLDb {
             .all(&self.conn)
             .await?;
         let profile = FlatSharedProfile::new_from_claims(
-            &consent.shared_profile.profile_id,
+            &consent.profile_id,
             shared_profile_claims,
             optional.into_iter().collect())?;
         Ok(ConsentFull {
@@ -1077,11 +1054,11 @@ impl SQLDb {
             .filter(consent::Column::UserId.eq(user_id.clone()))
             .left_join(relying_party::Entity)
             .left_join(consent_status::Entity)
-            .left_join(shared_profile::Entity)
             .order_by_asc(consent_status::Column::Id)
             .select_only()
             .columns([
                 consent::Column::Id,
+                consent::Column::ProfileId,
                 consent::Column::CreatedAt,
                 consent::Column::ExpireAt,
             ])
@@ -1090,10 +1067,7 @@ impl SQLDb {
                 relying_party::Column::Id,
                 relying_party::Column::Name,
                 relying_party::Column::Logo,
-            ])
-            .columns([
-                shared_profile::Column::Id,
-                shared_profile::Column::ProfileId,
+                relying_party::Column::PublicKey,
             ])
             .into_partial_model::<ConsentPartialModel>()
             .all(&self.conn)
@@ -1149,47 +1123,31 @@ impl SQLDb {
         Ok(())
     }
 
-    pub async fn update_granted_scopes(
-        &self,
-        user_id: &Uuid,
-        consent_id: Uuid,
-        scopes: Vec<AcceptedScope>,
-    ) -> Result<(), DatabaseError> {
-        let consent_exists = consent::Entity::find()
-            .filter(consent::Column::Id.eq(consent_id.clone()))
-            .filter(consent::Column::UserId.eq(*user_id))
-            .left_join(consent_status::Entity)
-            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
-            .exists(&self.conn)
-            .await?;
-        if !consent_exists {
-            return Err(DatabaseError::NotFound(format!(
-                "Consent id {}",
-                consent_id.to_string()
-            )));
+    pub async fn update_shared_claims(&self,
+                                      user_id: &Uuid,
+                                      consent_id: &Uuid,
+                                      claims: UpdatedClaims) -> Result<(), DatabaseError> {
+        let consent = consent::Entity::find()
+            .filter(Condition::all()
+                .add(consent::Column::Id.eq(consent_id.clone()))
+                .add(consent::Column::UserId.eq(user_id.clone()))).one(&self.conn).await?
+            .ok_or(DatabaseError::NotFound("Consent".to_string()))?;
+        if let Some(expires) = claims.new_expiration {
+            let mut active: consent::ActiveModel = consent.into();
+            active.expire_at = ActiveValue::Set(expires.clone());
+            active.save(&self.conn).await?;
         }
-        let shared_profile_claims = shared_profile_claims::Entity::find()
-            .left_join(shared_profile::Entity)
-            .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
-            .all(&self.conn)
+
+        self.change_address_claims(&consent_id, &claims.address_claims)
             .await?;
-        let scopes_hm: HashMap<i32, AcceptedScope> = scopes
-            .into_iter()
-            .map(|sc| (sc.scope_type_id.clone(), sc))
-            .collect();
-        for shared_profile_claim in shared_profile_claims.into_iter() {
-            match scopes_hm.get(&shared_profile_claim.claim_id) {
-                Some(accepted_scope) => {
-                    let mut active: shared_profile_claims::ActiveModel =
-                        shared_profile_claim.into();
-                    active.value = ActiveValue::Set(accepted_scope.value.clone());
-                    active.save(&self.conn).await?;
-                }
-                None => {
-                    shared_profile_claim.delete(&self.conn).await?;
-                }
-            }
-        }
+        shared_profile_claims::Entity::delete_many()
+            .filter(
+                Condition::all()
+                    .add(shared_profile_claims::Column::ClaimId.is_in(claims.ids.clone()))
+                    .add(shared_profile_claims::Column::ConsentId.eq(consent_id.clone())),
+            )
+            .exec(&self.conn)
+            .await?;
         Ok(())
     }
 
@@ -1241,7 +1199,6 @@ impl SQLDb {
         statement
             .left_join(consent::Entity)
             .filter(consent::Column::RpId.eq(client_id.clone()))
-            .join(JoinType::LeftJoin, consent::Relation::SharedProfile.def())
             .into_partial_model()
             .one(&self.conn)
             .await
@@ -1341,25 +1298,9 @@ impl SQLDb {
         Ok(ProfileScopeIds::from(ids))
     }
 
-    async fn get_shared_profile(
-        &self,
-        user_id: &Uuid,
-        consent_id: &Uuid,
-    ) -> Result<shared_profile::Model, DatabaseError> {
-        shared_profile::Entity::find()
-            .filter(shared_profile::Column::ConsentId.eq(consent_id.clone()))
-            .left_join(consent::Entity)
-            .filter(consent::Column::UserId.eq(user_id.clone()))
-            .join(JoinType::LeftJoin, consent::Relation::ConsentStatus.def())
-            .filter(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted))
-            .one(&self.conn)
-            .await?
-            .ok_or(DatabaseError::NotFound("Consent".to_string()))
-    }
-
     pub async fn change_address_claims(
         &self,
-        shared_profile_id: &Uuid,
+        consent_id: &Uuid,
         claims_to_delete: &Vec<String>,
     ) -> Result<(), DatabaseError> {
         if !claims_to_delete.is_empty() {
@@ -1376,8 +1317,8 @@ impl SQLDb {
                     Condition::all()
                         .add(shared_profile_claims::Column::ClaimId.eq(address_claim.id.clone()))
                         .add(
-                            shared_profile_claims::Column::SharedProfileId
-                                .eq(shared_profile_id.clone()),
+                            shared_profile_claims::Column::ConsentId
+                                .eq(consent_id.clone()),
                         ),
                 )
                 .one(&self.conn)
@@ -1407,30 +1348,6 @@ impl SQLDb {
                 }
             }
         }
-        Ok(())
-    }
-
-    pub async fn delete_shared_claims(
-        &self,
-        user_id: &Uuid,
-        consent_id: &Uuid,
-        claims: &RevokedClaims,
-    ) -> Result<(), DatabaseError> {
-        // check if consent was granted by the requesting user
-        let shared_profile = self.get_shared_profile(user_id, consent_id).await?;
-        self.change_address_claims(&shared_profile.id, &claims.address_claims)
-            .await?;
-        shared_profile_claims::Entity::delete_many()
-            .filter(
-                Condition::all()
-                    .add(shared_profile_claims::Column::ClaimId.is_in(claims.ids.clone()))
-                    .add(
-                        shared_profile_claims::Column::SharedProfileId
-                            .eq(shared_profile.id.clone()),
-                    ),
-            )
-            .exec(&self.conn)
-            .await?;
         Ok(())
     }
 

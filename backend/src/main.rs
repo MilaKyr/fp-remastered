@@ -76,7 +76,6 @@ fn init(cfg: &mut web::ServiceConfig) {
                     .service(revoke_consent)
                     .service(change_expiration)
                     .service(update_shared_claims)
-                    .service(delete_shared_claims),
             )
             .service(login)
             .service(register)
@@ -259,6 +258,7 @@ async fn main() -> std::io::Result<()> {
                     .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
                     .allowed_origin("https://noone.click")
+                    .allowed_origin("http://127.0.0.1:3000")
                     .supports_credentials()
                     .expose_headers(["content-Disposition", "Content-Disposition", "CONTENT-DISPOSITION"]),
             )

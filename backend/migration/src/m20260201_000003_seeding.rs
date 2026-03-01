@@ -5,7 +5,6 @@ use std::path::Path;
 use entity::{auth, users};
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{EntityTrait, Set};
-use jwk_kit::generator::{rsa::generate_rsa_keypair_pem};
 use uuid::Uuid;
 use image_base64::to_base64;
 use time::{Date, PrimitiveDateTime, Time};
@@ -47,7 +46,6 @@ impl MigrationTrait for Migration {
         for rp in data.rps.iter() {
             let id = Uuid::new_v4();
             rp_ids.insert(rp.name.clone(), id.clone());
-            let (_, public_key_pem) = generate_rsa_keypair_pem(2048).expect("Failed to generate rsa keypair");
             let status_id = if rp.status == entity::sea_orm_active_enums::VerificationStatus::Accepted { accepted.id } else {in_review.id};
 
             let logo = to_base64(Path::new(
@@ -59,7 +57,7 @@ impl MigrationTrait for Migration {
                 name: Set(rp.name.clone()),
                 logo: Set(logo),
                 secret: Set(Some(rp.secret.to_string())),
-                public_key: Set(Some(public_key_pem)),
+                public_key: Set(rp.key.clone()),
                 auth_method: Set(rp.auth_method.clone()),
                 contact_email: Set(rp.contact_email.clone()),
                 created_at: Set(PrimitiveDateTime::new(Date::parse("2025-01-02", &date_format).unwrap(), Time::parse("12:00:00", &time_format).unwrap())),
@@ -117,7 +115,6 @@ impl MigrationTrait for Migration {
         let mut profiles = vec![];
         let mut profile_claims = vec![];
         let mut consents = vec![];
-        let mut shared_profiles= vec![];
         let mut shared_profile_clains = vec![];
         let mut access_histories = vec![];
         for user in data.users.iter() {
@@ -201,19 +198,12 @@ impl MigrationTrait for Migration {
                         id: Set(consent_id),
                         rp_id: Set(rp_id.clone()),
                         user_id: Set(user_id.clone()),
+                        profile_id: Set(profile_id.clone()),
                         status_id: Set(status.id.clone()),
                         key: Set(consent.key.clone()),
                         expire_at: Set(created_date.clone()),
                         created_at: Set(Date::parse(&consent.created, date_format).unwrap()),
                     });
-                    let shared_profile_id = Uuid::new_v4();
-                    shared_profiles.push(
-                        entity::shared_profile::ActiveModel {
-                            id: Set(shared_profile_id.clone()),
-                            consent_id: Set(consent_id.clone()),
-                            profile_id: Set(profile_id.clone())
-                        }
-                    );
                     for shared_claim in consent.shared_claims.iter() {
                         let claim = entity::scope::Entity::find()
                             .filter(entity::scope::Column::Name.eq(shared_claim.name.clone()))
@@ -221,7 +211,7 @@ impl MigrationTrait for Migration {
                         shared_profile_clains.push(
                             entity::shared_profile_claims::ActiveModel {
                                 id: Set(Uuid::new_v4()),
-                                shared_profile_id: Set(shared_profile_id.clone()),
+                                consent_id: Set(consent_id.clone()),
                                 claim_id: Set(claim.id.clone()),
                                 status_id: Set(status.id.clone()),
                                 value: Set(shared_claim.value.clone()),
@@ -250,7 +240,6 @@ impl MigrationTrait for Migration {
         entity::profile::Entity::insert_many(profiles).exec(db).await?;
         entity::profile_claim::Entity::insert_many(profile_claims).exec(db).await?;
         entity::consent::Entity::insert_many(consents).exec(db).await?;
-        entity::shared_profile::Entity::insert_many(shared_profiles).exec(db).await?;
         entity::shared_profile_claims::Entity::insert_many(shared_profile_clains).exec(db).await?;
         entity::access_history::Entity::insert_many(access_histories).exec(db).await?;
 
@@ -272,7 +261,6 @@ impl MigrationTrait for Migration {
         entity::profile::Entity::delete_many().exec(db).await?;
         entity::profile_claim::Entity::delete_many().exec(db).await?;
         entity::consent::Entity::delete_many().exec(db).await?;
-        entity::shared_profile::Entity::delete_many().exec(db).await?;
         entity::shared_profile_claims::Entity::delete_many().exec(db).await?;
         entity::access_history::Entity::delete_many().exec(db).await?;
         Ok(())

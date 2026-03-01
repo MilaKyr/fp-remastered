@@ -106,8 +106,6 @@ pub struct ConsentItem {
     pub created_at: Date,
     #[serde(rename(serialize = "expiresAt"))]
     pub expires_at: Date,
-    #[serde(rename(serialize = "sharedProfileId"))]
-    pub shared_profile_id: Uuid,
     #[serde(rename(serialize = "originalProfileId"))]
     pub original_profile_id: Uuid,
 }

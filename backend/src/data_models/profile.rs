@@ -22,6 +22,7 @@ pub enum ProfileCategory {
     Private,
     Hobby,
     Studies,
+    Random,
     SelfImprovement,
     #[serde(untagged)]
     Other(String),
@@ -67,6 +68,7 @@ impl Display for ProfileCategory {
             ProfileCategory::Hobby => write!(f, "Hobby"),
             ProfileCategory::Studies => write!(f, "Studies"),
             ProfileCategory::SelfImprovement => write!(f, "Self-improvement"),
+            ProfileCategory::Random => write!(f, "Random"),
             ProfileCategory::Other(other_category) => write!(f, "{}", other_category),
         }
     }

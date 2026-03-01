@@ -33,6 +33,7 @@ pub struct RP {
     pub redirect_uri: Vec<String>,
     pub claims: Vec<RpClaim>,
     pub secret: String,
+    pub key: Option<String>,
 }
 
 #[derive(Deserialize, Debug)]

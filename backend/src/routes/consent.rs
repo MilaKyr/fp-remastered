@@ -4,7 +4,7 @@ use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
 use actix_web::web::{Data, Json, Path};
-use actix_web::{delete, get, patch, post, HttpResponse, Responder};
+use actix_web::{delete, get, patch, post, Responder};
 use uuid::Uuid;
 
 #[utoipa::path(
@@ -126,13 +126,13 @@ pub async fn change_expiration(
     payload: Json<ExpireAfter>,
     state: Data<AppState>,
     user: Option<Identity>,
-) -> actix_web::Result<HttpResponse, ApiError> {
+) -> actix_web::Result<impl Responder, ApiError> {
     let user_id = verify_user(&user, &state).await?;
     state
         .change_expiration(user_id, consent_id.into_inner(), payload.into_inner())
         .await
         .map_err(|err| Into::<ApiError>::into(err))?;
-    Ok(HttpResponse::Ok().finish())
+    Ok(Json("success"))
 }
 
 #[utoipa::path(

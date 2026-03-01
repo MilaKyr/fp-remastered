@@ -5,7 +5,7 @@ mod utils;
 use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::PartialUserUpload;
-use crate::data_models::{AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType, LoggedUserModel, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, RevokedClaims, TokenType, UploadProfile, User, PKCE};
+use crate::data_models::{AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType, LoggedUserModel, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenType, UploadProfile, User, PKCE};
 use crate::database::postgres::partial_models::{ClientCredentials, ClientKeys, TokenInfoModel};
 use crate::errors::DatabaseError;
 use jwk_kit::jwk::Jwks;
@@ -306,14 +306,14 @@ impl Database {
         self.sql_db.get_granted_scopes(consent_id).await
     }
 
-    pub async fn update_granted_scopes(
+    pub async fn update_shared_claims(
         &self,
         user_id: &Uuid,
-        consent_id: Uuid,
-        scopes: Vec<AcceptedScope>,
+        consent_id: &Uuid,
+        scopes: UpdatedClaims,
     ) -> Result<(), DatabaseError> {
         self.sql_db
-            .update_granted_scopes(user_id, consent_id, scopes)
+            .update_shared_claims(user_id, consent_id, scopes)
             .await
     }
 
@@ -423,8 +423,7 @@ impl Database {
                 relying_party: RelyingPartyUserBrief::from(&model.relying_party),
                 created_at: model.created_at.clone(),
                 expires_at: model.expire_at.clone(),
-                shared_profile_id: model.shared_profile.id.clone(),
-                original_profile_id: model.shared_profile.profile_id.clone(),
+                original_profile_id: model.profile_id.clone(),
             })
             .collect())
     }
@@ -523,17 +522,6 @@ impl Database {
 
     pub async fn get_scope_ids(&self) -> Result<ProfileScopeIds, DatabaseError> {
         self.sql_db.get_scope_ids().await
-    }
-
-    pub async fn delete_shared_claims(
-        &self,
-        user_id: &Uuid,
-        consent_id: &Uuid,
-        claims: &RevokedClaims,
-    ) -> Result<(), DatabaseError> {
-        self.sql_db
-            .delete_shared_claims(user_id, consent_id, claims)
-            .await
     }
 
     pub async fn check_client_email(&self, email: &String) -> Result<(), DatabaseError> {
