@@ -40,9 +40,9 @@ async fn handle_token_req(
     data: &Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
-    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError).map_err(|err| {
+    let iss = env::var("ISS_NAME").map_err(|err| {
         println!("error {err:?}");
-        err
+        TokenError::ServerError
     })?;
     let client = token_client(payload, data, auth, &iss).await.map_err(|err| {
         println!("error {err:?}");
