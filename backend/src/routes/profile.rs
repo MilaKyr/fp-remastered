@@ -102,13 +102,13 @@ async fn update_profile(
     state: Data<AppState>,
     payload: Json<UploadProfile>,
     user: Option<Identity>,
-) -> actix_web::Result<(), ApiError> {
+) -> actix_web::Result<impl Responder, ApiError> {
     let user_id = verify_user(&user, &state).await?;
     state
         .update_profile(&user_id, profile_id.into_inner(), payload.into_inner())
         .await
         .map_err(|_| ApiError::InternalError)?;
-    Ok(())
+    Ok(Json("success"))
 }
 
 #[utoipa::path(

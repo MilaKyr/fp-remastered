@@ -216,7 +216,6 @@ impl TryFrom<Profile> for FlatProfile {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub struct FlatSharedProfile {
-    pub id: Uuid,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<FlatSharedProfileDetail>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -245,14 +244,10 @@ pub struct FlatSharedProfile {
 
 impl FlatSharedProfile {
     pub fn new_from_claims(
-        id: &Uuid,
         shared_profile_claims: Vec<SharedProfileClaimsPartialModel>,
         optional: HashMap<i32, bool>,
     ) -> Result<Self, DatabaseError> {
-        let mut res = Self {
-            id: id.clone(),
-            ..Default::default()
-        };
+        let mut res = Self::default();
         for detail in shared_profile_claims.into_iter() {
             let detail_type = ClaimName::try_from(detail.claim.name)
                 .map_err(|_| DatabaseError::NotFound("claim name".to_string()))?;

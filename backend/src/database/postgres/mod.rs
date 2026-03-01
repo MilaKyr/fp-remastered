@@ -946,6 +946,40 @@ impl SQLDb {
         Ok(old_email)
     }
 
+    pub async fn get_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<FlatSharedProfile, DatabaseError> {
+        let consent = consent::Entity::find()
+            .filter(Condition::all()
+                .add(consent::Column::Id.eq(consent_id.clone()))
+                .add(consent::Column::UserId.eq(user_id.clone()))
+            ).one(&self.conn)
+        .await?.ok_or(DatabaseError::NotFound("consent".to_string()))?;
+        let shared_profile_claims = shared_profile_claims::Entity::find()
+            .filter(
+                shared_profile_claims::Column::ConsentId.eq(consent_id.clone())
+            )
+            .left_join(scope::Entity)
+            .select_only()
+            .columns([scope::Column::Id, scope::Column::Name])
+            .columns([
+                shared_profile_claims::Column::OriginalValue,
+            ])
+            .into_partial_model::<SharedProfileClaimsPartialModel>()
+            .all(&self.conn)
+            .await?;
+        let optional = rp_claims::Entity::find()
+            .filter(rp_claims::Column::RpId.eq(consent.rp_id.clone()))
+            .left_join(scope::Entity)
+            .select_only()
+            .column(scope::Column::Id)
+            .column(rp_claims::Column::Optional)
+            .into_tuple::<(i32, bool)>()
+            .all(&self.conn)
+            .await?;
+        FlatSharedProfile::new_from_claims(
+            shared_profile_claims,
+            optional.into_iter().collect())
+    }
+
     pub async fn get_consent(
         &self,
         user_id: &Uuid,
@@ -1019,7 +1053,6 @@ impl SQLDb {
             .all(&self.conn)
             .await?;
         let profile = FlatSharedProfile::new_from_claims(
-            &consent.profile_id,
             shared_profile_claims,
             optional.into_iter().collect())?;
         Ok(ConsentFull {
@@ -1127,17 +1160,13 @@ impl SQLDb {
                                       user_id: &Uuid,
                                       consent_id: &Uuid,
                                       claims: UpdatedClaims) -> Result<(), DatabaseError> {
-        let consent = consent::Entity::find()
+        let consent_exists = consent::Entity::find()
             .filter(Condition::all()
                 .add(consent::Column::Id.eq(consent_id.clone()))
-                .add(consent::Column::UserId.eq(user_id.clone()))).one(&self.conn).await?
-            .ok_or(DatabaseError::NotFound("Consent".to_string()))?;
-        if let Some(expires) = claims.new_expiration {
-            let mut active: consent::ActiveModel = consent.into();
-            active.expire_at = ActiveValue::Set(expires.clone());
-            active.save(&self.conn).await?;
+                .add(consent::Column::UserId.eq(user_id.clone()))).exists(&self.conn).await?;
+        if !consent_exists {
+            return Err(DatabaseError::NotFound("Consent".to_string()));
         }
-
         self.change_address_claims(&consent_id, &claims.address_claims)
             .await?;
         shared_profile_claims::Entity::delete_many()
@@ -1328,21 +1357,28 @@ impl SQLDb {
                     shared_claim.delete(&self.conn).await?;
                 } else {
                     let mut address: Address = serde_json::from_str(&shared_claim.value)?;
+                    let mut original_address: Address = serde_json::from_str(&shared_claim.original_value)?;
                     if claims_to_delete.contains(&"country".to_string()) {
                         address.country = None;
+                        original_address.country = None;
                     }
                     if claims_to_delete.contains(&"city".to_string()) {
                         address.city = None;
+                        original_address.city = None;
                     }
                     if claims_to_delete.contains(&"street".to_string()) {
                         address.street = None;
+                        original_address.street = None;
                     }
                     if claims_to_delete.contains(&"street_number".to_string()) {
                         address.street_number = None;
+                        original_address.street_number = None;
                     }
                     let value = serde_json::to_string(&address)?;
+                    let original_value = serde_json::to_string(&original_address)?;
                     let mut active: shared_profile_claims::ActiveModel = shared_claim.into();
                     active.value = ActiveValue::Set(value);
+                    active.original_value = ActiveValue::Set(original_value);
                     active.modified_at = ActiveValue::Set(Some(get_time()));
                     active.save(&self.conn).await?;
                 }

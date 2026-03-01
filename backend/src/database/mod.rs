@@ -5,7 +5,7 @@ mod utils;
 use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::PartialUserUpload;
-use crate::data_models::{AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType, LoggedUserModel, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenType, UploadProfile, User, PKCE};
+use crate::data_models::{AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType, LoggedUserModel, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenType, UploadProfile, User, PKCE, FlatSharedProfile};
 use crate::database::postgres::partial_models::{ClientCredentials, ClientKeys, TokenInfoModel};
 use crate::errors::DatabaseError;
 use jwk_kit::jwk::Jwks;
@@ -445,6 +445,10 @@ impl Database {
 
     pub async fn delete_all_profiles_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.delete_all_profiles_for(user_id).await
+    }
+
+    pub async fn get_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<FlatSharedProfile, DatabaseError> {
+        self.sql_db.get_shared_claims(user_id, consent_id).await
     }
 
     pub async fn check_email_exists(&self, email: &String) -> Result<bool, DatabaseError> {

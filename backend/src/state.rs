@@ -3,7 +3,7 @@ use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::{LoggedUserResponse, PartialUserUpload};
-use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse};
+use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse, FlatSharedProfile};
 use crate::database::postgres::partial_models::ClientKeys;
 use crate::database::Database;
 use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenError};
@@ -713,6 +713,10 @@ impl AppState {
         ))
     }
 
+    pub async fn get_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<FlatSharedProfile, StateError> {
+        self.db.get_shared_claims(user_id, consent_id).await.map_err(StateError::from)
+    }
+
     pub async fn get_categories_for(&self, user_id: &Uuid) -> Result<Vec<String>, StateError> {
         let mut result: Vec<_> = ProfileCategory::predefined()
             .into_iter()
@@ -774,6 +778,7 @@ impl AppState {
     pub async fn check_client_email(&self, client_email: ClientEmail) -> Result<(), StateError> {
         self.db.check_client_email(&client_email.email).await?;
         let code = Crypto::generate_login_code();
+        println!("{code:?}");
         SMTP::business_login(&client_email.email, &code).await?;
         let hash = Crypto::hash_password(code.as_bytes())?;
         self.db.save_login_code(&client_email.email, &hash).await?;

@@ -1,6 +1,7 @@
 pub mod auth;
 
 use std::{fs};
+use std::path::PathBuf;
 use actix_identity::Identity;
 use actix_web::{get, patch, post, Responder};
 use actix_web::web::{Data, Json};
@@ -8,7 +9,7 @@ use actix_files::{NamedFile};
 pub use auth::*;
 use crate::data_models::business::{AuthSettings, UpdateEmail};
 use crate::data_models::RequestedScope;
-use crate::errors::{ApiError, StateError};
+use crate::errors::{ApiError};
 use crate::routes::utils::verify_client;
 use crate::state::AppState;
 use actix_multipart::form::{tempfile::TempFile, MultipartForm, text::Text};
@@ -87,30 +88,34 @@ pub async fn upload_files(
 }
 
 
-pub async fn get_domain_file(client: Option<Identity>,
-                       state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
-let client_id = verify_client(&client, &state).await?;
-    let current_dir = state.get_directory(&client_id)?;
-    let mut domain_file = None;
-    if let Some(file) =  fs::read_dir(current_dir.join("domain")).map_err(|err| StateError::IOError(err))?.next() {
-        if let Ok(e) = file {
-            domain_file = NamedFile::open(e.path()).ok();
+fn get_file(current_dir: PathBuf) -> Option<NamedFile> {
+    if let Some(exists) =  fs::exists(current_dir.as_path()).ok() {
+        if !exists {
+            return None;
+        }
+        if let Some(mut directory) =  fs::read_dir(current_dir).ok() {
+            if let Some(file) = directory.next() {
+                if let Ok(e) = file {
+                    return NamedFile::open(e.path()).ok();
+                }
+            }
         }
     }
-    Ok(domain_file)
+    None
+}
+
+pub async fn get_domain_file(client: Option<Identity>,
+                       state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
+    let client_id = verify_client(&client, &state).await?;
+    let current_dir = state.get_directory(&client_id)?;
+    Ok(get_file(current_dir.join("domain")))
 }
 
 pub async fn get_features_file(client: Option<Identity>,
                              state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
     let client_id = verify_client(&client, &state).await?;
     let current_dir = state.get_directory(&client_id)?;
-    let mut features_file = None;
-    if let Some(file) =  fs::read_dir(current_dir.join("features")).map_err(|err| StateError::IOError(err))?.next() {
-        if let Ok(e) = file {
-            features_file = NamedFile::open(e.path()).ok();
-        }
-    }
-    Ok(features_file)
+    Ok(get_file(current_dir.join("features")))
 }
 
 
