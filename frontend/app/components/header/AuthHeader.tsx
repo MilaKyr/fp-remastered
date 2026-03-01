@@ -24,7 +24,7 @@ export const AuthHeader = () => {
                         variant="outline"
                         component={Link}
                         href={otherHref}>
-                        {path.endsWith("login") ? "Register" : "Log in"}
+                        {path.endsWith("login") ? "Sign up" : "Log in"}
                     </Button>
                 </Group>
 
@@ -48,7 +48,7 @@ export const AuthHeader = () => {
                         size="md"
                         component={Link}
                         href={otherHref}>
-                        {path.endsWith("login") ? "Register" : "Log in"}
+                        {path.endsWith("login") ? "Sign up" : "Log in"}
                     </Button>
 
                 </Group>

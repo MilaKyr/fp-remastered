@@ -18,9 +18,6 @@ export default function Security() {
         <Tabs.Tab value="Password" leftSection={<IconKeyFilled size={18} />}>
           Password
         </Tabs.Tab>
-        <Tabs.Tab value="Session" leftSection={<IconCookieFilled size={18} />}>
-          <Text >Session</Text>
-        </Tabs.Tab>
         <Tabs.Tab value="Two-step authentication" leftSection={<IconAuth2fa size={18} />}>
           Two-step authentication
         </Tabs.Tab>
@@ -33,10 +30,6 @@ export default function Security() {
 
       <Tabs.Panel value="Password">
         <PasswordTab />
-      </Tabs.Panel>
-
-      <Tabs.Panel value="Session">
-        <SessionTab />
       </Tabs.Panel>
 
       <Tabs.Panel value="Two-step authentication">

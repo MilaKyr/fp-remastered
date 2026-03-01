@@ -1,8 +1,8 @@
 import React from "react";
 import { Group, SimpleGrid, Title, Stack, Button, Text, Flex, Pagination } from "@mantine/core"
 import { IconCirclePlusFilled } from "@tabler/icons-react";
-import {ResourceNotFoundError, ServerError, UnauthorisedError} from "@/app/components/errorTypes";
-import { deleteProfile, getMyProfiles,  } from "@/app/(auth)/utils";
+import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
+import { deleteProfile, getMyProfiles, } from "@/app/(auth)/utils";
 import { useDisclosure } from "@mantine/hooks";
 import { ApiProfile } from "@/app/components/profiles/types";
 import { ProfileForm } from "@/app/components/profiles/ProfileForm";
@@ -44,7 +44,8 @@ export default function Profiles() {
     const [gender, setGender] = React.useState<string[]>([]);
     const [isLoading, setLoading] = React.useState(true);
 
-    async function renew(): Promise<{data: ApiProfile[][], categories: string[], gender: string[]} | undefined> {
+
+    async function renew(): Promise<{ data: ApiProfile[][], categories: string[], gender: string[] } | undefined> {
         try {
             const profiles = await getMyProfiles();
             const decrypted: ApiProfile[] | null = await decryptProfiles(profiles);
@@ -55,8 +56,8 @@ export default function Profiles() {
                 const gender = decrypted.map((d) => {
                     return d.gender ? d.gender.value : "No gender";
                 });
-                const data = chunk(decrypted, 4);
-                return {data, categories, gender}
+                const data = chunk(decrypted, 6);
+                return { data, categories, gender }
             }
 
         } catch (error) {
@@ -81,7 +82,7 @@ export default function Profiles() {
                     return d.gender ? d.gender.value : "No gender";
                 });
 
-                const data = chunk(decrypted, 4);
+                const data = chunk(decrypted, 6);
                 setProfiles([...data]);
                 setVisibleProfiles(data[activePage - 1]);
                 setCategories([...new Set(categories)]);
@@ -114,7 +115,7 @@ export default function Profiles() {
             setCategories([...new Set(res.categories)]);
             setGender([...new Set(res.gender)]);
         }
-        
+
         nprogress.complete();
     }
 
@@ -136,7 +137,7 @@ export default function Profiles() {
         nprogress.start()
         closeEdit();
         const res = await renew();
-         if (res) {
+        if (res) {
             setProfiles(res.data);
             setVisibleProfiles(res.data[activePage - 1]);
             setCategories([...new Set(res.categories)]);
@@ -154,15 +155,22 @@ export default function Profiles() {
                     ...filteredProfiles.filter((profile) => profile.gender?.value === gender && profile.category === category)
                 ]
             } else if (gender) {
-                filteredProfiles = [
-                    ...filteredProfiles.filter((profile: ApiProfile) => profile.gender?.value === gender)
-                ]
+                if (gender === "No gender") {
+                    filteredProfiles = [
+                        ...filteredProfiles.filter((profile: ApiProfile) => !profile.gender?.value)
+                    ]
+                } else {
+                    filteredProfiles = [
+                        ...filteredProfiles.filter((profile: ApiProfile) => profile.gender?.value === gender)
+                    ]
+                }
+                
             } else if (category) {
                 filteredProfiles = [
                     ...filteredProfiles.filter((profile: ApiProfile) => profile.category === category)
                 ]
             }
-            const chunckedFiltered = chunk(filteredProfiles, 4);
+            const chunckedFiltered = chunk(filteredProfiles, 6);
             setFilteredProfiles(chunckedFiltered);
             setVisibleProfiles(chunckedFiltered[activePage - 1]);
         }
@@ -177,23 +185,23 @@ export default function Profiles() {
     }
 
     const openDeleteModal = (id: string) =>
-    modals.openConfirmModal({
-      title: 'Delete profile',
-      centered: true,
-      children: (
-        <Text size="sm">
-          Are you sure you want to delete your profile? This action is destructive.
-        </Text>
-      ),
-      labels: { confirm: 'Delete profile', cancel: "No don't delete it" },
-      confirmProps: { color: 'red' },
-      onConfirm: async () => {
-        nprogress.start()
-        await deleteProf(id);
-        await init();
-        nprogress.complete();
-    },
-    });
+        modals.openConfirmModal({
+            title: 'Delete profile',
+            centered: true,
+            children: (
+                <Text size="sm">
+                    Are you sure you want to delete your profile? This action is destructive.
+                </Text>
+            ),
+            labels: { confirm: 'Delete profile', cancel: "No don't delete it" },
+            confirmProps: { color: 'red' },
+            onConfirm: async () => {
+                nprogress.start()
+                await deleteProf(id);
+                await init();
+                nprogress.complete();
+            },
+        });
 
     if (isLoading) return <LoadingOverlay />
     return (
@@ -207,12 +215,7 @@ export default function Profiles() {
             <BluredModal
                 opened={newSeen}
                 onClose={closeNew}
-                children={<ProfileForm required={new Set()}
-                    buttons={
-                        <Group justify="flex-end" mt={10}>
-                            <Button variant="filled" type={"submit"}>Save</Button>
-                        </Group>
-                    }
+                children={<ProfileForm submitLabel="Save" required={new Set()}
                     onSelect={SelectNew} />}
                 title="New profile"
             />
@@ -220,12 +223,8 @@ export default function Profiles() {
             <BluredModal
                 opened={editSeen}
                 onClose={closeEdit}
-                children={<ProfileForm id={selectedToEdit!} required={new Set()}
-                    buttons={
-                        <Group justify="flex-end" mt={10}>
-                            <Button variant="filled" type={"submit"}>Save</Button>
-                        </Group>
-                    }
+                children={<ProfileForm submitLabel="Save" id={selectedToEdit!}
+                    required={new Set()}
                     onSelect={SelectEdited} />}
                 title="Edit profile"
             />
@@ -239,104 +238,104 @@ export default function Profiles() {
                             onClick={openNew}
                         >Create new</Button>
                         <Group gap={6} justify="flex-end" align="flex-start">
-                            
+
                             <Button
-                            aria-label="Create random profile"
-                            leftSection={<GiCardRandom size={20} />}
-                            autoContrast
-                            variant="light"
-                            onClick={openRandom}
-                        >Create random</Button>
-                        <InfoIcon label="Random profiles are generated without email" iconSize={16}/>
+                                aria-label="Create random profile"
+                                leftSection={<GiCardRandom size={20} />}
+                                autoContrast
+                                variant="light"
+                                onClick={openRandom}
+                            >Create random</Button>
+                            <InfoIcon label="Random profiles are generated without email" iconSize={16} />
                         </Group>
-                        
-                         
-                       
+
+
+
                     </Group>
-                     </Flex>
+                </Flex>
             </Group>
             {profiles && profiles.length > 0 ? (
                 <>
 
-            <Stack py={12}>
-                <FilterProfiles
-                    categories={categories}
-                    gender={gender}
-                    onClick={filter}
-                    onReset={resetFilter} />
-            </Stack>
+                    <Stack py={12}>
+                        <FilterProfiles
+                            categories={categories}
+                            gender={gender}
+                            onClick={filter}
+                            onReset={resetFilter} />
+                    </Stack>
 
-            {visibleProfiles && visibleProfiles.length == 0 ? (
+                    {visibleProfiles && visibleProfiles.length == 0 ? (
 
-                <Stack justify="center" align="center">
-                    <Title order={5} c="dimmed">No profiles yet </Title>
-                    <Text c="dimmed">Create new one or random... </Text>
-                </Stack>
-            ) : (
-                <>
-                <Stack align="flex-end" my={16}>
-                 {filteredProfiles ? (
-                            <Pagination size={"xs"} total={filteredProfiles!.length} value={activePage} onChange={(value) => {
-                                setPage(value);
-                                setVisibleProfiles(filteredProfiles![value - 1])
-                            }} mt="sm" />
-                        ) : profiles ? (
-                            <Pagination size={"xs"}  total={profiles!.length} value={activePage} onChange={(value) => {
-                                setPage(value);
-                                setVisibleProfiles(profiles![value - 1])
-                            }} mt="sm" />
-                        ) : null}
-                </Stack>
+                        <Stack justify="center" align="center">
+                            <Title order={5} c="dimmed">No profiles yet </Title>
+                            <Text c="dimmed">Create new one or random... </Text>
+                        </Stack>
+                    ) : (
+                        <>
+                            <Stack align="flex-end" my={16}>
+                                {filteredProfiles ? (
+                                    <Pagination size={"xs"} total={filteredProfiles!.length} value={activePage} onChange={(value) => {
+                                        setPage(value);
+                                        setVisibleProfiles(filteredProfiles![value - 1])
+                                    }} mt="sm" />
+                                ) : profiles ? (
+                                    <Pagination size={"xs"} total={profiles!.length} value={activePage} onChange={(value) => {
+                                        setPage(value);
+                                        setVisibleProfiles(profiles![value - 1])
+                                    }} mt="sm" />
+                                ) : null}
+                            </Stack>
 
-                
-               
-                    <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 1, lg: 2, xl: 3 }}>
-                        {visibleProfiles && visibleProfiles.map((profile) => {
-                            return (
-                                <ProfilePreview
-                                    key={profile.id}
-                                    full={true}
-                                    id={profile.id}
-                                    sharedWith={profile.sharedWith}
-                                    username={profile.username?.value}
-                                    email={profile.email?.value}
-                                    title={profile.title?.value}
-                                    photo={profile.photo?.value}
-                                    phone={profile.phone?.value}
-                                    dateOfBirth={profile.date_of_birth?.value}
-                                    address={profile.address?.value}
-                                    gender={profile.gender?.value}
-                                    name={profile.name?.value}
-                                    surname={profile.surname?.value}
-                                    occupation={profile.occupation?.value}
-                                    company={profile.company?.value}
-                                    category={typeof (profile.category) === 'string' ? profile.category : profile.category.Other}
-                                    editBtn={openEdit}
-                                    buttons={
-                                        <Group mt={10} align="flex-end">
-                                            <Button onClick={() => openDeleteModal(profile.id)} variant="outline" color="red">Delete</Button>
-                                            <Button onClick={() => {
-                                                setSelectedToEdit(profile.id);
-                                                openEdit();
-                                            }}>Edit</Button>
-                                        </Group>
-                                    }
-                                />
-                            )
-                        })}
-                    </SimpleGrid>
-                        
+
+
+                            <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 1, lg: 2, xl: 3 }}>
+                                {visibleProfiles && visibleProfiles.map((profile) => {
+                                    return (
+                                        <ProfilePreview
+                                            key={profile.id}
+                                            full={true}
+                                            id={profile.id}
+                                            sharedWith={profile.sharedWith}
+                                            username={profile.username?.value}
+                                            email={profile.email?.value}
+                                            title={profile.title?.value}
+                                            photo={profile.photo?.value}
+                                            phone={profile.phone?.value}
+                                            dateOfBirth={profile.date_of_birth?.value}
+                                            address={profile.address?.value}
+                                            gender={profile.gender?.value}
+                                            name={profile.name?.value}
+                                            surname={profile.surname?.value}
+                                            occupation={profile.occupation?.value}
+                                            company={profile.company?.value}
+                                            category={typeof (profile.category) === 'string' ? profile.category : profile.category.Other}
+                                            editBtn={openEdit}
+                                            buttons={
+                                                <Group mt={10} align="flex-end">
+                                                    <Button onClick={() => openDeleteModal(profile.id)} variant="outline" color="red">Delete</Button>
+                                                    <Button onClick={() => {
+                                                        setSelectedToEdit(profile.id);
+                                                        openEdit();
+                                                    }}>Edit</Button>
+                                                </Group>
+                                            }
+                                        />
+                                    )
+                                })}
+                            </SimpleGrid>
+
+                        </>
+                    )}
                 </>
-            )}
-            </>
             ) : (
                 <Stack py={20} justify="center" align="center">
                     <Title c="dimmed" order={3}>No profiles yet..</Title>
                     <Text c="dimmed">Start by creating new or random profile ☝️</Text>
                 </Stack>
-                
+
             )}
-            
+
         </>
     )
 }

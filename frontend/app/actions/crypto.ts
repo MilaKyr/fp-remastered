@@ -555,8 +555,7 @@ export async function getScopeInformation(): Promise<ScopeIDs> {
 }
 
 
-export async function encryptProfile(values: FormValues, profileImg: File | null | undefined
-): Promise<UploadProfile | null> {
+export async function encryptProfile(values: FormValues): Promise<UploadProfile | null> {
     let scopes = await getScopeInformation();
     let decryptedKey = await decryptKeyFromStorage();
     if (decryptedKey) {
@@ -606,7 +605,7 @@ export async function encryptProfile(values: FormValues, profileImg: File | null
             )
         };
 
-        if (values.dateOfBirth) {
+        if (values.dateOfBirth && values.dateOfBirth.length > 0) {
             let encryptedDateOfBirth = await encrypt(values.dateOfBirth.toString(), decryptedKey);
             profile.details.push(
                 { "id": scopes.date_of_birth, "value": encryptedDateOfBirth }
@@ -634,9 +633,8 @@ export async function encryptProfile(values: FormValues, profileImg: File | null
             )
         };
 
-        if (profileImg) {
-            let arrayBuffer = await profileImg.arrayBuffer();
-            let encryptedPhoto = await encrypt(Buffer.from(arrayBuffer).toString("base64"), decryptedKey);
+        if (values.photo && values.photo.length > 0) {
+            let encryptedPhoto = await encrypt(values.photo, decryptedKey);
             profile.details.push(
                 { "id": scopes.photo, "value": encryptedPhoto }
             )
@@ -808,6 +806,14 @@ export async function encryptRandomProfile(values: RandomProfile): Promise<Uploa
     return null;
 }
 
+function str2ab(str: string) {
+  const buf = new ArrayBuffer(str.length);
+  const bufView = new Uint8Array(buf);
+  for (let i = 0, strLen = str.length; i < strLen; i++) {
+    bufView[i] = str.charCodeAt(i);
+  }
+  return buf;
+}
 
 
 export async function encryptConsent(
@@ -816,30 +822,38 @@ export async function encryptConsent(
     selectedProfile: ApiProfile, 
     scopes: ClientClaims,
     selectedClaims: Set<string>,
-    
 ): Promise<newConsent> {
+   
     let decryptedKey = await decryptKeyFromStorage();
     let toSend: newConsent = {
         rp_id: rpId,
         profile_id: selectedProfile.id,
     };
-    const binaryDerString = Buffer.from(clientKey, 'base64');
+    const pemHeader = "-----BEGIN PUBLIC KEY-----";
+    const pemFooter = "-----END PUBLIC KEY-----";
+    const pemContents = clientKey.substring(
+        pemHeader.length,
+        clientKey.length - pemFooter.length,
+    );
+    const binaryDerString = window.atob(pemContents);
+    const binaryDer = str2ab(binaryDerString);
     const key = await window.crypto.subtle.importKey(
         "spki",
-        binaryDerString,
+        binaryDer,
         {
             name: "RSA-OAEP",
             hash: "SHA-256",
         },
-        true,
-        ["encrypt", "wrapKey"],
+        false,
+        ["wrapKey"],
     );
+    console.log("key", key);
     let aeskey = await createSymmetricKey();
     let encryptedAeskey = await window.crypto.subtle.wrapKey("raw", aeskey, key, { name: 'RSA-OAEP' });
     const toAddKey = Buffer.from(encryptedAeskey).toString("base64");
     let selectedScopes = [];
     if (selectedProfile && decryptedKey) {
-        if ((!scopes.name.optional || selectedClaims.has("name")) && selectedProfile.name) {
+        if (scopes.name && (!scopes.name.optional || selectedClaims.has("name")) && selectedProfile.name) {
 
             selectedScopes.push({
                 scope_type_id: scopes.name.id,
@@ -848,7 +862,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.name.value, decryptedKey)
             });
         }
-        if ((!scopes.photo.optional || selectedClaims.has("photo")) && selectedProfile.photo) {
+        if (scopes.photo && (!scopes.photo.optional || selectedClaims.has("photo")) && selectedProfile.photo) {
             selectedScopes.push({
                 scope_type_id: scopes.photo.id,
                 scope_type: "photo",
@@ -856,7 +870,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.photo.value, decryptedKey)
             });
         }
-        if ((!scopes.email.optional || selectedClaims.has("email")) && selectedProfile.email) {
+        if (scopes.email && (!scopes.email.optional || selectedClaims.has("email")) && selectedProfile.email) {
             selectedScopes.push({
                 scope_type_id: scopes.email.id,
                 scope_type: "email",
@@ -864,7 +878,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.email.value, decryptedKey)
             });
         }
-        if ((!scopes.phone.optional || selectedClaims.has("phone")) && selectedProfile.phone) {
+        if (scopes.phone && (!scopes.phone.optional || selectedClaims.has("phone")) && selectedProfile.phone) {
             selectedScopes.push({
                 scope_type_id: scopes.phone.id,
                 scope_type: "phone",
@@ -872,7 +886,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.phone.value, decryptedKey)
             });
         }
-        if ((!scopes.title.optional || selectedClaims.has("title")) && selectedProfile.title) {
+        if (scopes.title && (!scopes.title.optional || selectedClaims.has("title")) && selectedProfile.title) {
             selectedScopes.push({
                 scope_type_id: scopes.title.id,
                 scope_type: "title",
@@ -880,7 +894,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.title.value, decryptedKey)
             });
         }
-        if ((!scopes.username.optional || selectedClaims.has("username")) && selectedProfile.username) {
+        if (scopes.username && (!scopes.username.optional || selectedClaims.has("username")) && selectedProfile.username) {
             selectedScopes.push({
                 scope_type_id: scopes.username.id,
                 scope_type: "username",
@@ -888,7 +902,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.username.value, decryptedKey)
             });
         }
-        if ((!scopes.occupation.optional || selectedClaims.has("occupation")) && selectedProfile.occupation) {
+        if (scopes.occupation && (!scopes.occupation.optional || selectedClaims.has("occupation")) && selectedProfile.occupation) {
             selectedScopes.push({
                 scope_type_id: scopes.occupation.id,
                 scope_type: "occupation",
@@ -896,7 +910,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.occupation.value, decryptedKey)
             });
         }
-        if ((!scopes.company.optional || selectedClaims.has("company")) && selectedProfile.company) {
+        if (scopes.company && (!scopes.company.optional || selectedClaims.has("company")) && selectedProfile.company) {
             selectedScopes.push({
                 scope_type_id: scopes.company.id,
                 scope_type: "company",
@@ -904,7 +918,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.company.value, decryptedKey)
             });
         }
-        if ((!scopes.surname.optional || selectedClaims.has("surname")) && selectedProfile.surname) {
+        if (scopes.surname && (!scopes.surname.optional || selectedClaims.has("surname")) && selectedProfile.surname) {
             selectedScopes.push({
                 scope_type_id: scopes.surname.id,
                 scope_type: "surname",
@@ -912,7 +926,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.surname.value, decryptedKey)
             });
         }
-        if ((!scopes.date_of_birth.optional || selectedClaims.has("date of birth")) && selectedProfile.date_of_birth) {
+        if (scopes.date_of_birth && (!scopes.date_of_birth.optional || selectedClaims.has("date of birth")) && selectedProfile.date_of_birth) {
             selectedScopes.push({
                 scope_type_id: scopes.date_of_birth.id,
                 scope_type: "date_of_birth",
@@ -920,7 +934,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.date_of_birth.value, decryptedKey)
             });
         }
-        if ((!scopes.address.optional ||
+        if (scopes.address && (!scopes.address.optional ||
             selectedClaims.has("address_country") ||
             selectedClaims.has("address_city") ||
             selectedClaims.has("address_street") ||

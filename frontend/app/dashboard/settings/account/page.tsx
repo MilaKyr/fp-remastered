@@ -16,6 +16,7 @@ import { nprogress } from "@mantine/nprogress";
 import { useRouter } from "next/navigation";
 import { modals } from "@mantine/modals";
 import { base64Image } from "@/app/components/utils";
+import { UploadAvatar } from "@/app/components/DropZoneAvatar";
 
 export default function Account() {
     const router = useRouter();
@@ -42,36 +43,12 @@ export default function Account() {
             username: user?.username || '',
             photo: user?.photo || ''
         });
-        emailForm.initialize({
-            email: user?.email || '',
-            password: ''
-        })
     }, [])
 
 
 
-    const acceptFile = async (file: File | null) => {
-        if (file) {
-            try {
-                Resizer.imageFileResizer(file, 520, 520, "JPEG", 100, 0,
-                    async (uri: string | File | Blob | ProgressEvent<FileReader>) => {
-                        if (uri instanceof File) {
-                            let buffer = await uri.arrayBuffer();
-                            const imgBase64 = Buffer.from(buffer).toString("base64");
-                            setAvatar(imgBase64);
-                            form.setValues({ "photo": imgBase64 });
-                        }
-                        return;
-                    },
-                    "file", 54, 54);
-            } catch (err) {
-                return;
-            }
-        }
-    }
-
     const form = useForm({
-        mode: "controlled",
+        mode: "uncontrolled",
         onSubmitPreventDefault: 'always',
         initialValues: {
             username: '',
@@ -123,7 +100,12 @@ export default function Account() {
             nprogress.complete();
             return;
         }
-        open2FaModal(changeEmail, 'Email has been changed')
+        if (user?.otp_enabled) {
+            open2FaModal(changeEmail, 'Email has been changed')
+        } else {
+            await changeEmail();
+        }
+        
     }
 
     const updatePersonal = async (values: { username: string, name: string, photo: string }) => {
@@ -142,12 +124,11 @@ export default function Account() {
             }
         }
         if (newValues.photo.length > 0) {
-            const decrypted = await encryptValue(newValues);
+            const decrypted = await encryptValue(newValues.photo);
             if (decrypted) {
                 newValues.photo = decrypted;
             }
         }
-
         try {
             await updateUser(newValues);
             notifications.show({
@@ -177,7 +158,7 @@ export default function Account() {
 
 
             </>),
-            labels: { confirm: 'Delete my account', cancel: "No don't delete it" },
+            labels: { confirm: 'Delete my account', cancel: "Cancel" },
             confirmProps: { color: 'red' },
             onConfirm: async () => {
                 if (user?.otp_enabled || enabled2FA) {
@@ -331,21 +312,17 @@ export default function Account() {
                         <Group gap={64}>
                             <TextInput
                                 w={"30%"}
+                                maxLength={50}
                                 label="Username"
                                 key={form.key('username')}
                                 {...form.getInputProps('username')}
                             />
-                            <Group justify="flex-start" pt={10}>
-                                <Avatar
-                                    size={"lg"}
-                                    name={getUserName(user!)}
-                                    src={base64Image(avatar)}
-                                />
-                                <PhotoFieldSecondary setFile={acceptFile} form={form} />
-                            </Group>
+                            <UploadAvatar initial={avatar} form={form}/>
+
                         </Group>
                         <TextInput
                             w={"30%"}
+                            maxLength={50}
                             label="Name"
                             key={form.key('name')}
                             {...form.getInputProps('name')}

@@ -17,7 +17,7 @@ export const HeaderMain = () => {
 
   return (
     <Header >
-      <Group justify='space-between' hiddenFrom='sm' px={{ base: 20, xs: 10, sm: 20, md: 68, lg: 128, xl: 128 }} my={10}>
+      <Group justify='space-between' hiddenFrom='sm'  px={20} my={10}>
         <Link href="/">
           <NooneLogoMini hiddenFrom='sm' size={56} />
         </Link>
@@ -52,7 +52,7 @@ export const HeaderMain = () => {
       </Group>
 
 
-      <Group visibleFrom='sm' justify='space-between'>
+      <Group px={128} visibleFrom='sm' justify='space-between'>
         <Link href="/" >
           <NooneLogo visibleFrom='sm' />
         </Link>

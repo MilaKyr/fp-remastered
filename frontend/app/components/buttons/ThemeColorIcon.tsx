@@ -10,7 +10,7 @@ export const ThemeColorIcon = () => {
         <ActionIcon
             onClick={() => setColorScheme(computedColorScheme === 'light' ? 'dark' : 'light')}
             variant="subtle"
-            color={computedColorScheme === 'light' ? "#5f3dc4" : "#fff3bf"}
+            color={computedColorScheme === 'light' ? "blue" : "#fff3bf"}
             aria-label="Toggle color scheme"
         >{
                 computedColorScheme === 'light' ? <BsMoonStarsFill /> : < IconSun />

@@ -24,21 +24,40 @@ export default function Home() {
           <Stack justify="center" align="center">
 
             <Stack maw={1260}>
-              <Stack px={64} py={112} align="center" justify="center" gap={80} >
+              {/* Mobile */}
+              <Stack px={20}  pt={112} hiddenFrom="sm">
+                <Stack gap={0}>
+               <Title textWrap="wrap">One Login.</Title>
+                <Title  textWrap="wrap">Total Privacy.</Title>
+              </Stack>
+              <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
+               <Group gap={16} align="flex-start" justify="flex-start">
+                        <Button component={Link} href={"/register"} >User Sign Up</Button>
+                        <Button component={Link} href={"/business/register"}  variant="outline">Business Sign Up</Button>
+                      </Group>
+              </Stack>
+
+              {/* Desktop */}
+              <Stack px={64} py={112} align="center" justify="center" gap={80} visibleFrom='sm' >
                 <Stack gap={80} align="center" justify="flex-start">
                   <Group gap={80} grow>
                     <Stack gap={32} align="flex-start" justify="flex-start">
 
                       <Stack gap={24}>
-                        <Title hiddenFrom="sm">Zero trust solution to log in everywhere</Title>
-                        <Title visibleFrom="sm" size={56} textWrap="wrap">Zero trust solution to log in everywhere</Title>
-                        <Text>We put ‘Simple’ in SSO without compromising on privacy or security.</Text>
+                        
+                        <Stack gap={0}>
+                          <Title visibleFrom="sm" size={56} textWrap="wrap">One Login.</Title>
+                        <Title visibleFrom="sm" size={56} textWrap="wrap">Total Privacy.</Title>
+
+                        </Stack>
+                        
+                        <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
                       </Stack>
 
                       <Group gap={16} align="flex-start" justify="flex-start">
-                        <Button component={Link} href={"/register"} size="lg">User register</Button>
-                        <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business register</Button>
-                      </Group>
+                         <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
+                          <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
+                        </Group>
                     </Stack>
 
                     <Image
@@ -86,7 +105,7 @@ export default function Home() {
                           />
                         </Stack>
                       </Card.Section>
-                      <Title>End-to-end encryption</Title>
+                      <Title>End-to-End Encryption</Title>
                       <Text fw={500} size="lg" mt="md">
                         All data is encrypted so only you can access it, when you need it.
                       </Text>
@@ -108,9 +127,9 @@ export default function Home() {
 
                       </Card.Section>
 
-                      <Title>Zero data gathering</Title>
+                      <Title>Zero Data Gathering</Title>
                       <Text fw={500} size="lg" mt="md">
-                        No user data is stored or logged by us, everything you are doing being processed in your browser - by default.
+                        No raw user data is stored or logged by us, everything you are doing being processed in your browser — by default.
                       </Text>
 
 
@@ -130,23 +149,82 @@ export default function Home() {
                         </Stack>
                       </Card.Section>
 
-                      <Title>No tracking or profiling</Title>
+                      <Title>Zero Tracking or Profiling</Title>
                       <Text fw={500} size="lg" mt="md">
-                        No ads, or behavioural tracking — your activity is never monitored or sold.
+                        No ads, or behavioural tracking — your activity is never monitored or monetized.
+                      </Text>
+                    </Card>
+
+                  <Card
+                      mih={450}
+                      shadow="sm"
+                      padding="xl">
+                      <Card.Section>
+                        <Stack justify="center" align="center">
+                          <Image
+                            maw={300}
+                            mah={270}
+                            src="/2fa.png"
+                            alt="No ads, or behavioural tracking"
+                          />
+                        </Stack>
+                      </Card.Section>
+
+                      <Title>Two-Factor Authentication</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        Enable Two-Factor Authentication (2FA) for added layer of protection and security.
                       </Text>
                     </Card>
 
 
-                    <Group grow gap={30} pt={30} justify="space-between">
-                    </Group>
+                    <Card
+                      mih={450}
+                      shadow="sm"
+                      padding="xl">
+                      <Card.Section>
+                        <Stack justify="center" align="center">
+                          <Image
+                            maw={300}
+                            mah={270}
+                            src="/compliance.png"
+                            alt="No ads, or behavioural tracking"
+                          />
+                        </Stack>
+                      </Card.Section>
 
+                      <Title>Full Compliance</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        GDPR and more — we’ve got you covered. Be sure knowing your authentication is as compliant as it is convenient.
+                      </Text>
+                    </Card>
+
+                    <Card
+                      mih={450}
+                      shadow="sm"
+                      padding="xl">
+                      <Card.Section>
+                        <Stack justify="center" align="center">
+                          <Image
+                            maw={300}
+                            mah={270}
+                            src="/user-friendly.png"
+                            alt="No ads, or behavioural tracking"
+                          />
+                        </Stack>
+                      </Card.Section>
+
+                      <Title>User-Friendly Experience</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        Simple for users, powerful for businesses. Manage consents, scope, tokens and profiles — all from one intuitive web app.
+                      </Text>
+                    </Card>
 
                   </SimpleGrid>
 
                 </Stack>
               </Stack>
 
-              <Stack px={64} py={75} align="center" justify="center">
+              <Stack px={64} pb={75} align="center" justify="center">
                 <Stack gap={80}>
                   <Stack gap={24}>
                     <Stack gap={5} visibleFrom="sm">
@@ -159,11 +237,11 @@ export default function Home() {
                       <Title ta="center">Strengthen your security.</Title>
                     </Stack>
 
-                    <Text ta="center">Start using Noone now, and put ‘Simple’ in SSO</Text>
+                    <Text ta="center">Ready to simplify and secure your logins? Start using NoOne today!</Text>
                   </Stack>
                   <Group gap={16} align="center" justify="center">
-                    <Button component={Link} href={"/register"} size="lg">User register</Button>
-                    <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business register</Button>
+                    <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
+                    <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
                   </Group>
                 </Stack>
               </Stack>

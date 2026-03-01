@@ -15,7 +15,7 @@ const ShowData = (props: {
         <>
             <Stack gap={1}>
                     <Title order={3}>Shared profile details</Title>
-                    <Text size="sm" c="dimmed">You can choose what to revoke.</Text>
+                    <Text size="sm" c="dimmed">Choose what to revoke or purge all.</Text>
             </Stack>
             <SharedClaims
                 addressForm={props.addressForm}

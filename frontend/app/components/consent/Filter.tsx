@@ -31,11 +31,13 @@ const FilterProfiles = (
               label="Category"
               data={props.categories}
               value={category}
+              allowDeselect={false}
               onChange={selectCategort}
             />
             <Select
               label="Gender"
               data={props.gender}
+              allowDeselect={false}
               value={gender}
               onChange={selectGender}
             />

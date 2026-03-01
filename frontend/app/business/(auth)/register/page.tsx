@@ -20,17 +20,17 @@ import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
 import { base64Image } from "@/app/components/utils";
 import { nprogress } from "@mantine/nprogress";
 import { register } from "../../requests";
+import { UploadAvatar } from "@/app/components/DropZoneAvatar";
 
 export default function RegistrationForm() {
     const [success, setSuccess] = React.useState<boolean>(false);
-    const [avatar, setAvatar] = React.useState<string | undefined>();
 
 
     const submit = async (
-        values: { email: string; name: string; logo: string; }) => {
+        values: { email: string; name: string; photo: string; }) => {
         nprogress.start();
         try {
-            let status = await register(values.email, values.name, values.logo);
+            let status = await register(values.email, values.name, values.photo);
             if (status === "success") {
                 setSuccess(true);
             }
@@ -51,36 +51,17 @@ export default function RegistrationForm() {
         initialValues: {
             email: '',
             name: '',
-            logo: ''
+            photo: ''
         },
         validateInputOnChange: true,
         validate: {
             email: isEmail('Invalid email'),
-            logo: isNotEmpty("Please, provide logo"),
+            photo: isNotEmpty("Please, provide logo"),
             name: isNotEmpty("Please, provide name"),
         },
     });
 
 
-    const acceptFile = async (file: File | null) => {
-        if (file) {
-            try {
-                Resizer.imageFileResizer(file, 520, 520, "JPEG", 100, 0,
-                    async (uri: string | File | Blob | ProgressEvent<FileReader>) => {
-                        if (uri instanceof File) {
-                            let buffer = await uri.arrayBuffer();
-                            const imgBase64 = Buffer.from(buffer).toString("base64");
-                            setAvatar(imgBase64);
-                            form.setValues({ "logo": imgBase64 });
-                        }
-                        return;
-                    },
-                    "file", 54, 54);
-            } catch (err) {
-                return;
-            }
-        }
-    }
 
     return (
         <>
@@ -94,7 +75,6 @@ export default function RegistrationForm() {
                     </Stack>
                     <>
                         <form onSubmit={form.onSubmit(submit)}>
-                            <Container size={520} my={40}>
 
                                 <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
 
@@ -113,48 +93,7 @@ export default function RegistrationForm() {
                                                 <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} />
                                             </Group>
 
-                                            <Dropzone
-                                                multiple={false}
-                                                w={70}
-                                                h={70}
-                                                p={0}
-                                                m={0}
-                                                radius={70}
-                                                onDrop={(files) => acceptFile(files[0])}
-                                                maxSize={5 * 1024 ** 2}
-                                                accept={IMAGE_MIME_TYPE}
-                                                key={form.key('logo')}
-                                            >
-                                                {
-                                                    avatar ? (
-                                                        <Stack>
-                                                            <Avatar
-                                                                w={70}
-                                                                h={70}
-                                                                src={base64Image(avatar)} />
-
-                                                        </Stack>
-
-                                                    ) : (
-
-                                                        <Group pt={17} align="center" justify="center" gap="lg" style={{ pointerEvents: 'none' }}>
-                                                            <Dropzone.Accept>
-                                                                <IconUpload size={32} color="var(--mantine-color-blue-6)" stroke={1.5} />
-                                                            </Dropzone.Accept>
-
-                                                            <Dropzone.Reject>
-                                                                <IconX size={32} color="var(--mantine-color-red-6)" stroke={1.5} />
-                                                            </Dropzone.Reject>
-
-                                                            <Dropzone.Idle>
-                                                                <IconPhoto size={32} color="var(--mantine-color-dimmed)" stroke={1.5} />
-                                                            </Dropzone.Idle>
-                                                        </Group>
-
-                                                    )
-                                                }
-
-                                            </Dropzone>
+                                            <UploadAvatar form={form}/>
                                         </Stack>
 
 
@@ -170,14 +109,14 @@ export default function RegistrationForm() {
                                         key={form.key('email')}
                                         {...form.getInputProps('email')} />
 
+                                    <Group justify="center" grow mt="xl">
+                                        <Button type="submit">Sign up</Button>
+                                    </Group>
 
                                 </Paper>
 
-                            </Container>
 
-                            <Group justify="center" mt="xl">
-                                <Button type="submit">Register</Button>
-                            </Group>
+
                         </form>
                     </>
                 </Container>

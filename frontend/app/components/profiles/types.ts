@@ -122,7 +122,7 @@ export interface FormValues {
     title: string;
     name: string;
     surname: string;
-    dateOfBirth: {};
+    dateOfBirth: string;
     phone: string;
     addressCountry: string;
     addressCity: string;
@@ -130,6 +130,7 @@ export interface FormValues {
     addressNumber: string;
     occupation: string;
     company: string;
+    photo: string;
 }
 
 export interface ScopeIds {

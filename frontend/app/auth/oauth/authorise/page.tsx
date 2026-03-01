@@ -8,7 +8,7 @@ import {
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
 import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
 import { getClient, getMyProfiles, Client, newConsent, getOauthRedirect, cancelConsent, logout } from "@/app/(auth)/utils";
-import { decryptProfiles, encryptConsent } from "@/app/actions/crypto";
+import { createSymmetricKey, decryptProfiles, encryptConsent } from "@/app/actions/crypto";
 import { ApiProfile } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useDisclosure, useForceUpdate, useViewportSize } from "@mantine/hooks";
@@ -116,7 +116,6 @@ export default function OAuth() {
         router.push(data.redirect);
     }
 
-
     const submitConsent = async () => {
         if (client && selectedProfile) {
             const toSend = await encryptConsent(client.rp.id, client.rp.key,
@@ -125,14 +124,14 @@ export default function OAuth() {
             if (authCode) {
                 await getRedirect();
             }
-
         }
-
     }
 
     async function getRedirect() {
         const data: { redirect_uri: string, data?: { code: string, iss: string, none?: string } } = await getOauthRedirect(searchParams.toString());
-        router.push(data.redirect_uri);
+        const link = document.createElement("a");
+        link.href = data.redirect_uri;
+        link.click();
     }
 
     const fieldToRequest = (): string[] => {
@@ -208,41 +207,29 @@ export default function OAuth() {
 
     return (
         <>
-            <BluredModal
+            {/* <BluredModal
                 opened={randomSeen}
                 onClose={closeRandom}
                 children={<RandomProfile fields={fieldToRequest()} onSelect={selectRandom} />}
                 title="Random profile"
-            />
+            /> */}
             <BluredModal
                 opened={newSeen}
                 onClose={closeNew}
-                children={<ProfileForm required={required.current}
-                    buttons={
-                        <Group justify="flex-end" mt={10}>
-                            <Button variant="filled" type={"submit"}>Create and Select</Button>
-                        </Group>
-
-                    }
+                children={<ProfileForm submitLabel="Create and Select" required={required.current}
                     onSelect={SelectNew} />}
                 title="New profile"
             />
             <BluredModal
                 opened={editSeen}
                 onClose={closeEdit}
-                children={<ProfileForm id={selectedToEdit!} required={required.current}
-                    buttons={
-                        <Group justify="flex-end" mt={10}>
-                            <Button variant="filled" type={"submit"}>Save and Select</Button>
-                        </Group>
-
-                    }
+                children={<ProfileForm submitLabel="Save and Select" id={selectedToEdit!} required={required.current}
                     onSelect={SelectEdited} />}
                 title="Edit profile"
             />
             <Container size={containerSize}>
                 <Stack style={{ margin: 20 }}>
-                    <ConsentHeader clientLogo={client!.rp.name} clientName={client!.rp.name} />
+                    <ConsentHeader clientLogo={client!.rp.logo} clientName={client!.rp.name} />
                     <ChooseProfile
                         onProfileSelect={(index) => {
                             setProfileIndex(index);

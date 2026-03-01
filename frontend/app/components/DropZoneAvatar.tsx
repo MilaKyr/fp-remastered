@@ -1,0 +1,92 @@
+import { ActionIcon, Avatar, Group, Stack } from "@mantine/core"
+import { Dropzone, IMAGE_MIME_TYPE } from "@mantine/dropzone"
+import { base64Image } from "./utils"
+import { IconPhoto, IconUpload, IconX } from "@tabler/icons-react"
+import React from "react"
+import Resizer from "react-image-file-resizer";
+import { UseFormReturnType } from "@mantine/form"
+
+export const UploadAvatar = (props: {
+    form: UseFormReturnType<any>,
+    initial?: string
+}
+) => {
+    const [avatar, setAvatar] = React.useState<string | undefined>(props.initial);
+
+    const acceptFile = async (file: File | null) => {
+        if (file) {
+            try {
+                Resizer.imageFileResizer(file, 520, 520, "JPEG", 100, 0,
+                    async (uri: string | File | Blob | ProgressEvent<FileReader>) => {
+                        if (uri instanceof File) {
+                            let buffer = await uri.arrayBuffer();
+                            const imgBase64 = Buffer.from(buffer).toString("base64");
+                            setAvatar(imgBase64);
+                            props.form.setValues({ "photo": imgBase64 });
+                        }
+                        return;
+                    },
+                    "file", 54, 54);
+            } catch (err) {
+                return;
+            }
+        }
+    }
+
+    const removeAvatar = () => {
+        props.form.setValues({ "photo": "" });
+        setAvatar(undefined);
+    }
+
+
+    return (
+        <Group align="flex-start" gap={0}>
+        
+        <Dropzone
+            multiple={false}
+            w={70}
+            h={70}
+            p={0}
+            m={0}
+            radius={70}
+            onDrop={(files) => acceptFile(files[0])}
+            maxSize={5 * 1024 ** 2}
+            accept={IMAGE_MIME_TYPE}
+            key={props.form.key('photo')}
+        >
+            {
+                avatar ? (
+                    <Stack>
+                        <Avatar
+                            w={70}
+                            h={70}
+                            src={base64Image(avatar)} />
+
+                    </Stack>
+
+                ) : (
+                    <>
+                    <Group pt={17} align="center" justify="center" gap="lg" style={{ pointerEvents: 'none' }}>
+                        <Dropzone.Accept>
+                            <IconUpload size={32} color="var(--mantine-color-blue-6)" stroke={1.5} />
+                        </Dropzone.Accept>
+
+                        <Dropzone.Reject>
+                            <IconX size={32} color="var(--mantine-color-red-6)" stroke={1.5} />
+                        </Dropzone.Reject>
+
+                        <Dropzone.Idle>
+                            <IconPhoto size={32} color="var(--mantine-color-dimmed)" stroke={1.5} />
+                        </Dropzone.Idle>
+                    </Group>
+</>
+                )
+            }
+
+        </Dropzone>
+        <ActionIcon onClick={removeAvatar} variant="transparent">
+            <IconX size={16} color="gray"/>
+        </ActionIcon>
+        </Group>
+    )
+}

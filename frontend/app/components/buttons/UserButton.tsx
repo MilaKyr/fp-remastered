@@ -1,6 +1,6 @@
-import { ActionIcon, Avatar, Group, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Avatar, Box, Group, Text, Tooltip } from '@mantine/core';
 import { DashboardUser } from '@/app/components/dashboard/types';
-import { getAvatarName, getUserName } from '@/app/components/utils';
+import { base64Image, getAvatarName, getUserName } from '@/app/components/utils';
 import { IconLogout } from '@tabler/icons-react';
 
 interface UserButtonInfo {
@@ -11,15 +11,24 @@ interface UserButtonInfo {
 export const UserButton = (props: UserButtonInfo) => {
   let avatar_name = getAvatarName(props.user);
   let name = getUserName(props.user);
+  console.log(props.user);
   return (
     <Group justify='space-between' px={15} py={5}>
       <Group>
         <Avatar
           name={avatar_name}
           radius="xl"
-          src={`data:image/jpg;base64,${props.user.photo}`}
+          src={props.user.photo && base64Image(props.user.photo)}
         />
-        <Text size="sm" fw={500}>{name}</Text>
+        <Box w={150}>
+          <Tooltip label={name}>
+            <Text truncate="end" size="sm" fw={500}>{name}</Text>
+          </Tooltip>
+        </Box>
+
+
+
+
       </Group>
       <Tooltip label="Logout">
         <ActionIcon onClick={props.onLogout}

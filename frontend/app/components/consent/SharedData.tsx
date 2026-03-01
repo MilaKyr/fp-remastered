@@ -1,4 +1,4 @@
-import { Stack, Table, Text, Checkbox, Avatar, Tooltip} from "@mantine/core";
+import { Stack, Table, Text, Checkbox, Avatar, Tooltip } from "@mantine/core";
 import { ApiProfile } from "@/app/components/profiles/types";
 import { ClaimStructure, ClientClaims, SharedProfileAPI } from "@/app/(auth)/utils";
 import React from "react";
@@ -13,7 +13,6 @@ export const SharedClaims = (props: {
     selectedClaims: Set<string>,
     setSelectedClaims: (claims: Set<string>) => void,
 }) => {
-
 
     const onClick = (checked: boolean, name: string) => {
         let newSelected: Set<string> = new Set();
@@ -32,7 +31,6 @@ export const SharedClaims = (props: {
         disabled: boolean,
         scope: ClaimStructure | undefined,
         name: string,
-        checked: boolean,
         ProfileValue: React.ReactElement | undefined | null,
     }) => {
         if (!props.scope) {
@@ -52,17 +50,17 @@ export const SharedClaims = (props: {
                     {
                         props.scope.optional ? (
                             <Checkbox
-                                defaultChecked={props.checked}
                                 disabled={!props.scope.optional || props.disabled}
                                 onClick={(event) => onClick(event.currentTarget.checked, nameKey)}>
                             </Checkbox>
                         ) : (
-                            <Tooltip label="This information is mandatory">
+                            <Tooltip label="This information is mandatory and can only be purged">
                                 <Checkbox
+                                    indeterminate={!props.scope.optional}
                                     defaultChecked={!props.scope.optional}
                                     disabled={!props.scope.optional}
-                                     onClick={(event) => onClick(event.currentTarget.checked, nameKey)}
-                                    >
+                                    onClick={(event) => onClick(event.currentTarget.checked, nameKey)}
+                                >
                                 </Checkbox>
                             </Tooltip>
                         )
@@ -87,7 +85,6 @@ export const SharedClaims = (props: {
                     <Row
                         scope={props.scopes.photo}
                         name="Photo"
-                        checked={props.selectedClaims.has("photo") && props.selectedProfile?.photo !== undefined}
                         disabled={props.selectedProfile?.photo === undefined}
                         ProfileValue={props.selectedProfile && props.selectedProfile.photo && <Avatar src={base64Image(props.selectedProfile?.photo?.value)} />}
                     />
@@ -95,7 +92,6 @@ export const SharedClaims = (props: {
                     <Row
                         scope={props.scopes.name}
                         name="Name"
-                        checked={props.selectedClaims.has("name") && props.selectedProfile?.name !== undefined}
                         disabled={!props.selectedProfile?.name}
                         ProfileValue={props.selectedProfile && <Text>{props.selectedProfile?.name?.value}</Text>}
                     />
@@ -103,7 +99,6 @@ export const SharedClaims = (props: {
                     <Row
                         scope={props.scopes.surname}
                         name="Surname"
-                        checked={props.selectedClaims.has("surname") && props.selectedProfile?.surname !== undefined}
                         disabled={!props.selectedProfile?.surname}
                         ProfileValue={props.selectedProfile && <Text>{props.selectedProfile?.surname?.value}</Text>}
                     />
@@ -111,7 +106,6 @@ export const SharedClaims = (props: {
                     <Row
                         scope={props.scopes.date_of_birth}
                         name="Date of birth"
-                        checked={props.selectedClaims.has("date_of_birth") && props.selectedProfile?.date_of_birth !== undefined}
                         disabled={props.selectedProfile?.date_of_birth === undefined}
                         ProfileValue={(props.selectedProfile) && <Text>{props.selectedProfile.date_of_birth ? new Date(props.selectedProfile.date_of_birth?.value).toDateString() : undefined}</Text>}
                     />
@@ -120,7 +114,6 @@ export const SharedClaims = (props: {
                     <Row
                         scope={props.scopes.username}
                         name="Username"
-                        checked={props.selectedClaims.has("username") && props.selectedProfile?.username !== undefined}
                         disabled={props.selectedProfile?.username === undefined}
                         ProfileValue={props.selectedProfile && <Text>{props.selectedProfile?.username?.value}</Text>}
                     />
@@ -128,7 +121,6 @@ export const SharedClaims = (props: {
                     <Row
                         scope={props.scopes.email}
                         name="Email"
-                        checked={props.selectedClaims.has("email") && props.selectedProfile?.email !== undefined}
                         disabled={props.selectedProfile?.email === undefined}
                         ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.email?.value}</Text>}
                     />
@@ -213,8 +205,8 @@ export const SharedClaims = (props: {
                                 key={props.addressForm.key('street_number')}
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 {...props.addressForm.getInputProps('street_number', { type: 'checkbox' })}
-                                >
-                                
+                            >
+
                             </Checkbox>
                         </Table.Td>
                     </Table.Tr>

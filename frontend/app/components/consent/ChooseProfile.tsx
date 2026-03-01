@@ -28,13 +28,13 @@ export function ChooseProfile(props: {
                             autoContrast
                             onClick={props.newBtnClick}
                         >Create new</Button>
-                        <Button
+                        {/* <Button
                             aria-label="Create random profile"
                             leftSection={<GiCardRandom size={20} />}
                             autoContrast
                             variant="light"
                             onClick={props.randomBtnClick}
-                        >Create random</Button>
+                        >Create random</Button> */}
                     </Group>
                 </Flex>
             </Group>

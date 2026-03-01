@@ -83,7 +83,7 @@ const PasswordPwnd = (props: { password: string }) => {
           <Text
             size="sm"
             c={passwordBreachedStatus === "unbreached" ? "green" : "red"}>
-            {passwordBreachedStatus === "unbreached" ? "No breaches" : "Breached! Consider changing the password"}
+             {passwordBreachedStatus === "unbreached" ? "✨ No breaches!" : "Breached! Please, create another password"}
           </Text>
         </Group>
       )

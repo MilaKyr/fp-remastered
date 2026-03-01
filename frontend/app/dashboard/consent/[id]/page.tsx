@@ -21,8 +21,8 @@ import { DatePicker } from '@mantine/dates';
 import { AreaChart } from '@mantine/charts';
 import InfoIcon from "@/app/components/InfoIcon";
 import { useForm } from "@mantine/form";
-import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
-import { Client, ConsentDetailAPI, deleteSharedClaims, getClient, getConsent, revokeConsent, setNewExpirationDate } from "@/app/(auth)/utils";
+import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { Client, ConsentDetailAPI, getClient, getConsent, revokeConsent, setNewExpirationDate, updateConsent, updateExpiration } from "@/app/(auth)/utils";
 import { decryptSharedProfile } from "@/app/actions/crypto";
 import { ShowData, ShowPrevData } from "@/app/components/consent/ShowData";
 import { modals } from "@mantine/modals";
@@ -42,7 +42,8 @@ export default function ConsentPage() {
     const [consent, setConsent] = React.useState<ConsentDetailAPI>();
     const [client, setClient] = React.useState<Client>();
 
-    let [selectedClaims, setSelectedClaims] = React.useState<Set<string>>(new Set());
+    const [isDisabled, setDisabled] = React.useState(true);
+    const [selectedClaims, setSelectedClaims] = React.useState<Set<string>>(new Set());
 
     async function init() {
         try {
@@ -53,30 +54,15 @@ export default function ConsentPage() {
             }
             setConsent(consent);
             let scopes: string[] = [];
-            let selected: string[] = [];
-
-            Object.entries(consent.originalProfile).forEach(([key, value]) => {
+            Object.keys(consent.originalProfile).forEach((key) => {
                 if (typeof key === "string") {
-                    if (key === "address" && value.optional) {
-                        addressForm.initialize({
-                            country: value.value.country !== undefined,
-                            city: value.value.city !== undefined,
-                            street: value.value.street !== undefined,
-                            street_number: value.value.street_number !== undefined
-                        })
-                    } else {
-                        if (key !== "id" && key !== "category" && value.optional) {
-                            selected.push(key);
-                        }
-                    }
                     scopes.push(key);
                 }
             });
+            
             const client = await getClient(consent.rp.id, scopes.join(" "));
             setClient(client);
-            setSelectedClaims(new Set(selected));
-            setLoading(false);
-
+            console.log(client);
         } catch (error) {
             if (error instanceof UnauthorisedError) {
                 router.replace(`/login?callbackUrl=/dashboard/consent/${consentId}`);
@@ -85,6 +71,9 @@ export default function ConsentPage() {
             } else if (error instanceof ServerError) {
                 router.replace("/Error")
             }
+        } finally {
+            setLoading(false);
+            setExpirationDate(false);
         }
     }
 
@@ -122,7 +111,7 @@ export default function ConsentPage() {
                     Are you sure you want to delete your consent? You'll no longer be able to login on {client?.rp.name} using current profile.
                 </Text>
             ),
-            labels: { confirm: 'Delete ny consent', cancel: "No don't delete it" },
+            labels: { confirm: 'Delete my consent', cancel: "Cancel" },
             confirmProps: { color: 'red' },
             onConfirm: async () => {
                 nprogress.start();
@@ -146,18 +135,12 @@ export default function ConsentPage() {
                 }
             })
             let removeAddressFields = submitAddress(addressForm.values);
-            try {
-                await deleteSharedClaims(consentId, revokedScopes, removeAddressFields);
-                if (form.values.expire_at.length > 0) {
-                    dayjs(consent.expiresAt)
-                    await setNewExpirationDate(consentId, form.values.expire_at);
-                }
-
-            } catch (err) {
-            }
-            finally {
+            let status = await updateConsent(consentId, revokedScopes, removeAddressFields, form.values.expire_at);
+            if (status === "success") {
                 await init();
             }
+
+
         }
     }
 
@@ -182,70 +165,38 @@ export default function ConsentPage() {
         return toRemove;
     }
 
+    const setExpiration = async (values: { expire_at: string }) => {
+        let status = await updateExpiration(consentId, form.values.expire_at);
+        if (status === "success") {
+            await init();
+        }
+    }
+
 
     if (isLoading) return <LoadingOverlay />
 
     return (
         <>
-            <form onSubmit={form.onSubmit(submit)}>
-                <Group justify="space-between" align="center">
-                    <Group align="center" gap={5}><Avatar src={consent && consent.rp.logo && base64Image(consent?.rp.logo)} /><Title>{consent?.rp.name}</Title></Group>
-                    <Badge size="md" defaultChecked color={consent?.status === "Accepted" ? "#40c057" : "#868e96"}>{consent?.status === "Accepted" ? "Active" : "Revoked"}</Badge>
+
+            <Group justify="space-between" align="center">
+                <Button
+                    component={Link}
+                    href={{ pathname: '/dashboard/consents' }}
+                    variant="subtle"
+                ><IconArrowLeft />Back to all consents</Button>
+                <Group align="center" gap={5}><Avatar src={consent && consent.rp.logo && base64Image(consent?.rp.logo)} /><Title>{consent?.rp.name}</Title></Group>
+                <Badge size="md" defaultChecked color={consent?.status === "Accepted" ? "#40c057" : "#868e96"}>{consent?.status === "Accepted" ? "Active" : "Revoked"}</Badge>
+            </Group>
+
+            <Stack pt={20}>
+                <Group gap={5}>
+                    <Title order={3}>Access &  History</Title>
+                    <InfoIcon iconSize={16}
+                        label={"It counts every time a company asks for your data or you login via the SSO option."} />
                 </Group>
-                <Divider my={20} />
-                <Group mt={10}>
-                    <Stack gap={10}>
-
-                        {consent?.createdAt && <Group gap={6}><IconSignature size={20} /><Text>Granted {new Date(consent?.createdAt).toLocaleDateString()}</Text></Group>}
-                        {consent?.expiresAt && expirationDate ? (
-                            <Stack gap={6}>
-                                <Group>
-                                    <IconClock size={16} />
-                                    <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
-                                </Group>
-                                <Group gap={2} w="100%" justify="flex-start" align="flex-start">
-
-                                    <DatePicker
-                                        minDate={dayjs().add(1, "day").toString()}
-                                        defaultValue={new Date(consent?.expiresAt)}
-                                        defaultDate={new Date(consent?.expiresAt)}
-                                        key={form.key('expire_at')}
-                                        {...form.getInputProps('expire_at')}
-                                    />
-                                    <ActionIcon onClick={() => setExpirationDate(!expirationDate)} variant="transparent">
-                                        <IconX size={16} color="#c9c9c9" />
-                                    </ActionIcon>
-                                </Group>
-                            </Stack>
-                        ) : consent?.expiresAt && (
-                            <Group gap={0}>
-                                <Group>
-                                    <IconClock size={16} />
-                                    <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
-                                </Group>
-                                <Group gap={0} justify="flex-start">
-                                    <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>
-                                        <Group gap={3}>
-                                            <IconPencil color="#228be6" size={16} />
-                                        </Group>
-                                    </UnstyledButton>
-                                </Group>
-                            </Group>
-                        )}
-
-
-                    </Stack>
-                </Group>
-
-
-
 
                 {consent && consent.accessHistory.length > 0 && (<Stack py={24}>
-                    <Group gap={5}>
-                        <Title order={3}>Access history</Title>
-                        <InfoIcon iconSize={16}
-                            label={"It counts every time a company asks for your data or you login via the SSO option."} />
-                    </Group>
+
                     <AreaChart
                         h={300}
                         data={consent.accessHistory}
@@ -259,60 +210,104 @@ export default function ConsentPage() {
                         curveType="linear"
                     />
                 </Stack>)}
-                {
-                    consent?.status === "Accepted" ? (
-                        <>
 
-                            <Stack py={20}>
-                                <Alert radius="md" variant={"light"} color={computedColorScheme === "light" ? "orange" : "yellow"} title="Important" icon={<IconInfoCircle />}>
-                                    If you want to change the profile, you need to revoke consent and login on the {consent?.rp.name} website
+                <Stack>
+                    <Stack>
+
+                        <Group mt={10}>
+
+
+                            <Stack gap={10}>
+
+                                {consent?.createdAt && <Group gap={6}><IconSignature size={20} /><Text>Granted {new Date(consent?.createdAt).toLocaleDateString()}</Text></Group>}
+                                {consent?.expiresAt && expirationDate ? (
+                                    <form onSubmit={form.onSubmit(setExpiration)}>
+                                        <Stack gap={6}>
+
+                                            <Group gap={10}>
+                                                <IconClock size={16} />
+                                                <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
+                                            </Group>
+                                            <Group gap={2} w="100%" justify="flex-start" align="flex-start">
+
+                                                <DatePicker
+                                                    minDate={dayjs().add(1, "day").toString()}
+                                                    defaultValue={new Date(consent?.expiresAt)}
+                                                    defaultDate={new Date(consent?.expiresAt)}
+                                                    key={form.key('expire_at')}
+                                                    {...form.getInputProps('expire_at')}
+                                                />
+                                                <ActionIcon onClick={() => setExpirationDate(!expirationDate)} variant="transparent">
+                                                    <IconX size={16} color="#c9c9c9" />
+                                                </ActionIcon>
+                                            </Group>
+                                            <Button type="submit">Save changes</Button>
+                                        </Stack>
+                                    </form>
+                                ) : consent?.expiresAt && (
+                                    <Group gap={0}>
+                                        <Group gap={10}>
+                                            <IconClock size={16} />
+                                            <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
+                                        </Group>
+                                        <Group gap={0} justify="flex-start">
+                                            <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>
+                                                <Group gap={3}>
+                                                    <IconPencil color="#228be6" size={16} />
+                                                </Group>
+                                            </UnstyledButton>
+                                        </Group>
+                                    </Group>
+                                )}
+                            </Stack>
+                        </Group>
+                    </Stack>
+
+                </Stack>
+
+                <form onSubmit={form.onSubmit(submit)}>
+                    <Stack>
+                    {
+                        consent?.status === "Accepted" ? (
+                            <>
+
+                                {client && <ShowData
+                                    setSelectedClaims={setSelectedClaims}
+                                    client={client}
+                                    selectedProfile={consent?.originalProfile}
+                                    selectedClaims={selectedClaims}
+                                    addressForm={addressForm}
+                                />
+                                }
+                            </>
+
+                        ) : (
+                            <>
+                                <Alert radius="md" variant={"light"} color={computedColorScheme === "light" ? "#c2255c" : "pink"} title="Important" icon={<IconInfoCircle />}>
+                                    Below is the information you previously shared with {client?.rp.name}. To delete it from {client?.rp.name}, please contact them directly.
                                 </Alert>
 
-                            </Stack>
+                                {client && consent?.originalProfile && <ShowPrevData
+                                    client={client}
+                                    selectedProfile={consent?.originalProfile}
+                                    selectedClaims={selectedClaims}
+                                />}
+                            </>
 
-                            {client && <ShowData
-                                setSelectedClaims={setSelectedClaims}
-                                client={client}
-                                selectedProfile={consent?.originalProfile}
-                                selectedClaims={selectedClaims}
-                                addressForm={addressForm}
-                            />
-                            }
-                        </>
+                        )
+                    }
 
-                    ) : (
-                        <>
-                            <Alert radius="md" variant={"light"} color={computedColorScheme === "light" ? "#c2255c" :"pink"} title="Important" icon={<IconInfoCircle />}>
-                                Below is the information you previously shared with {client?.rp.name}. To delete it from {client?.rp.name}, please contact them directly.
-                            </Alert>
-
-                            {client && consent?.originalProfile && <ShowPrevData
-                                client={client}
-                                selectedProfile={consent?.originalProfile}
-                                selectedClaims={selectedClaims}
-                            />}
-                        </>
-
-                    )
-                }
-
-                <Group pt={48} justify="space-between" align="center">
-                    <Button
-                        component={Link}
-                        href={{ pathname: '/dashboard/consents' }}
-                        variant="subtle"
-                    ><IconArrowLeft />Back to all consents</Button>
                     {consent?.status === "Accepted" && (
-                        <Group justify="flex-end" align="center">
-                            <Button onClick={() => openRevokeConsentModal()} variant="outline" color="red">Revoke consent</Button>
-                            <Button type="submit">Save changes</Button>
+                        <Group pt={48} justify="flex-end" align="center">
+                            <Button onClick={() => openRevokeConsentModal()} variant="outline" color="red">Purge all</Button>
+                            <Button disabled={isDisabled} type="submit">Revoke selected</Button>
                         </Group>
                     )}
+                    </Stack>
+                </form>
+            </Stack>
 
-                </Group>
 
-
-            </form>
         </>
     )
 }

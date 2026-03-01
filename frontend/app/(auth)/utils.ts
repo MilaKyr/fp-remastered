@@ -473,9 +473,18 @@ export async function deleteAccount(): Promise<any> {
     });
 }
 
-export async function deleteSharedClaims(id: string, claimToDelete: number[], addressClaims: string[]): Promise<any> {
-  return api.json({ ids: claimToDelete, address_claims: addressClaims }).url(`/api/consent/shared/${id}`).patch();
+export async function updateConsent(id: string, claimToDelete: number[], addressClaims: string[], expiration_date: string | null): Promise<any> {
+  return api
+  .json({ ids: claimToDelete, address_claims: addressClaims, new_expiration: expiration_date })
+  .url(`/api/consent/shared/${id}`).patch().json();
 }
+
+export async function updateExpiration(id: string, expiration_date: string | null): Promise<any> {
+  return api
+  .json({ new_date: expiration_date })
+  .url(`/api/consent/expiration/${id}`).patch().json();
+}
+
 
 export async function getLoginHistory(): Promise<LoginHistory> {
   return api.get(`/api/user/settings/login`)

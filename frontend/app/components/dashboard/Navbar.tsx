@@ -118,6 +118,13 @@ const Navbar = (props: Props) => {
 
   return (
     <AppShell.Navbar>
+       <AppShell.Section>
+        <Divider />
+        <UserButton
+          onLogout={props.onLogout}
+          user={props.user} />
+      </AppShell.Section>
+      <Divider />
       <AppShell.Section grow component={ScrollArea} style={{ paddingTop: 30, paddingLeft: 10, paddingRight: 10 }}>
         <NavbarButton
           selected={selected}
@@ -148,7 +155,7 @@ const Navbar = (props: Props) => {
           link={'/dashboard/settings'}
           hasLinks={true}
           links={[
-            { label: 'My account', link: '/dashboard/settings/account', selected: 4 },
+            { label: 'Account', link: '/dashboard/settings/account', selected: 4 },
             { label: 'Security', link: '/dashboard/settings/security', selected: 5 },
           ]}
           buttonName='Settings'
@@ -158,12 +165,7 @@ const Navbar = (props: Props) => {
       </AppShell.Section>
 
 
-      <AppShell.Section>
-        <Divider />
-        <UserButton
-          onLogout={props.onLogout}
-          user={props.user} />
-      </AppShell.Section>
+     
     </AppShell.Navbar>
   )
 }

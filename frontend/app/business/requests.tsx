@@ -58,7 +58,7 @@ export function getMyRedirectUrls(): Promise<string[]> {
 }
 
 export function register(email: string, name: string, logo: string): Promise<string> {
-    return api.post({email, name, logo}, '/register')
+    return api.post({contact_email: email, name, logo}, '/register')
         .notFound((err) => {
           throw new ResourceNotFoundError(err.message);
         })

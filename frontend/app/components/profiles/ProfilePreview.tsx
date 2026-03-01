@@ -21,7 +21,7 @@ interface Props {
     email?: string;
     occupation?: string;
     company?: string;
-    dateOfBirth?: string;
+    dateOfBirth?: string | undefined;
     gender?: string;
     address?: {
         country?: string;
@@ -40,7 +40,6 @@ interface Props {
 
 
 export const ProfilePreview = (props: Props) => {
-
 
     const ProfileAvatar = () => (
         <Avatar
