@@ -8,12 +8,12 @@ import { notifications } from "@mantine/notifications";
 import { RedirectUrls } from "@/app/components/client/RedirectUrls";
 import { Claims } from "@/app/components/client/Claims";
 import { VerificationAlert } from "@/app/components/client/Alerts";
-import { getAuthorisation, getClientData, getMyRedirectUrls, updateAuthorisation } from "../../requests";
+import { getAuthorisation, getMyRedirectUrls, updateAuthorisation } from "../../requests";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { nprogress } from "@mantine/nprogress";
 import { useRouter } from "next/navigation";
 import { UnauthorisedError } from "@/app/components/errorTypes";
-import { Client, ClientCredentials } from "../../types";
+import { ClientCredentials } from "../../types";
 import { ClientContext } from "@/app/contexts";
 
 

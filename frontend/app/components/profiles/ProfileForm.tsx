@@ -6,13 +6,9 @@ import {
   Text,
   Select, TextInput,
   Stack, Group,
-  ActionIcon,
-  BackgroundImage, FileButton,
-  Center,
   Button,
 } from "@mantine/core";
-import Resizer from "react-image-file-resizer";
-import { IconAsterisk, IconAt, IconMail, IconTrash, IconUpload } from '@tabler/icons-react';
+import { IconMail } from '@tabler/icons-react';
 import { DatePickerInput } from '@mantine/dates';
 import 'react-international-phone/style.css';
 import { PhoneInput } from 'react-international-phone';
@@ -24,9 +20,7 @@ import { createNewProfile, getProfile, updateProfile } from "@/app/(auth)/utils"
 import { FormValues } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useRouter } from "next/navigation";
-import { base64Image } from "@/app/components/utils";
 import { UploadAvatar } from "../DropZoneAvatar";
-import { GiCardRandom } from "react-icons/gi";
 import { randomUser } from "./random";
 import { faker } from "@faker-js/faker";
 
@@ -169,9 +163,9 @@ export function ProfileForm(props: {
         const newProfile = await encryptProfile(values);
         if (newProfile) {
           const id = await createNewProfile(newProfile);
-            if (props.onSelect) {
-              props.onSelect(id);
-            }
+          if (props.onSelect) {
+            props.onSelect(id);
+          }
         }
       }
     } finally {
@@ -191,41 +185,41 @@ export function ProfileForm(props: {
   const setRandomValues = async () => {
     setLoading(true);
     const fields = ["login", "title", "name",
-        "surname", "gender", "picture", "phone",
-        "dob", "location", "occupation", "company"];
+      "surname", "gender", "picture", "phone",
+      "dob", "location", "occupation", "company"];
     const user = await randomUser(fields);
-      if (user) {
-          if (fields.includes("occupation")) {
-              user.occupation = faker.person.jobTitle();
-          }
-          if (fields.includes("company")) {
-              user.company = faker.company.name();
-          }
-          form.setValues({
-            "category": "Random",
-            categoryOther: '',
-            "gender": user.gender || '',
-            "username": user.login?.username || '',
-            "email": '',
-            "title": user.name?.title || '',
-            "name":  user.name?.first || '',
-            "surname":  user.name?.last || '',
-            "dateOfBirth": dayjs(user.dob?.date).format("DD MMM, YYYY"),
-            "phone": '',
-            "addressCountry": user.location?.country || '',
-            "addressCity": user.location?.city || '',
-            "addressStreet": user.location?.street.name || '',
-            "addressNumber": user.location?.street.number || '',
-            "occupation": user.occupation || '',
-            "company": user.company || '',
-            "photo": user.picture?.thumbnail || '',
-        });
-        setDateofBirth(dayjs(user.dob?.date).format("DD MMM, YYYY"));
-          setLoading(false);
-        }
-
+    if (user) {
+      if (fields.includes("occupation")) {
+        user.occupation = faker.person.jobTitle();
+      }
+      if (fields.includes("company")) {
+        user.company = faker.company.name();
+      }
+      form.setValues({
+        "category": "Random",
+        categoryOther: '',
+        "gender": user.gender || '',
+        "username": user.login?.username || '',
+        "email": '',
+        "title": user.name?.title || '',
+        "name": user.name?.first || '',
+        "surname": user.name?.last || '',
+        "dateOfBirth": dayjs(user.dob?.date).format("DD MMM, YYYY"),
+        "phone": '',
+        "addressCountry": user.location?.country || '',
+        "addressCity": user.location?.city || '',
+        "addressStreet": user.location?.street.name || '',
+        "addressNumber": user.location?.street.number || '',
+        "occupation": user.occupation || '',
+        "company": user.company || '',
+        "photo": user.picture?.thumbnail || '',
+      });
+      setDateofBirth(dayjs(user.dob?.date).format("DD MMM, YYYY"));
+      setLoading(false);
     }
-    
+
+  }
+
 
 
   if (isLoading || loadingCategories) return <LoadingOverlay />
@@ -233,7 +227,7 @@ export function ProfileForm(props: {
   return (
     <Stack miw={400}>
       <Group justify="flex-end">
-      {!props.id &&  <Button onClick={setRandomValues} variant="outline">Fill with random data</Button>}
+        {!props.id && <Button onClick={setRandomValues} variant="outline">Fill with random data</Button>}
       </Group>
       <form onSubmit={form.onSubmit(submit)}>
         <Stack gap={10}>

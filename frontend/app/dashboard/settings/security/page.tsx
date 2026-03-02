@@ -1,12 +1,12 @@
 'use client'
 
-import { Tabs, Text } from "@mantine/core";
-import { IconCookieFilled, IconKeyFilled, IconAuth2fa, IconHistory } from "@tabler/icons-react";
+import { Tabs, } from "@mantine/core";
+import { IconKeyFilled, IconAuth2fa, IconHistory } from "@tabler/icons-react";
 import PasswordTab from "@/app/components/security/PasswordTab";
 import React from "react";
-import { SessionTab } from "@/app/components/security/SessionTab";
 import { LoginHistory } from "@/app/components/security/LoginHistory";
 import { TwoFactorAuthenticationTab } from "@/app/components/security/TwoFactorAuth";
+import { OnboardingTour } from "@gfazioli/mantine-onboarding-tour";
 
 export default function Security() {
 
@@ -18,14 +18,14 @@ export default function Security() {
         <Tabs.Tab value="Password" leftSection={<IconKeyFilled size={18} />}>
           Password
         </Tabs.Tab>
-        <Tabs.Tab value="Two-step authentication" leftSection={<IconAuth2fa size={18} />}>
-          Two-step authentication
-        </Tabs.Tab>
-
+        <OnboardingTour.Target id='step-7'>
+          <Tabs.Tab value="Two-step authentication" leftSection={<IconAuth2fa size={18} />}>
+            Two-step authentication
+          </Tabs.Tab>
+        </OnboardingTour.Target>
         <Tabs.Tab value="Login history" leftSection={<IconHistory size={18} />} >
           Login history
         </Tabs.Tab>
-
       </Tabs.List>
 
       <Tabs.Panel value="Password">

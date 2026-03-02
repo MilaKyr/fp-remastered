@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react'
 import { Button, Stack, Title, Image, Text, useComputedColorScheme } from '@mantine/core'
-import { useColorScheme } from '@mantine/hooks'
 
 export default function Error({
   error,

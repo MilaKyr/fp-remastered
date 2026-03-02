@@ -41,52 +41,52 @@ export const UploadAvatar = (props: {
 
     return (
         <Group align="flex-start" gap={0}>
-        
-        <Dropzone
-            multiple={false}
-            w={70}
-            h={70}
-            p={0}
-            m={0}
-            radius={70}
-            onDrop={(files) => acceptFile(files[0])}
-            maxSize={5 * 1024 ** 2}
-            accept={IMAGE_MIME_TYPE}
-            key={props.form.key('photo')}
-        >
-            {
-                avatar ? (
-                    <Stack>
-                        <Avatar
-                            w={70}
-                            h={70}
-                            src={base64Image(avatar)} />
 
-                    </Stack>
+            <Dropzone
+                multiple={false}
+                w={70}
+                h={70}
+                p={0}
+                m={0}
+                radius={70}
+                onDrop={(files) => acceptFile(files[0])}
+                maxSize={5 * 1024 ** 2}
+                accept={IMAGE_MIME_TYPE}
+                key={props.form.key('photo')}
+            >
+                {
+                    avatar ? (
+                        <Stack>
+                            <Avatar
+                                w={70}
+                                h={70}
+                                src={base64Image(avatar)} />
 
-                ) : (
-                    <>
-                    <Group pt={17} align="center" justify="center" gap="lg" style={{ pointerEvents: 'none' }}>
-                        <Dropzone.Accept>
-                            <IconUpload size={32} color="var(--mantine-color-blue-6)" stroke={1.5} />
-                        </Dropzone.Accept>
+                        </Stack>
 
-                        <Dropzone.Reject>
-                            <IconX size={32} color="var(--mantine-color-red-6)" stroke={1.5} />
-                        </Dropzone.Reject>
+                    ) : (
+                        <>
+                            <Group pt={17} align="center" justify="center" gap="lg" style={{ pointerEvents: 'none' }}>
+                                <Dropzone.Accept>
+                                    <IconUpload size={32} color="var(--mantine-color-blue-6)" stroke={1.5} />
+                                </Dropzone.Accept>
 
-                        <Dropzone.Idle>
-                            <IconPhoto size={32} color="var(--mantine-color-dimmed)" stroke={1.5} />
-                        </Dropzone.Idle>
-                    </Group>
-</>
-                )
-            }
+                                <Dropzone.Reject>
+                                    <IconX size={32} color="var(--mantine-color-red-6)" stroke={1.5} />
+                                </Dropzone.Reject>
 
-        </Dropzone>
-        <ActionIcon onClick={removeAvatar} variant="transparent">
-            <IconX size={16} color="gray"/>
-        </ActionIcon>
+                                <Dropzone.Idle>
+                                    <IconPhoto size={32} color="var(--mantine-color-dimmed)" stroke={1.5} />
+                                </Dropzone.Idle>
+                            </Group>
+                        </>
+                    )
+                }
+
+            </Dropzone>
+            <ActionIcon onClick={removeAvatar} variant="transparent">
+                <IconX size={16} color="gray" />
+            </ActionIcon>
         </Group>
     )
 }

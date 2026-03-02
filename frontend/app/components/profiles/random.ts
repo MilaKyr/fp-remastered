@@ -37,10 +37,11 @@ export async function randomUser(incFields: string[]): Promise<RandomProfile | u
     const gender = female() ? "female" : "male";
     let toInclude = incFields.join(",");
     let response = await fetch(`https://randomuser.me/api/?gender=${gender}&inc=${toInclude}`,
-        {   method: "GET",
+        {
+            method: "GET",
             headers: {
                 "Access-Control-Allow-Origin": "https://randomuser.me/api",
-            
+
             },
             mode: "no-cors"
         }
@@ -48,7 +49,7 @@ export async function randomUser(incFields: string[]): Promise<RandomProfile | u
 
     try {
 
-        let data: {results: [RandomProfile]} = await response.json();
+        let data: { results: [RandomProfile] } = await response.json();
         if (data.results.length > 0) {
             return data.results[0];
         }
@@ -64,7 +65,7 @@ export async function randomUser(incFields: string[]): Promise<RandomProfile | u
         let arrayBuffer = await file.arrayBuffer();
         const portrait_str = Buffer.from(arrayBuffer).toString("base64");
         let result: RandomProfile = {};
-        
+
         if (fields.has("gender")) {
             result.gender = gender;
         }
@@ -86,7 +87,7 @@ export async function randomUser(incFields: string[]): Promise<RandomProfile | u
             };
         }
         if (fields.has("login")) {
-            result.login = {username: faker.internet.username({firstName: firstName, lastName: lastName})};
+            result.login = { username: faker.internet.username({ firstName: firstName, lastName: lastName }) };
         }
         if (fields.has("dob")) {
             result.dob = {

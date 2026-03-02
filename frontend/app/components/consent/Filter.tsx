@@ -26,34 +26,34 @@ const FilterProfiles = (
         <Accordion.Control icon={<IconFilter2 />}>Filter</Accordion.Control>
         <Accordion.Panel>
           <Group align="flex-end">
-          <Group  justify="flex-start" align="flex-end">
-            <Select
-              label="Category"
-              data={props.categories}
-              value={category}
-              allowDeselect={false}
-              onChange={selectCategort}
-            />
-            <Select
-              label="Gender"
-              data={props.gender}
-              allowDeselect={false}
-              value={gender}
-              onChange={selectGender}
-            />
+            <Group justify="flex-start" align="flex-end">
+              <Select
+                label="Category"
+                data={props.categories}
+                value={category}
+                allowDeselect={false}
+                onChange={selectCategort}
+              />
+              <Select
+                label="Gender"
+                data={props.gender}
+                allowDeselect={false}
+                value={gender}
+                onChange={selectGender}
+              />
             </Group>
-          <Group justify="space-between">
-            <Button  variant="outline" onClick={() => {
-              if (gender || category) {
-                props.onClick(gender, category)
-              }
-            }}>Apply</Button>
-            
+            <Group justify="space-between">
+              <Button variant="outline" onClick={() => {
+                if (gender || category) {
+                  props.onClick(gender, category)
+                }
+              }}>Apply</Button>
+
               <Button color={"gray"} variant="subtle" onClick={reset}
-              disabled={!gender && !category}>Reset</Button>
+                disabled={!gender && !category}>Reset</Button>
             </Group>
           </Group>
-          
+
         </Accordion.Panel>
       </Accordion.Item>
     </Accordion>

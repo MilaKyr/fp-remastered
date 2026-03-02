@@ -5,8 +5,6 @@ import { Stack, Overlay, Tabs, } from "@mantine/core"
 import { VerificationStatus } from "@/app/business/types"
 import { IntrospectTabs } from "../IntrospectTabs"
 import { RevokeTabs } from "../RevokeTabs"
-import { isNotEmpty, useForm, UseFormReturnType } from "@mantine/form"
-import { ClientContext } from "@/app/contexts"
 
 
 
@@ -17,7 +15,7 @@ export function DevTools(props: {
     verificationStatus: VerificationStatus,
     children: React.ReactElement
 }) {
-    
+
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
     const [controlsRefs, setControlsRefs] = React.useState<Record<string, HTMLButtonElement | null>>({});
     const [value, setValue] = React.useState<string | null>('introspect');
@@ -27,7 +25,7 @@ export function DevTools(props: {
         setControlsRefs(controlsRefs);
     };
 
-    
+
 
     return (
         <Stack>
@@ -67,7 +65,7 @@ export function DevTools(props: {
                             onCheck={props.onCheck} />
                     </Tabs.Panel>
                     <Tabs.Panel value="revoke">
-                        <RevokeTabs secret={props.secret}  authMethod={props.authMethod} onCheck={props.onCheck}/>
+                        <RevokeTabs secret={props.secret} authMethod={props.authMethod} onCheck={props.onCheck} />
 
                     </Tabs.Panel>
 

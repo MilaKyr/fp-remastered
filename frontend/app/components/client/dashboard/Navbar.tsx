@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconSettings, IconUserCircle, IconCircleKey, IconLogout, IconShieldLock } from '@tabler/icons-react';
+import { IconSettings, IconCircleKey, IconLogout, IconShieldLock } from '@tabler/icons-react';
 import {
   AppShell, Group, Divider, UnstyledButton, Text,
   Box,
@@ -12,7 +12,6 @@ import { useHover } from '@mantine/hooks';
 import { useRouter, usePathname } from 'next/navigation';
 import { IconType } from "react-icons/lib";
 import { base64Image } from '../../utils';
-import { getClientData } from '@/app/business/requests';
 import { Client } from '@/app/business/types';
 
 interface Props {
@@ -67,28 +66,28 @@ const Navbar = (props: Props) => {
 
   return (
     <AppShell.Navbar>
-       <AppShell.Section>
-        
+      <AppShell.Section>
+
         <Group justify='space-between' px={15} py={5}>
-              <Group>
-                <Avatar
-                  name={props.client?.name}
-                  radius="xl"
-                  src={props.client?.logo && base64Image(props.client?.logo)}
-                />
-                <Text size="sm" fw={500}>{props.client?.name}</Text>
-              </Group>
-              <Tooltip label="Logout">
-                <ActionIcon onClick={props.onLogout}
-                  m={10}
-                  variant="transparent">
-                  <IconLogout size={18} color={'#c92a2a'} />
-                </ActionIcon>
-              </Tooltip>
-            </Group>
+          <Group>
+            <Avatar
+              name={props.client?.name}
+              radius="xl"
+              src={props.client?.logo && base64Image(props.client?.logo)}
+            />
+            <Text size="sm" fw={500}>{props.client?.name}</Text>
+          </Group>
+          <Tooltip label="Logout">
+            <ActionIcon onClick={props.onLogout}
+              m={10}
+              variant="transparent">
+              <IconLogout size={18} color={'#c92a2a'} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
         <Divider />
       </AppShell.Section>
-      
+
       <AppShell.Section grow component={ScrollArea} style={{ paddingTop: 30, paddingLeft: 10, paddingRight: 10 }}>
         <NavbarButton
           selected={selected}
@@ -120,7 +119,7 @@ const Navbar = (props: Props) => {
       </AppShell.Section>
 
 
-     
+
     </AppShell.Navbar>
   )
 }

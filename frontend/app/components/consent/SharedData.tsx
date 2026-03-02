@@ -1,8 +1,7 @@
 import { Stack, Table, Text, Checkbox, Avatar, Tooltip, Title, Group, Button } from "@mantine/core";
-import { ApiProfile } from "@/app/components/profiles/types";
-import { ClaimStructure, ClientClaims, getSharedClaims, revokeConsent, SharedProfileAPI, updateConsent } from "@/app/(auth)/utils";
+import { ClientClaims, getSharedClaims, revokeConsent, SharedProfileAPI, updateConsent } from "@/app/(auth)/utils";
 import React from "react";
-import { formRootRule, useForm, UseFormReturnType } from "@mantine/form";
+import { useForm } from "@mantine/form";
 import { base64Image } from "@/app/components/utils";
 import { decryptSharedProfile } from "@/app/actions/crypto";
 import { nprogress } from "@mantine/nprogress";
@@ -11,6 +10,7 @@ import { modals } from "@mantine/modals";
 export const SharedClaims = (props: {
     id: string,
     scopes: ClientClaims,
+    onRevokeAll: () => Promise<void>,
 }) => {
 
     const revokeForm = useForm({
@@ -72,6 +72,7 @@ export const SharedClaims = (props: {
                     await revokeConsent(props.id);
                 } finally {
                     await init();
+                    await props.onRevokeAll();
                 }
                 nprogress.complete();
             },
@@ -97,13 +98,13 @@ export const SharedClaims = (props: {
         if (profile) {
             Object.entries(revokeForm.getValues()).forEach(([key, value]) => {
                 if (value) {
-                   selectedInForm.add(key);
-                }   
+                    selectedInForm.add(key);
+                }
             })
             Object.entries(profile).forEach(([key, value]) => {
                 if (selectedInForm.has(key)) {
-                   revokedScopes.push(value.id);
-                }   
+                    revokedScopes.push(value.id);
+                }
             })
             let status = await updateConsent(props.id, revokedScopes, toRemove);
             if (status === "success") {

@@ -1,27 +1,32 @@
-:root, #__next {
-   --background: #ededed;
+:root,
+#__next {
+  --background: #ededed;
   --foreground: #0a0a0a;
   height: '100%';
   display: flex;
   flex-direction: column;
 
 }
+
 #root {
- height: '100%';
+  height: '100%';
   display: flex;
   flex-direction: column;
 }
 
 
 @media (prefers-color-scheme: dark) {
-  :root, #__next {
+
+  :root,
+  #__next {
     --background: #0a0a0a;
     --foreground: #ededed;
   }
 }
 
 html,
-body, #__next {
+body,
+#__next {
   height: 100%;
   max-width: 100vw;
   overflow-x: hidden;
@@ -45,7 +50,9 @@ a {
   text-decoration: none;
 }
 
-footer { margin-top: auto }
+footer {
+  margin-top: auto
+}
 
 @media (prefers-color-scheme: dark) {
   html {
@@ -54,5 +61,3 @@ footer { margin-top: auto }
 
 
 }
-
-

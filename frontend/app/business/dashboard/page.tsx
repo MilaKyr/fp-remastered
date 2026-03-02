@@ -1,7 +1,6 @@
 'use client';
 
-import { Stack, Text, Title, Group, ActionIcon, CopyButton, Tooltip, LoadingOverlay, Loader, Flex, UnstyledButton, Rating } from "@mantine/core";
-import { IconCheck, IconCopy, IconShieldCheckFilled } from "@tabler/icons-react";
+import { Stack, Text, Title, LoadingOverlay, Flex } from "@mantine/core";
 import React from "react";
 import { BluredModal } from "@/app/components/BluredModal";
 import { useDisclosure } from "@mantine/hooks";
@@ -9,10 +8,6 @@ import { CodeHighlight } from "@mantine/code-highlight";
 import { ClientContext } from "@/app/contexts";
 import { DevTools } from "@/app/components/client/dashboard/DevTools";
 import { BorderAnimate, } from '@gfazioli/mantine-border-animate';
-import { isNotEmpty, useForm } from "@mantine/form";
-import * as jose from 'jose'
-import { TechInfoField } from "@/app/components/client/dashboard/TechInfoField";
-import { AuthMethod } from "@/app/components/client/dashboard/AuthMethod";
 import { InformationSection } from "@/app/components/client/dashboard/InformationSection";
 import { getAuthorisation } from "../requests";
 import { ClientCredentials } from "../types";
@@ -41,7 +36,8 @@ export default function BusinessDashboard() {
 
     
 
-    if (!me) return <LoadingOverlay />
+    if (isLoading) return <LoadingOverlay />
+    
     return (
         <>
             <BluredModal

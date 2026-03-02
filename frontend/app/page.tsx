@@ -7,7 +7,6 @@ import {
   Title,
   Stack,
   Image,
-  Card,
   SimpleGrid,
   Paper,
 } from '@mantine/core';
@@ -26,7 +25,7 @@ export default function Home() {
     async function init() {
       try {
         const loggedin = await getUser();
-        setLoggedIn(loggedin !== undefined);
+        setLoggedIn(loggedin !== undefined && cookieStore.get("id") !== undefined);
       } finally {
         setLoading(false);
       }
@@ -40,21 +39,21 @@ export default function Home() {
     <>
       <main>
         <>
-          <HeaderMain loggedIn={isLoggedIn}/>
+          <HeaderMain loggedIn={isLoggedIn} />
           <Stack justify="center" align="center">
 
             <Stack maw={1260}>
               {/* Mobile */}
-              <Stack px={20}  pt={112} hiddenFrom="sm">
+              <Stack px={20} pt={112} hiddenFrom="sm">
                 <Stack gap={0}>
-               <Title textWrap="wrap">One Login.</Title>
-                <Title  textWrap="wrap">Total Privacy.</Title>
-              </Stack>
-              <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
-               <Group gap={16} align="flex-start" justify="flex-start">
-                        <Button component={Link} href={"/register"} >User Sign Up</Button>
-                        <Button component={Link} href={"/business/register"}  variant="outline">Business Sign Up</Button>
-                      </Group>
+                  <Title textWrap="wrap">One Login.</Title>
+                  <Title textWrap="wrap">Total Privacy.</Title>
+                </Stack>
+                <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
+                <Group gap={16} align="flex-start" justify="flex-start">
+                  <Button component={Link} href={"/register"} >User Sign Up</Button>
+                  <Button component={Link} href={"/business/register"} variant="outline">Business Sign Up</Button>
+                </Group>
               </Stack>
 
               {/* Desktop */}
@@ -64,20 +63,20 @@ export default function Home() {
                     <Stack gap={32} align="flex-start" justify="flex-start">
 
                       <Stack gap={24}>
-                        
+
                         <Stack gap={0}>
                           <Title visibleFrom="sm" size={56} textWrap="wrap">One Login.</Title>
-                        <Title visibleFrom="sm" size={56} textWrap="wrap">Total Privacy.</Title>
+                          <Title visibleFrom="sm" size={56} textWrap="wrap">Total Privacy.</Title>
 
                         </Stack>
-                        
+
                         <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
                       </Stack>
 
                       <Group gap={16} align="flex-start" justify="flex-start">
-                         <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
-                          <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
-                        </Group>
+                        <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
+                        <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
+                      </Group>
                     </Stack>
 
                     <Image
@@ -112,14 +111,14 @@ export default function Home() {
                   </Stack>
                   <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 3, lg: 3, xl: 3 }} >
                     <Paper mih={450}>
-                        <Stack justify="center" align="center">
-                          <Image
-                            maw={300}
-                            mah={270}
-                            src="/encryption.png"
-                            alt="All data is encrypted so only you can access it, when you need it"
-                          />
-                        </Stack>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/encryption.png"
+                          alt="All data is encrypted so only you can access it, when you need it"
+                        />
+                      </Stack>
                       <Title>End-to-End Encryption</Title>
                       <Text fw={500} size="lg" mt="md">
                         All data is encrypted so only you can access it, when you need it.
@@ -127,14 +126,14 @@ export default function Home() {
 
                     </Paper>
                     <Paper mih={450}>
-                        <Stack justify="center" align="center">
-                          <Image
-                            maw={300}
-                            mah={270}
-                            src="/zero-data.png"
-                            alt="No user data is stored or logged by us"
-                          />
-                        </Stack>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/zero-data.png"
+                          alt="No user data is stored or logged by us"
+                        />
+                      </Stack>
 
                       <Title>Zero Data Gathering</Title>
                       <Text fw={500} size="lg" mt="md">
@@ -144,14 +143,14 @@ export default function Home() {
 
                     </Paper>
                     <Paper mih={450}>
-                        <Stack justify="center" align="center">
-                          <Image
-                            maw={300}
-                            mah={270}
-                            src="/no-tracking.png"
-                            alt="No ads, or behavioural tracking"
-                          />
-                        </Stack>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/no-tracking.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
 
                       <Title>Zero Tracking or Profiling</Title>
                       <Text fw={500} size="lg" mt="md">
@@ -159,15 +158,15 @@ export default function Home() {
                       </Text>
                     </Paper>
 
-                  <Paper mih={450}>
-                        <Stack justify="center" align="center">
-                          <Image
-                            maw={300}
-                            mah={270}
-                            src="/2fa.png"
-                            alt="No ads, or behavioural tracking"
-                          />
-                        </Stack>
+                    <Paper mih={450}>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/2fa.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
 
                       <Title>Two-Factor Authentication</Title>
                       <Text fw={500} size="lg" mt="md">
@@ -176,15 +175,15 @@ export default function Home() {
                     </Paper>
 
 
-                   <Paper mih={450}>
-                        <Stack justify="center" align="center">
-                          <Image
-                            maw={300}
-                            mah={270}
-                            src="/compliance.png"
-                            alt="No ads, or behavioural tracking"
-                          />
-                        </Stack>
+                    <Paper mih={450}>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/compliance.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
 
                       <Title>Full Compliance</Title>
                       <Text fw={500} size="lg" mt="md">
@@ -192,16 +191,16 @@ export default function Home() {
                       </Text>
                     </Paper>
 
-                   <Paper mih={450}>
+                    <Paper mih={450}>
 
-                        <Stack justify="center" align="center">
-                          <Image
-                            maw={300}
-                            mah={270}
-                            src="/user-friendly.png"
-                            alt="No ads, or behavioural tracking"
-                          />
-                        </Stack>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/user-friendly.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
 
 
                       <Title>User-Friendly Experience</Title>

@@ -358,7 +358,7 @@ export function logoutFrontend() {
   localStorage.clear();
 }
 
-export async function cancelConsent(searchParams: string): Promise<{ redirect: string }> {
+export async function cancelConsent(searchParams: string): Promise<{ redirect_uri: string }> {
   return api.get(`/oauth/redirect/cancel?${searchParams}`).json();
 };
 

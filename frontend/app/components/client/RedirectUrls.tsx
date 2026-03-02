@@ -1,8 +1,7 @@
-import { Stack, Title, Text, ActionIcon, Group, Button, TextInput, Textarea } from "@mantine/core";
+import { Stack, Title, Text, ActionIcon, Group, Button, TextInput } from "@mantine/core";
 import { UseFormReturnType } from "@mantine/form";
 import { randomId } from "@mantine/hooks";
 import { IconTrash } from "@tabler/icons-react";
-import React from "react";
 
 
 export const RedirectUrls = (props: {

@@ -7,7 +7,7 @@ export const Footer = () => {
     return (
         <footer>
             <Stack pb={20} px={64} justify="center" align="center">
-                <NooneLogoMini size={26} visibleFrom="sm"/>
+                <NooneLogoMini size={26} visibleFrom="sm" />
                 <Group gap={2} align="center" justify="center" >
                     <Group gap={2}>
                         <IconCopyright size={16} /><Text size="sm">{year} Noone.click.</Text>

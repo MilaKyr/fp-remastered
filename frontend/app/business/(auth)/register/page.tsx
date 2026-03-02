@@ -13,11 +13,8 @@ import {
     Avatar,
 } from '@mantine/core';
 import { useForm, isEmail, isNotEmpty } from '@mantine/form';
-import Resizer from "react-image-file-resizer";
 import { RegistrationEmail } from "@/app/components/RegistrationEmail";
-import { IconPhoto, IconX, IconUpload, IconAsteriskSimple } from "@tabler/icons-react";
-import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
-import { base64Image } from "@/app/components/utils";
+import { IconAsteriskSimple } from "@tabler/icons-react";
 import { nprogress } from "@mantine/nprogress";
 import { register } from "../../requests";
 import { UploadAvatar } from "@/app/components/DropZoneAvatar";
@@ -76,44 +73,44 @@ export default function RegistrationForm() {
                     <>
                         <form onSubmit={form.onSubmit(submit)}>
 
-                                <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
+                            <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
 
-                                    <Group justify="space-between" align="center">
-
-                                        <TextInput
-                                            label="Company Legal Name"
-                                            placeholder="Noone"
-                                            required
-                                            radius="md"
-                                            key={form.key('name')}
-                                            {...form.getInputProps('name')} />
-
-                                        <Stack gap={3}>
-                                            <Group gap={6} justify="flex-start" align="center">
-                                                <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} />
-                                            </Group>
-
-                                            <UploadAvatar form={form}/>
-                                        </Stack>
-
-
-                                    </Group>
+                                <Group justify="space-between" align="center">
 
                                     <TextInput
-                                        my={12}
-                                        label="Company Email"
-                                        placeholder="you@noone.com"
-                                        description={"This address will be used to notify you about your application status"}
+                                        label="Company Legal Name"
+                                        placeholder="Noone"
                                         required
                                         radius="md"
-                                        key={form.key('email')}
-                                        {...form.getInputProps('email')} />
+                                        key={form.key('name')}
+                                        {...form.getInputProps('name')} />
 
-                                    <Group justify="center" grow mt="xl">
-                                        <Button type="submit">Sign up</Button>
-                                    </Group>
+                                    <Stack gap={3}>
+                                        <Group gap={6} justify="flex-start" align="center">
+                                            <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} />
+                                        </Group>
 
-                                </Paper>
+                                        <UploadAvatar form={form} />
+                                    </Stack>
+
+
+                                </Group>
+
+                                <TextInput
+                                    my={12}
+                                    label="Company Email"
+                                    placeholder="you@noone.com"
+                                    description={"This address will be used to notify you about your application status"}
+                                    required
+                                    radius="md"
+                                    key={form.key('email')}
+                                    {...form.getInputProps('email')} />
+
+                                <Group justify="center" grow mt="xl">
+                                    <Button type="submit">Sign up</Button>
+                                </Group>
+
+                            </Paper>
 
 
 

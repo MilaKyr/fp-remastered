@@ -1,7 +1,7 @@
 import React from "react"
 import { RandomProfile as RandomProfileType, randomUser } from "@/app/components/profiles/random";
 import { ActionIcon, Avatar, Button, Card, Group, Pill, Stack, Text } from "@mantine/core";
-import { IconAt, IconBriefcaseFilled, IconBuildings, IconCake, IconGenderFemale, IconGenderMale, IconMail, IconMap2, IconPhone, IconRefresh, IconUser } from "@tabler/icons-react";
+import { IconAt, IconBriefcaseFilled, IconBuildings, IconCake, IconGenderFemale, IconGenderMale, IconMap2, IconPhone, IconRefresh, IconUser } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { encryptRandomProfile } from "@/app/actions/crypto";

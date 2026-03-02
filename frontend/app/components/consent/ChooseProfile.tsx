@@ -1,6 +1,5 @@
-import { Group, Flex, Button, Spoiler, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Group, Button, Spoiler, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { IconCircleNumber1Filled, IconCirclePlusFilled } from "@tabler/icons-react";
-import { GiCardRandom } from "react-icons/gi";
 import { ProfilePreview } from "@/app/components/profiles/ProfilePreview";
 import { ApiProfile } from "@/app/components/profiles/types";
 

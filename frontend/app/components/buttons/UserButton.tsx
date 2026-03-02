@@ -11,7 +11,7 @@ interface UserButtonInfo {
 export const UserButton = (props: UserButtonInfo) => {
   let avatar_name = getAvatarName(props.user);
   let name = getUserName(props.user);
-  console.log(props.user);
+
   return (
     <Group justify='space-between' px={15} py={5}>
       <Group>

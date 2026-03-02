@@ -1,12 +1,9 @@
 'use client'
 
-import Resizer from "react-image-file-resizer";
-import { PhotoFieldSecondary } from "@/app/components/forms/fields/Personal";
-import { getUserName } from "@/app/components/utils";
-import { TextInput, Fieldset, PasswordInput, Avatar, Group, Button, Stack, Space, Alert, Text, Title, FocusTrap, PinInput, useComputedColorScheme } from "@mantine/core";
+import { TextInput, Fieldset, PasswordInput, Group, Button, Stack, Space, Alert, Text, FocusTrap, PinInput, useComputedColorScheme } from "@mantine/core";
 import React from "react";
 import { isEmail, useForm } from "@mantine/form";
-import { deleteAccount, enabledOtp, logout, logoutFrontend, purgeConsents, purgeProfiles, updateCredentials, updateUser, validateOtp, verifyOtp } from "@/app/(auth)/utils";
+import { deleteAccount, enabledOtp, logout, logoutFrontend, purgeConsents, purgeProfiles, updateCredentials, updateUser, validateOtp } from "@/app/(auth)/utils";
 import { encryptValue, getMasterKeyHash, reEncryptKeyWithEmail, validPassword } from "@/app/actions/crypto";
 import { useForceUpdate } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -15,7 +12,6 @@ import { IconInfoTriangle } from "@tabler/icons-react";
 import { nprogress } from "@mantine/nprogress";
 import { useRouter } from "next/navigation";
 import { modals } from "@mantine/modals";
-import { base64Image } from "@/app/components/utils";
 import { UploadAvatar } from "@/app/components/DropZoneAvatar";
 
 export default function Account() {
@@ -105,7 +101,7 @@ export default function Account() {
         } else {
             await changeEmail();
         }
-        
+
     }
 
     const updatePersonal = async (values: { username: string, name: string, photo: string }) => {
@@ -165,8 +161,9 @@ export default function Account() {
                     open2FaModal(async () => {
                         await deleteAccount();
                         logoutFrontend();
-                        router.push("/");}, 'Account has been deleted');
-                    
+                        router.push("/");
+                    }, 'Account has been deleted');
+
                 } else {
                     try {
                         await deleteAccount();
@@ -252,13 +249,13 @@ export default function Account() {
                             message: successMessage,
                         });
                     } else {
-                         notifications.show({
+                        notifications.show({
                             color: 'red',
                             title: 'Oh no!',
                             message: 'The code verification failed. Try again',
                         });
                     }
-                    
+
                 } catch (err) {
                     notifications.show({
                         color: 'red',
@@ -300,7 +297,7 @@ export default function Account() {
                         });
                     }
                 }
-                
+
             },
         });
 
@@ -317,7 +314,7 @@ export default function Account() {
                                 key={form.key('username')}
                                 {...form.getInputProps('username')}
                             />
-                            <UploadAvatar initial={avatar} form={form}/>
+                            <UploadAvatar initial={avatar} form={form} />
 
                         </Group>
                         <TextInput
@@ -342,7 +339,7 @@ export default function Account() {
                 <Fieldset legend="Change email">
                     <Alert
                         my={20}
-                        radius="md" variant={ "light" } color={computedColorScheme  === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
+                        radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
                         Changing email will log you out.
                     </Alert>
                     <TextInput required label="New email" w={'50%'}
@@ -368,7 +365,7 @@ export default function Account() {
                 }}
             >
                 <Group justify="space-between">
-                    <Button onClick={() => openDeleteAccountModal()} variant="filled" autoContrast  color={computedColorScheme === "light" ? "#e03131" : "red"}>Delete account</Button>
+                    <Button onClick={() => openDeleteAccountModal()} variant="filled" autoContrast color={computedColorScheme === "light" ? "#e03131" : "red"}>Delete account</Button>
                     <Button onClick={() => openDeleteConsentsModal()} variant="outline" autoContrast color={computedColorScheme === "light" ? "#e03131" : "red"}>Purge consents</Button>
                     <Button onClick={() => openDeleteProfilesModal()} variant="outline" autoContrast color={computedColorScheme === "light" ? "#e03131" : "red"}>Purge profiles</Button>
                 </Group>

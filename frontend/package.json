@@ -11,6 +11,7 @@
   "dependencies": {
     "@faker-js/faker": "^10.3.0",
     "@gfazioli/mantine-border-animate": "^0.3.8",
+    "@gfazioli/mantine-onboarding-tour": "^2.6.11",
     "@hello-pangea/dnd": "^18.0.1",
     "@mantine/charts": "^8.3.13",
     "@mantine/code-highlight": "^8.3.15",

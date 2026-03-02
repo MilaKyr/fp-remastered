@@ -107,7 +107,7 @@ const PasswordTab = () => {
             if (enabled.on) {
                 open2FaModal(values);
             } else {
-                 try {
+                try {
                     const masterKeyHash = await getMasterKeyHash(values.new, user.email);
                     const encryptedSymKey = await reEncryptKeyWithPassword(values.current, values.new, user.email, userKey);
                     await updateCredentials(user.email, masterKeyHash, encryptedSymKey);
@@ -125,7 +125,7 @@ const PasswordTab = () => {
             <Space h="xl" />
             <Alert
                 my={20}
-                radius="md" variant="light"  color={computedColorScheme  === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
+                radius="md" variant="light" color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
                 Changing the password will log you out.
             </Alert>
             <form onSubmit={form.onSubmit(submit)}>

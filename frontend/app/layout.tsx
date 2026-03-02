@@ -10,8 +10,10 @@ import 'react-international-phone/style.css';
 import '@mantine/code-highlight/styles.css';
 import '@gfazioli/mantine-border-animate/styles.css';
 import '@gfazioli/mantine-border-animate/styles.layer.css';
+import '@gfazioli/mantine-onboarding-tour/styles.css';
 import {
-  ColorSchemeScript, MantineProvider, createTheme, mantineHtmlProps } from '@mantine/core';
+  ColorSchemeScript, MantineProvider, createTheme, mantineHtmlProps
+} from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { NavigationProgress } from '@mantine/nprogress';
@@ -38,31 +40,31 @@ export default function RootLayout({
     <html lang="en" {...mantineHtmlProps}>
       <head>
         <ColorSchemeScript />
-         <meta
+        <meta
           name="viewport"
           content="minimum-scale=1, initial-scale=1, width=device-width, user-scalable=no"
         />
       </head>
       <body>
         <MantineProvider defaultColorScheme="dark" theme={theme}>
-           <CodeHighlightAdapterProvider adapter={shikiAdapter}>
-          <Notifications position="top-right" zIndex={2077} />
-         
-          <NavigationProgress />
-          <ModalsProvider>
-             
-            <Suspense>
-             
-             {children}
-              
-            </Suspense>
-            
-          </ModalsProvider>
+          <CodeHighlightAdapterProvider adapter={shikiAdapter}>
+            <Notifications position="top-right" zIndex={2077} />
+
+            <NavigationProgress />
+            <ModalsProvider>
+
+              <Suspense>
+
+                {children}
+
+              </Suspense>
+
+            </ModalsProvider>
           </CodeHighlightAdapterProvider>
         </MantineProvider>
-      
+
       </body>
-     
+
     </html>
   );
 }

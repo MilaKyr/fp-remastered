@@ -1,8 +1,8 @@
 import React from "react"
-import { Button, Stack, Title, Text, Group, PinInput, Image, CopyButton, ActionIcon, Tooltip, FocusTrap, ScrollArea, Alert, useComputedColorScheme } from "@mantine/core";
+import { Button, Stack, Text, Group, PinInput, Image, CopyButton, ActionIcon, Tooltip, FocusTrap, ScrollArea, Alert, useComputedColorScheme } from "@mantine/core";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { BluredModal } from "@/app/components/BluredModal";
-import { useColorScheme, useDisclosure } from "@mantine/hooks";
+import { useDisclosure } from "@mantine/hooks";
 import { disableOtp, enabledOtp, generateOtp, validateOtp, verifyOtp } from "@/app/(auth)/utils";
 import { notifications } from "@mantine/notifications";
 import { nprogress } from "@mantine/nprogress";
@@ -175,7 +175,6 @@ const QRCodeModal = (props: {
 
 
                             </Stack>
-
                             <Stack gap={3}>
                                 <Group gap={4}>
                                     <IconCircleNumber3Filled /><Text>Enter verification code</Text>
@@ -229,7 +228,7 @@ export const TwoFactorAuthenticationTab = () => {
                     </Text>
                     <Stack gap={24} py={12}>
                         <FocusTrap active={true}>
-                            <PinInput onChange={(value) => code.current = value} type={"number"} length={6}/>
+                            <PinInput onChange={(value) => code.current = value} type={"number"} length={6} />
                         </FocusTrap>
                     </Stack>
                 </Stack>

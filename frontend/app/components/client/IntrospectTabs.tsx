@@ -4,7 +4,7 @@ import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator
 import { CodeHighlight } from "@mantine/code-highlight";
 import { pythonCode, rustCode, jsCode, curlCode } from "../../business/dashboard/codeExamples";
 import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "./DevIcons";
-import { isNotEmpty, useForm, UseFormReturnType } from "@mantine/form";
+import { isNotEmpty, useForm } from "@mantine/form";
 import { ClientContext } from "@/app/contexts";
 import * as jose from 'jose'
 
@@ -27,11 +27,11 @@ export function IntrospectTabs(props: {
 
     const onIntrospect = async () => {
         form.validate();
-        if(form.errors !== undefined) {
+        if (form.errors !== undefined) {
             return;
         };
         const values = form.getValues();
-        if (me &&  props.secret) {
+        if (me && props.secret) {
             if (props.authMethod === "Secret Basic") {
 
                 const auth = Buffer.from(`${me.id}:${props.secret}`, 'binary').toString('base64');
@@ -100,16 +100,16 @@ export function IntrospectTabs(props: {
     }
 
     const form = useForm({
-            mode: "controlled",
-            onSubmitPreventDefault: 'always',
-            initialValues: {
-                token: '',
-                token_type: '',
-            },
-            validate: {
-                token: isNotEmpty("Cannot be empty")
-            }
-        });
+        mode: "controlled",
+        onSubmitPreventDefault: 'always',
+        initialValues: {
+            token: '',
+            token_type: '',
+        },
+        validate: {
+            token: isNotEmpty("Cannot be empty")
+        }
+    });
 
     return (
 
@@ -117,29 +117,29 @@ export function IntrospectTabs(props: {
             <Title order={2}>Introspect your token</Title>
             {props.authMethod !== "Private JWT" && (
                 <>
-                <form onSubmit={form.onSubmit(onIntrospect)}>
-                    <Group align="flex-start">
+                    <form onSubmit={form.onSubmit(onIntrospect)}>
+                        <Group align="flex-start">
 
-                        <TextInput
-                            label="Token"
-                            key={form.key('token')}
-                            {...form.getInputProps('token')}
-                            placeholder="Your token goes here..."
-                        />
-                        <Group align="flex-end">
+                            <TextInput
+                                label="Token"
+                                key={form.key('token')}
+                                {...form.getInputProps('token')}
+                                placeholder="Your token goes here..."
+                            />
+                            <Group align="flex-end">
 
-                            <Select
-                                label="Type"
-                                defaultValue={"Access"}
-                                key={form.key('token_type')}
-                                {...form.getInputProps('token_type')}
-                                data={["Access", "Refresh"]} />
+                                <Select
+                                    label="Type"
+                                    defaultValue={"Access"}
+                                    key={form.key('token_type')}
+                                    {...form.getInputProps('token_type')}
+                                    data={["Access", "Refresh"]} />
 
-                            <Button type={"submit"} >Check</Button>
+                                <Button type={"submit"} >Check</Button>
+
+                            </Group>
 
                         </Group>
-
-                    </Group>
                     </form>
 
 

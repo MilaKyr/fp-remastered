@@ -7,8 +7,6 @@ import { useDisclosure } from "@mantine/hooks";
 import { ApiProfile } from "@/app/components/profiles/types";
 import { ProfileForm } from "@/app/components/profiles/ProfileForm";
 import { BluredModal } from "@/app/components/BluredModal";
-import { RandomProfile } from "@/app/components/profiles/RandomProfile";
-import { GiCardRandom } from "react-icons/gi";
 import { ProfilePreview } from "@/app/components/profiles/ProfilePreview";
 import { useRouter } from "next/navigation";
 import { decryptProfiles } from "@/app/actions/crypto";
@@ -16,8 +14,7 @@ import { nprogress } from "@mantine/nprogress";
 import { FilterProfiles } from "@/app/components/consent/Filter";
 import { modals } from '@mantine/modals';
 import LoadingOverlay from "@/app/components/LoadingOverlay";
-import { Tooltip } from "recharts";
-import InfoIcon from "../InfoIcon";
+import { OnboardingTour } from "@gfazioli/mantine-onboarding-tour";
 
 function chunk<T>(array: T[], size: number): T[][] {
     if (!array.length) {
@@ -36,13 +33,13 @@ export default function Profiles() {
     const [filteredProfiles, setFilteredProfiles] = React.useState<ApiProfile[][] | undefined>();
     const [visibleProfiles, setVisibleProfiles] = React.useState<ApiProfile[]>();
     const [selectedToEdit, setSelectedToEdit] = React.useState<string | undefined>();
-    const [randomSeen, { open: openRandom, close: closeRandom }] = useDisclosure();
     const [newSeen, { open: openNew, close: closeNew }] = useDisclosure();
     const [editSeen, { open: openEdit, close: closeEdit }] = useDisclosure();
     const [activePage, setPage] = React.useState(1);
     const [categories, setCategories] = React.useState<string[]>([]);
     const [gender, setGender] = React.useState<string[]>([]);
     const [isLoading, setLoading] = React.useState(true);
+
 
 
     async function renew(): Promise<{ data: ApiProfile[][], categories: string[], gender: string[] } | undefined> {
@@ -126,13 +123,6 @@ export default function Profiles() {
         nprogress.complete();
     }
 
-    const selectRandom = async () => {
-        nprogress.start()
-        closeRandom();
-        await init();
-        nprogress.complete();
-    }
-
     const SelectEdited = async () => {
         nprogress.start()
         closeEdit();
@@ -164,7 +154,7 @@ export default function Profiles() {
                         ...filteredProfiles.filter((profile: ApiProfile) => profile.gender?.value === gender)
                     ]
                 }
-                
+
             } else if (category) {
                 filteredProfiles = [
                     ...filteredProfiles.filter((profile: ApiProfile) => profile.category === category)
@@ -225,11 +215,13 @@ export default function Profiles() {
             <Group justify="space-between" py={12}>
                 <Title>Profiles</Title>
                 <Flex justify="flex-end">
+                    <OnboardingTour.Target id={'step-2'}>
                         <Button aria-label="Create new profile"
                             leftSection={<IconCirclePlusFilled size={20} />}
                             autoContrast
                             onClick={openNew}
                         >Create new</Button>
+                    </OnboardingTour.Target>
                 </Flex>
             </Group>
             {profiles && profiles.length > 0 ? (
@@ -313,7 +305,6 @@ export default function Profiles() {
                 </Stack>
 
             )}
-
         </>
     )
 }

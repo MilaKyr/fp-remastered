@@ -2,8 +2,6 @@
 import React, { useCallback } from "react";
 import {
   Button,
-  Checkbox,
-  Container,
   Group,
   Paper,
   PasswordInput,
@@ -80,12 +78,12 @@ export default function LoginForm() {
         localStorage.setItem("userKey", user.key);
         if (user.otp_enabled) {
           router.push("/login/two-factor-authentication?callbackUrl=" + callbackUrl + createQueryString())
-        }  else if (token !== undefined && token !== null) {
+        } else if (token !== undefined && token !== null) {
           if (callbackUrl.startsWith("/dashboard")) {
-            router.push(callbackUrl + "?" + "onboarding=x");
+            router.push(callbackUrl + "?" + createQueryString() + "?onboarding=true");
           }
           router.push(callbackUrl + "?" + createQueryString());
-        } else  {
+        } else {
           router.push(callbackUrl + "?" + createQueryString());
         }
         nprogress.complete();
@@ -178,8 +176,8 @@ export default function LoginForm() {
               </Button></>
           </Paper>
         </form>
-         </Stack>
       </Stack>
+    </Stack>
   )
 
 }

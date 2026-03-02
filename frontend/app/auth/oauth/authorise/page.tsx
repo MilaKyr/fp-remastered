@@ -8,11 +8,10 @@ import {
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
 import { getClient, getMyProfiles, Client, newConsent, getOauthRedirect, cancelConsent, logout } from "@/app/(auth)/utils";
-import { createSymmetricKey, decryptProfiles, encryptConsent } from "@/app/actions/crypto";
+import { decryptProfiles, encryptConsent } from "@/app/actions/crypto";
 import { ApiProfile } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useDisclosure, useForceUpdate, useViewportSize } from "@mantine/hooks";
-import { RandomProfile } from "@/app/components/profiles/RandomProfile";
 import { ConsentHeader } from "@/app/components/consent/Header";
 import { ChooseProfile } from "@/app/components/consent/ChooseProfile";
 import { DataSelection } from "@/app/components/consent/SelectData";
@@ -122,8 +121,8 @@ export default function OAuth() {
     }, [])
 
     const cancel = async () => {
-        const data: { redirect: string } = await cancelConsent(searchParams.toString());
-        router.push(data.redirect);
+        const data: { redirect_uri: string } = await cancelConsent(searchParams.toString());
+        router.push(data.redirect_uri);
     }
 
     const submitConsent = async () => {

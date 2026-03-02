@@ -4,7 +4,6 @@ export enum VerificationStatus {
     InReview = "InReview"
 }
 
-
 export interface ClientCredentials {
     authMethod: string;
     secret?: string;

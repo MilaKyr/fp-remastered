@@ -1,12 +1,7 @@
-import { Avatar, Button, Group, Stack, Table, Text, Title } from "@mantine/core"
-import { ClaimStructure, Client, getSharedClaims, revokeConsent, SharedProfileAPI } from "@/app/(auth)/utils"
-import { UseFormReturnType } from "@mantine/form"
-import { SharedClaims } from "@/app/components/consent/SharedData"
+import { Avatar, Stack, Table, Text, Title } from "@mantine/core"
+import { ClaimStructure, Client, getSharedClaims, SharedProfileAPI } from "@/app/(auth)/utils"
 import { base64Image } from "@/app/components/utils";
 import React from "react";
-import { modals } from "@mantine/modals";
-import { nprogress } from "@mantine/nprogress";
-import { useParams } from "next/navigation";
 import { decryptSharedProfile } from "@/app/actions/crypto";
 
 
@@ -74,7 +69,7 @@ const ShowPrevData = (props: {
                         ProfileValue={profile && profile?.photo && <Avatar src={base64Image(profile?.photo?.value)} />}
                     />
 
-                     <Row
+                    <Row
                         scope={props.client.scopes.title}
                         name="Title"
                         ProfileValue={profile && <Text>{profile?.title?.value}</Text>}
@@ -129,7 +124,7 @@ const ShowPrevData = (props: {
                         ProfileValue={profile && <Text>{profile.company?.value}</Text>}
                     />
 
-                     <Row
+                    <Row
                         scope={props.client.scopes.phone}
                         name="Phone"
                         ProfileValue={profile && <Text>{profile.phone?.value}</Text>}

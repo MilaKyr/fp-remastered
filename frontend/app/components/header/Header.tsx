@@ -11,7 +11,7 @@ export function Header({
         <Stack
             gap={0}
             style={{ backgroundColor: '#191919' }}
-        >   
+        >
             {children}
         </Stack>
     )

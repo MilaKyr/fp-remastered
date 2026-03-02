@@ -9,7 +9,6 @@ function App() {
       <header className="bg-gray-900">
         <nav aria-label="Global" className="mx-auto flex max-w-7xl items-center justify-between p-6 lg:px-8">
           <Link className="text-md/6 font-semibold text-white" to="/">Home</Link>
-          <Link className="text-md/6 font-semibold text-white" to="/about">About Me</Link>
         </nav>
       </header>
       <Routes>

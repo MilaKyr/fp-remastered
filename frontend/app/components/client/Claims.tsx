@@ -1,11 +1,11 @@
-import { getAuthorisation, getClientData, getDomainFile, getFeaturesFile, getMyScopes, updateScopes } from "@/app/business/requests";
+import { getAuthorisation, getDomainFile, getFeaturesFile, getMyScopes, updateScopes } from "@/app/business/requests";
 import { Title, Text, ActionIcon, Group, Button, TextInput, Select, Tooltip, Switch, Stack, Alert, FileInput, Divider } from "@mantine/core";
-import { useForm, UseFormReturnType } from "@mantine/form";
+import { useForm } from "@mantine/form";
 import { randomId, useDisclosure } from "@mantine/hooks";
 import { IconExclamationCircle, IconFileDownload, IconTrash, IconUpload } from "@tabler/icons-react";
 import React from "react";
 import LoadingOverlay from "../LoadingOverlay";
-import { Client, ClientCredentials } from "@/app/business/types";
+import { ClientCredentials } from "@/app/business/types";
 import { notifications } from "@mantine/notifications";
 import { UnauthorisedError } from "../errorTypes";
 import { getScopeIds } from "@/app/(auth)/utils";

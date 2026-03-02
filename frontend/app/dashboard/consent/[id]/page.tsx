@@ -86,7 +86,7 @@ export default function ConsentPage() {
 
 
     const setExpiration = async (values: { expire_at: string }) => {
-        let status = await updateExpiration(consentId, form.values.expire_at);
+        let status = await updateExpiration(consentId, values.expire_at);
         if (status === "success") {
             await init();
         }
@@ -168,13 +168,17 @@ export default function ConsentPage() {
                                             <IconClock size={16} />
                                             <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                         </Group>
-                                        <Group gap={0} justify="flex-start">
-                                            <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>
-                                                <Group gap={3}>
-                                                    <IconPencil color="#228be6" size={16} />
-                                                </Group>
-                                            </UnstyledButton>
-                                        </Group>
+                                        {consent.status === "Accepted" && (
+                                            <Group gap={0} justify="flex-start">
+                                                <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>
+                                                    <Group gap={3}>
+                                                        <IconPencil color="#228be6" size={16} />
+                                                    </Group>
+                                                </UnstyledButton>
+                                            </Group>
+
+                                        )}
+
                                     </Group>
                                 )}
                             </Stack>
@@ -190,6 +194,7 @@ export default function ConsentPage() {
                             <SharedClaims
                                 id={consentId}
                                 scopes={client?.scopes}
+                                onRevokeAll={init}
                             />
 
                         ) : (

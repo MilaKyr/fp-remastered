@@ -8,7 +8,7 @@ import {
     Title
 } from "@mantine/core";
 import { IconBan, IconCheck, IconChevronDown, IconChevronUp, IconSelector, IconX } from "@tabler/icons-react";
-import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
 import { ConsentAPI, getConsents, revokeConsent } from "@/app/(auth)/utils";
 import React from "react";
 import Link from "next/link";
@@ -172,9 +172,6 @@ export default function ConsentsTable() {
 
                 <Group visibleFrom="sm">
                     <Button component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View </Button>
-                    {consent.status === 'Accepted' && (
-                        <Button onClick={() => openRevokeConsentModal(consent.id, consent.rp.name)} variant="outline" color="red">Revoke consent</Button>
-                    )}
                 </Group>
             </Table.Td>
         </Table.Tr>

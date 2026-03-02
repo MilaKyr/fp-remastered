@@ -5,7 +5,7 @@ import { NooneLogoMini } from "../Logo"
 export const ConsentHeader = (props: { clientLogo: string, clientName: string }) => (
     <Stack justify="center" align="center" style={{ margin: 20 }}>
         <Flex gap={'xl'} align={'center'}>
-            <NooneLogoMini size={150}/>
+            <NooneLogoMini size={150} />
             <Image
                 radius="md"
                 h={100}

@@ -1,7 +1,6 @@
 'use client'
 
 import { logout } from "@/app/(auth)/utils";
-import { ClientContext } from "@/app/contexts";
 import {
     Stack, Button, TextInput, Fieldset,
     Group, Space, Text, Alert,

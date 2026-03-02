@@ -10,7 +10,7 @@ const Header = () => {
       style={{ backgroundColor: '#191919' }}>
       <Group align="center" justify="space-between">
         <Link href={"/"}>
-         <NooneLogo />
+          <NooneLogo />
         </Link>
         <ThemeColorIcon />
       </Group>

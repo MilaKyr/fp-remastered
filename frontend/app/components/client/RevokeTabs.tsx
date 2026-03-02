@@ -3,7 +3,7 @@ import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator
 import { CodeHighlight } from "@mantine/code-highlight";
 import { pythonCode, rustCode, jsCode, curlCode } from "../../business/dashboard/codeExamples";
 import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "./DevIcons";
-import { isNotEmpty, useForm, UseFormReturnType } from "@mantine/form";
+import { isNotEmpty, useForm } from "@mantine/form";
 import { ClientContext } from "@/app/contexts";
 import * as jose from 'jose'
 
@@ -113,34 +113,34 @@ export const RevokeTabs = (props: {
     return (
         <Stack >
             <Stack gap={6}>
-                 <Title order={2}>Revoke your token</Title>
+                <Title order={2}>Revoke your token</Title>
                 <Text c="red" size="sm">This method is destructive!</Text>
             </Stack>
-           
+
             {props.authMethod !== "Private JWT" && (
                 <>
-                <form onSubmit={form.onSubmit(onRevoke)}>
-                    <Group align="flex-start">
+                    <form onSubmit={form.onSubmit(onRevoke)}>
+                        <Group align="flex-start">
 
-                        <TextInput
-                            label="Token"
-                            placeholder="Your token goes here..."
-                            key={form.key('token')}
-                            {...form.getInputProps('token')}
-                        />
-                        <Group align="flex-end">
+                            <TextInput
+                                label="Token"
+                                placeholder="Your token goes here..."
+                                key={form.key('token')}
+                                {...form.getInputProps('token')}
+                            />
+                            <Group align="flex-end">
 
-                            <Select
-                                label="Type"
-                                defaultValue={"Access"}
-                                key={form.key('token_type')}
-                                {...form.getInputProps('token_type')}
-                                data={["Access", "Refresh"]} />
-                            <Button type={"submit"}>Revoke</Button>
+                                <Select
+                                    label="Type"
+                                    defaultValue={"Access"}
+                                    key={form.key('token_type')}
+                                    {...form.getInputProps('token_type')}
+                                    data={["Access", "Refresh"]} />
+                                <Button type={"submit"}>Revoke</Button>
 
+                            </Group>
                         </Group>
-                    </Group>
-                </form>
+                    </form>
 
                     <Stack >
                         <Title order={5}> Or copy the code below...</Title>
