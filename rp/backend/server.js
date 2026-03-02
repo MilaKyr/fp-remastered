@@ -71,7 +71,6 @@ app.get('/api/data', (req, res) => {
 app.get("/redirect", async (req, res) => {
   // Extract the code from the query parameters
   const code = req.query.code;
-    console.log("code", code, process.env.TOKEN_URL);
   const body = JSON.stringify({
       code: req.query.code,
       client_id: process.env.CLIENT_ID,
@@ -80,7 +79,6 @@ app.get("/redirect", async (req, res) => {
       grant_type: "authorization_code",
       code_verifier: process.env.PKCE_ORIGINAL,
     });
-    console.log("body", body);
   const response = await fetch(`${process.env.TOKEN_URL}`, {
     method: "POST",
     headers: {
@@ -88,9 +86,7 @@ app.get("/redirect", async (req, res) => {
     },
     body: body,
   });
-  console.log("response", response.status_code);
   const data = await response.json();
-  console.log("token data", data);
 
    const userInfoRes = await fetch(`${process.env.USERINFO_URL}`, {
     method: "GET",
@@ -101,7 +97,6 @@ app.get("/redirect", async (req, res) => {
   });
 
   const user_data = await userInfoRes.json();
-  console.log("user_data", user_data);
   const token = await verifyToken(data.id_token).catch(err => {}) || {};
 
   if (!users) {
