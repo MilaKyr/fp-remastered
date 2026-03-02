@@ -117,7 +117,10 @@ impl AppState {
         self.db
             .delete_after_token(client, auth_code)
             .await
-            .map_err(StateError::from)
+            .map_err(|err| {
+                println!("{err:?}");
+                StateError::DatabaseError(err)
+            })
     }
 
     pub async fn get_client(&self, client_id: &Uuid) -> Result<RelyingPartyEncrypted, StateError> {
@@ -582,8 +585,10 @@ impl AppState {
     pub async fn save_access(&self, consent_id: &Uuid) -> Result<(), StateError> {
         self.db
             .save_access(&consent_id)
-            .await
-            .map_err(StateError::from)
+            .await.map_err(|err| {
+            println!("{err:?}");
+            StateError::DatabaseError(err)
+        })
     }
 
     pub async fn delete_token(&self, client_id: &Uuid, token: &String) -> Result<(), StateError> {
