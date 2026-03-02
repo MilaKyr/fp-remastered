@@ -1,4 +1,4 @@
-import { Avatar, Button, Card, Divider, Group, Pill, Stack, Text, Tooltip } from "@mantine/core";
+import { Avatar, Button, Card, Divider, Group, Pill, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import {
     IconAt, IconBriefcaseFilled, IconBuildings, IconCake, IconGenderFemale, 
     IconGenderGenderqueer, IconGenderMale,
@@ -9,6 +9,7 @@ import dayjs from "dayjs";
 import React from "react";
 import { SharedCompany } from "@/app/components/profiles/types";
 import { base64Image } from "@/app/components/utils";
+import Link from "next/link";
 
 interface Props {
     id: string;
@@ -181,9 +182,11 @@ export const ProfilePreview = (props: Props) => {
                     <Tooltip.Group openDelay={300} closeDelay={100}>
                         <Avatar.Group spacing="sm">
                         { props.sharedWith && props.sharedWith.map((rp) => (
+                            <Link key={rp.name} href={"/dashboard/consents"}>
                              <Tooltip key={rp.name} label={rp.name} withArrow>
                                  <Avatar bga={"white"} src={`${rp.logo}`} radius="xl" />
                              </Tooltip>
+                             </Link>
                         ))}
                     </Avatar.Group>
                     </Tooltip.Group>

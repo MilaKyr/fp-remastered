@@ -11,11 +11,12 @@ import {
 import { useHover } from '@mantine/hooks';
 import { useRouter, usePathname } from 'next/navigation';
 import { IconType } from "react-icons/lib";
-import { Client } from '@/app/(auth)/utils';
 import { base64Image } from '../../utils';
+import { getClientData } from '@/app/business/requests';
+import { Client } from '@/app/business/types';
 
 interface Props {
-  client?: Client,
+  client?: Client | undefined,
   onLogout?: () => void
 }
 
@@ -66,6 +67,28 @@ const Navbar = (props: Props) => {
 
   return (
     <AppShell.Navbar>
+       <AppShell.Section>
+        
+        <Group justify='space-between' px={15} py={5}>
+              <Group>
+                <Avatar
+                  name={props.client?.name}
+                  radius="xl"
+                  src={props.client?.logo && base64Image(props.client?.logo)}
+                />
+                <Text size="sm" fw={500}>{props.client?.name}</Text>
+              </Group>
+              <Tooltip label="Logout">
+                <ActionIcon onClick={props.onLogout}
+                  m={10}
+                  variant="transparent">
+                  <IconLogout size={18} color={'#c92a2a'} />
+                </ActionIcon>
+              </Tooltip>
+            </Group>
+        <Divider />
+      </AppShell.Section>
+      
       <AppShell.Section grow component={ScrollArea} style={{ paddingTop: 30, paddingLeft: 10, paddingRight: 10 }}>
         <NavbarButton
           selected={selected}
@@ -97,26 +120,7 @@ const Navbar = (props: Props) => {
       </AppShell.Section>
 
 
-      <AppShell.Section>
-        <Divider />
-        {/* <Group justify='space-between' px={15} py={5}>
-              <Group>
-                <Avatar
-                  name={props.client.rp.name}
-                  radius="xl"
-                  src={base64Image(props.client.rp.logo)}
-                />
-                <Text size="sm" fw={500}>{props.client.rp.name}</Text>
-              </Group>
-              <Tooltip label="Logout">
-                <ActionIcon onClick={props.onLogout}
-                  m={10}
-                  variant="transparent">
-                  <IconLogout size={18} color={'#c92a2a'} />
-                </ActionIcon>
-              </Tooltip>
-            </Group> */}
-      </AppShell.Section>
+     
     </AppShell.Navbar>
   )
 }

@@ -8,7 +8,6 @@ import {
     Text,
     Button,
     LoadingOverlay,
-    Divider,
     Badge,
     Alert,
     ActionIcon,
@@ -22,13 +21,12 @@ import { AreaChart } from '@mantine/charts';
 import InfoIcon from "@/app/components/InfoIcon";
 import { useForm } from "@mantine/form";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
-import { Client, ConsentDetailAPI, getClient, getConsent, revokeConsent, setNewExpirationDate, updateConsent, updateExpiration } from "@/app/(auth)/utils";
+import { Client, ConsentDetailAPI, getClient, getConsent, updateExpiration } from "@/app/(auth)/utils";
 import { decryptSharedProfile } from "@/app/actions/crypto";
-import { ShowData, ShowPrevData } from "@/app/components/consent/ShowData";
-import { modals } from "@mantine/modals";
-import { nprogress } from "@mantine/nprogress";
+import { ShowPrevData } from "@/app/components/consent/ShowData";
 import Link from "next/link";
 import { base64Image } from "@/app/components/utils";
+import { SharedClaims } from "@/app/components/consent/SharedData";
 dayjs.extend(relativeTime);
 
 
@@ -42,8 +40,6 @@ export default function ConsentPage() {
     const [consent, setConsent] = React.useState<ConsentDetailAPI>();
     const [client, setClient] = React.useState<Client>();
 
-    const [isDisabled, setDisabled] = React.useState(true);
-    const [selectedClaims, setSelectedClaims] = React.useState<Set<string>>(new Set());
 
     async function init() {
         try {
@@ -59,10 +55,9 @@ export default function ConsentPage() {
                     scopes.push(key);
                 }
             });
-            
+
             const client = await getClient(consent.rp.id, scopes.join(" "));
             setClient(client);
-            console.log(client);
         } catch (error) {
             if (error instanceof UnauthorisedError) {
                 router.replace(`/login?callbackUrl=/dashboard/consent/${consentId}`);
@@ -89,81 +84,6 @@ export default function ConsentPage() {
         }
     });
 
-    const addressForm = useForm({
-        mode: "controlled",
-        onSubmitPreventDefault: 'always',
-        initialValues: {
-            country: false,
-            city: false,
-            street: false,
-            street_number: false
-        }
-    });
-
-
-
-    const openRevokeConsentModal = () =>
-        modals.openConfirmModal({
-            title: 'Revoke consent',
-            centered: true,
-            children: (
-                <Text size="sm">
-                    Are you sure you want to delete your consent? You'll no longer be able to login on {client?.rp.name} using current profile.
-                </Text>
-            ),
-            labels: { confirm: 'Delete my consent', cancel: "Cancel" },
-            confirmProps: { color: 'red' },
-            onConfirm: async () => {
-                nprogress.start();
-                try {
-                    await revokeConsent(consentId);
-                } finally {
-                    await init();
-                }
-                await init();
-                nprogress.complete();
-            },
-        });
-
-    const submit = async (values: any) => {
-        // revoke shared profile claims
-        let revokedScopes: number[] = [];
-        if (consent) {
-            Object.entries(consent?.originalProfile).forEach(([key, value]) => {
-                if (key !== "address" && !selectedClaims.has(key) && typeof value === "object" && value.optional) {
-                    revokedScopes.push(value.id)
-                }
-            })
-            let removeAddressFields = submitAddress(addressForm.values);
-            let status = await updateConsent(consentId, revokedScopes, removeAddressFields, form.values.expire_at);
-            if (status === "success") {
-                await init();
-            }
-
-
-        }
-    }
-
-    const submitAddress = (values: {
-        country: boolean, city: boolean,
-        street: boolean, street_number: boolean
-    }): string[] => {
-        // revoke shared profile claims
-        let toRemove = [];
-        if (!values.country) {
-            toRemove.push("country");
-        }
-        if (!values.city) {
-            toRemove.push("city");
-        }
-        if (!values.street) {
-            toRemove.push("street");
-        }
-        if (!values.street_number) {
-            toRemove.push("street_number");
-        }
-        return toRemove;
-    }
 
     const setExpiration = async (values: { expire_at: string }) => {
         let status = await updateExpiration(consentId, form.values.expire_at);
@@ -173,11 +93,9 @@ export default function ConsentPage() {
     }
 
 
-    if (isLoading) return <LoadingOverlay />
-
+    if (isLoading || !client) return <LoadingOverlay />
     return (
         <>
-
             <Group justify="space-between" align="center">
                 <Button
                     component={Link}
@@ -265,21 +183,14 @@ export default function ConsentPage() {
 
                 </Stack>
 
-                <form onSubmit={form.onSubmit(submit)}>
-                    <Stack>
+
+                <Stack>
                     {
                         consent?.status === "Accepted" ? (
-                            <>
-
-                                {client && <ShowData
-                                    setSelectedClaims={setSelectedClaims}
-                                    client={client}
-                                    selectedProfile={consent?.originalProfile}
-                                    selectedClaims={selectedClaims}
-                                    addressForm={addressForm}
-                                />
-                                }
-                            </>
+                            <SharedClaims
+                                id={consentId}
+                                scopes={client?.scopes}
+                            />
 
                         ) : (
                             <>
@@ -287,24 +198,16 @@ export default function ConsentPage() {
                                     Below is the information you previously shared with {client?.rp.name}. To delete it from {client?.rp.name}, please contact them directly.
                                 </Alert>
 
-                                {client && consent?.originalProfile && <ShowPrevData
+                                {consent?.originalProfile && <ShowPrevData
+                                    id={consentId}
                                     client={client}
                                     selectedProfile={consent?.originalProfile}
-                                    selectedClaims={selectedClaims}
                                 />}
                             </>
 
                         )
                     }
-
-                    {consent?.status === "Accepted" && (
-                        <Group pt={48} justify="flex-end" align="center">
-                            <Button onClick={() => openRevokeConsentModal()} variant="outline" color="red">Purge all</Button>
-                            <Button disabled={isDisabled} type="submit">Revoke selected</Button>
-                        </Group>
-                    )}
-                    </Stack>
-                </form>
+                </Stack>
             </Stack>
 
 

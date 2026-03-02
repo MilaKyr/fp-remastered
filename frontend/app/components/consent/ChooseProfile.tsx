@@ -20,29 +20,17 @@ export function ChooseProfile(props: {
                     <IconCircleNumber1Filled color="gray" />
                     <Text size="lg">Choose a profile</Text>
                 </Group>
-
-                <Flex justify="flex-end">
-                    <Group gap={'xs'} >
-                        <Button aria-label="Create new profile"
-                            leftSection={<IconCirclePlusFilled size={20} />}
-                            autoContrast
-                            onClick={props.newBtnClick}
-                        >Create new</Button>
-                        {/* <Button
-                            aria-label="Create random profile"
-                            leftSection={<GiCardRandom size={20} />}
-                            autoContrast
-                            variant="light"
-                            onClick={props.randomBtnClick}
-                        >Create random</Button> */}
-                    </Group>
-                </Flex>
+                <Button aria-label="Create new profile"
+                    leftSection={<IconCirclePlusFilled size={20} />}
+                    autoContrast
+                    onClick={props.newBtnClick}
+                >Create new</Button>
             </Group>
             {props.profiles.length == 0 ? (
 
                 <Stack justify="center" align="center">
                     <Title order={5} c="dimmed">No profiles yet </Title>
-                    <Text c="dimmed">Create new one or random... </Text>
+                    <Text c="dimmed">Create a new one... </Text>
                 </Stack>
             ) : (
 

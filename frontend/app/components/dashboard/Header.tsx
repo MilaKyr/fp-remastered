@@ -1,6 +1,7 @@
 import { AppShell, Group } from "@mantine/core";
 import { NooneLogo } from "../Logo";
 import { ThemeColorIcon } from "../buttons/ThemeColorIcon";
+import Link from "next/link";
 
 const Header = () => {
   return (
@@ -8,7 +9,9 @@ const Header = () => {
       px={128}
       style={{ backgroundColor: '#191919' }}>
       <Group align="center" justify="space-between">
-        <NooneLogo />
+        <Link href={"/"}>
+         <NooneLogo />
+        </Link>
         <ThemeColorIcon />
       </Group>
     </AppShell.Header>

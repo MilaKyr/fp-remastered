@@ -1,6 +1,6 @@
 import wretch, { WretchResponse } from "wretch";
 import {ResourceNotFoundError, ServerError, UnauthorisedError, ConflictError} from "@/app/components/errorTypes";
-import { Client } from "./types";
+import { Client, ClientCredentials } from "./types";
 
 
 const api = wretch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/api/business`)
@@ -89,8 +89,8 @@ export function completeRegistration(email: String, code: String ): Promise<stri
         }).json()
 }
 
-export function updateAuthorisation(email: String, key: String, redirects: string[]): Promise<string> {
-    return api.patch({email, key, redirect_urls: redirects}, '/settings/auth')
+export function updateAuthorisation(method: String, key: String, redirects: string[]): Promise<string> {
+    return api.patch({auth_method: method, key, redirects: redirects}, '/settings/auth')
         .notFound((err) => {
           throw new ResourceNotFoundError(err.message);
         })
@@ -104,6 +104,24 @@ export function updateAuthorisation(email: String, key: String, redirects: strin
           throw new ServerError(err.message);
         }).json()
 }
+
+
+export function getAuthorisation(): Promise<ClientCredentials> {
+    return api.get('/settings/auth')
+        .notFound((err) => {
+          throw new ResourceNotFoundError(err.message);
+        })
+        .badRequest((err) => {
+          throw new ServerError(err.message);
+        })
+        .error(409, error => { 
+            throw new ConflictError()
+         })
+        .internalError((err) => {
+          throw new ServerError(err.message);
+        }).json()
+}
+
 
 export function getDomainFile(): Promise<WretchResponse> {
     return api.get('/files/domain')
@@ -187,3 +205,18 @@ export function updateEmail(email: string): Promise<any> {
 }
 
 
+export function getContactEmail(): Promise<string> {
+    return api.get('/contact')
+        .notFound((err) => {
+          throw new ResourceNotFoundError(err.message);
+        })
+        .badRequest((err) => {
+          throw new ServerError(err.message);
+        })
+        .error(409, error => { 
+            throw new ConflictError()
+         })
+        .internalError((err) => {
+          throw new ServerError(err.message);
+        }).json()
+}

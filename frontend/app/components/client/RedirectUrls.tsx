@@ -2,6 +2,7 @@ import { Stack, Title, Text, ActionIcon, Group, Button, TextInput, Textarea } fr
 import { UseFormReturnType } from "@mantine/form";
 import { randomId } from "@mantine/hooks";
 import { IconTrash } from "@tabler/icons-react";
+import React from "react";
 
 
 export const RedirectUrls = (props: {

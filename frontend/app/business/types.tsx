@@ -6,18 +6,16 @@ export enum VerificationStatus {
 
 
 export interface ClientCredentials {
-    id: string;
     authMethod: string;
     secret?: string;
+    key?: string;
+    verificationStatus: VerificationStatus
 
 }
 export interface Client {
+    id: string;
     logo: string;
     name: string;
-    key: string;
-    email: string;
-    verificationStatus: VerificationStatus;
-    credentials: ClientCredentials
 }
 
 export interface Scopes {

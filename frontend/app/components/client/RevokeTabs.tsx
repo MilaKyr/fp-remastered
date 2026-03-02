@@ -1,12 +1,17 @@
 import React from "react";
-import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator } from "@mantine/core";
+import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator, Text } from "@mantine/core";
 import { CodeHighlight } from "@mantine/code-highlight";
 import { pythonCode, rustCode, jsCode, curlCode } from "../../business/dashboard/codeExamples";
 import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "./DevIcons";
+import { isNotEmpty, useForm, UseFormReturnType } from "@mantine/form";
 import { ClientContext } from "@/app/contexts";
+import * as jose from 'jose'
 
-
-export const RevokeTabs = () => {
+export const RevokeTabs = (props: {
+    secret: string | undefined,
+    authMethod: string
+    onCheck: (response: string) => void,
+}) => {
     const me = React.useContext(ClientContext);
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
     const [controlsRefs, setControlsRefs] = React.useState<Record<string, HTMLButtonElement | null>>({});
@@ -17,26 +22,133 @@ export const RevokeTabs = () => {
         setControlsRefs(controlsRefs);
     };
 
+    const onRevoke = async () => {
+        form.validate();
+        if (form.errors !== undefined) {
+            return;
+        };
+        const values = form.getValues();
+        if (me && props.secret) {
+            if (props.authMethod === "Secret Basic") {
+
+                const auth = Buffer.from(`${me.id}:${props.secret}`, 'binary').toString('base64');
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Basic ${auth}`,
+                        },
+                        body: JSON.stringify({
+                            token: values.token,
+                            token_type: values.token_type,
+                        }),
+                    }
+                );
+                let response = await req.json();
+                props.onCheck(JSON.stringify(response, null, 2));
+            } else if (props.authMethod === "Secret POST") {
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            token: values.token,
+                            token_type: values.token_type,
+                            client_id: me.id,
+                            client_secret: props.secret
+                        }),
+                    }
+                );
+
+                let response = await req.json();
+                props.onCheck(JSON.stringify(response, null, 2));
+            } else if (props.authMethod === "Secret JWT") {
+                const jwt = await new jose.SignJWT({ 'jti': (Math.random() + 1).toString(36).substring(7) })
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .setIssuer(me.id)
+                    .setAudience(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token`)
+                    .setExpirationTime('2h')
+                    .setSubject(me.id)
+                    .sign(new TextEncoder().encode(props.secret))
+
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            token: values.token,
+                            token_type: values.token_type,
+                            client_assertion: jwt,
+                            client_id: me.id,
+                            client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+                        }),
+                    }
+                );
+                let response = await req.json();
+                props.onCheck(JSON.stringify(response, null, 2));
+            }
+        }
+
+    }
+
+    const form = useForm({
+        mode: "controlled",
+        onSubmitPreventDefault: 'always',
+        initialValues: {
+            token: '',
+            token_type: '',
+        },
+        validate: {
+            token: isNotEmpty("Cannot be empty")
+        }
+    });
+
+
+
     return (
         <Stack >
+            <Stack gap={6}>
+                 <Title order={2}>Revoke your token</Title>
+                <Text c="red" size="sm">This method is destructive!</Text>
+            </Stack>
+           
+            {props.authMethod !== "Private JWT" && (
+                <>
+                <form onSubmit={form.onSubmit(onRevoke)}>
+                    <Group align="flex-start">
 
-            <Title order={2}>Revoke your token</Title>
-            <Group align="flex-end">
+                        <TextInput
+                            label="Token"
+                            placeholder="Your token goes here..."
+                            key={form.key('token')}
+                            {...form.getInputProps('token')}
+                        />
+                        <Group align="flex-end">
 
-                <TextInput
-                    label="Token"
-                    placeholder="Your token goes here..."
-                />
-                <Select
-                    label="Type"
-                    defaultValue={"Access"}
-                    data={["Access", "Refresh"]} />
-                <Button>Revoke</Button>
-            </Group>
+                            <Select
+                                label="Type"
+                                defaultValue={"Access"}
+                                key={form.key('token_type')}
+                                {...form.getInputProps('token_type')}
+                                data={["Access", "Refresh"]} />
+                            <Button type={"submit"}>Revoke</Button>
 
+                        </Group>
+                    </Group>
+                </form>
+
+                    <Stack >
+                        <Title order={5}> Or copy the code below...</Title>
+                    </Stack>
+                </>
+            )}
 
             <Stack >
-                <Title order={5}> Or copy the code below...</Title>
 
                 <Tabs variant="none" value={value} onChange={setValue}>
                     <Tabs.List ref={setRootRef} style={{
@@ -101,25 +213,25 @@ export const RevokeTabs = () => {
 
                     <Tabs.Panel value="1">
                         <CodeHighlight
-                            code={curlCode("/revoke", me!.credentials.authMethod)}
+                            code={curlCode("/revoke", props.authMethod)}
                             language="shellscript"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="2">
                         <CodeHighlight
-                            code={jsCode("/revoke", me!.credentials.authMethod)}
+                            code={jsCode("/revoke", props.authMethod)}
                             language="javascript"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="3">
                         <CodeHighlight
-                            code={pythonCode("/revoke", me!.credentials.authMethod)}
+                            code={pythonCode("/revoke", props.authMethod)}
                             language="python"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="4">
                         <CodeHighlight
-                            code={rustCode("/revoke", me!.credentials.authMethod)}
+                            code={rustCode("/revoke", props.authMethod)}
                             language="rust"
                             radius="md" />
                     </Tabs.Panel>

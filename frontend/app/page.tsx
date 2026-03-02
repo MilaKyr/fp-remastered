@@ -9,18 +9,38 @@ import {
   Image,
   Card,
   SimpleGrid,
+  Paper,
 } from '@mantine/core';
 import { Footer } from "./components/Footer";
 import { HeaderMain } from "./components/header/HeaderMain";
 import Link from "next/link";
+import React from 'react';
+import { getUser } from './(auth)/utils';
+import LoadingOverlay from './components/LoadingOverlay';
 
 export default function Home() {
+  const [isLoading, setLoading] = React.useState(true);
+  const [isLoggedIn, setLoggedIn] = React.useState(false);
 
+  React.useEffect(() => {
+    async function init() {
+      try {
+        const loggedin = await getUser();
+        setLoggedIn(loggedin !== undefined);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    init();
+  }, [])
+
+  if (isLoading) return <LoadingOverlay />
   return (
     <>
       <main>
         <>
-          <HeaderMain />
+          <HeaderMain loggedIn={isLoggedIn}/>
           <Stack justify="center" align="center">
 
             <Stack maw={1260}>
@@ -91,11 +111,7 @@ export default function Home() {
                     <Title visibleFrom="sm" size={56}>Your privacy - secured.</Title>
                   </Stack>
                   <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 3, lg: 3, xl: 3 }} >
-                    <Card
-                      mih={450}
-                      shadow="sm"
-                      padding="xl">
-                      <Card.Section>
+                    <Paper mih={450}>
                         <Stack justify="center" align="center">
                           <Image
                             maw={300}
@@ -104,18 +120,13 @@ export default function Home() {
                             alt="All data is encrypted so only you can access it, when you need it"
                           />
                         </Stack>
-                      </Card.Section>
                       <Title>End-to-End Encryption</Title>
                       <Text fw={500} size="lg" mt="md">
                         All data is encrypted so only you can access it, when you need it.
                       </Text>
 
-                    </Card>
-                    <Card
-                      mih={450}
-                      shadow="sm"
-                      padding="xl">
-                      <Card.Section>
+                    </Paper>
+                    <Paper mih={450}>
                         <Stack justify="center" align="center">
                           <Image
                             maw={300}
@@ -125,20 +136,14 @@ export default function Home() {
                           />
                         </Stack>
 
-                      </Card.Section>
-
                       <Title>Zero Data Gathering</Title>
                       <Text fw={500} size="lg" mt="md">
                         No raw user data is stored or logged by us, everything you are doing being processed in your browser — by default.
                       </Text>
 
 
-                    </Card>
-                    <Card
-                      mih={450}
-                      shadow="sm"
-                      padding="xl">
-                      <Card.Section>
+                    </Paper>
+                    <Paper mih={450}>
                         <Stack justify="center" align="center">
                           <Image
                             maw={300}
@@ -147,19 +152,14 @@ export default function Home() {
                             alt="No ads, or behavioural tracking"
                           />
                         </Stack>
-                      </Card.Section>
 
                       <Title>Zero Tracking or Profiling</Title>
                       <Text fw={500} size="lg" mt="md">
                         No ads, or behavioural tracking — your activity is never monitored or monetized.
                       </Text>
-                    </Card>
+                    </Paper>
 
-                  <Card
-                      mih={450}
-                      shadow="sm"
-                      padding="xl">
-                      <Card.Section>
+                  <Paper mih={450}>
                         <Stack justify="center" align="center">
                           <Image
                             maw={300}
@@ -168,20 +168,15 @@ export default function Home() {
                             alt="No ads, or behavioural tracking"
                           />
                         </Stack>
-                      </Card.Section>
 
                       <Title>Two-Factor Authentication</Title>
                       <Text fw={500} size="lg" mt="md">
                         Enable Two-Factor Authentication (2FA) for added layer of protection and security.
                       </Text>
-                    </Card>
+                    </Paper>
 
 
-                    <Card
-                      mih={450}
-                      shadow="sm"
-                      padding="xl">
-                      <Card.Section>
+                   <Paper mih={450}>
                         <Stack justify="center" align="center">
                           <Image
                             maw={300}
@@ -190,19 +185,15 @@ export default function Home() {
                             alt="No ads, or behavioural tracking"
                           />
                         </Stack>
-                      </Card.Section>
 
                       <Title>Full Compliance</Title>
                       <Text fw={500} size="lg" mt="md">
                         GDPR and more — we’ve got you covered. Be sure knowing your authentication is as compliant as it is convenient.
                       </Text>
-                    </Card>
+                    </Paper>
 
-                    <Card
-                      mih={450}
-                      shadow="sm"
-                      padding="xl">
-                      <Card.Section>
+                   <Paper mih={450}>
+
                         <Stack justify="center" align="center">
                           <Image
                             maw={300}
@@ -211,13 +202,13 @@ export default function Home() {
                             alt="No ads, or behavioural tracking"
                           />
                         </Stack>
-                      </Card.Section>
+
 
                       <Title>User-Friendly Experience</Title>
                       <Text fw={500} size="lg" mt="md">
                         Simple for users, powerful for businesses. Manage consents, scope, tokens and profiles — all from one intuitive web app.
                       </Text>
-                    </Card>
+                    </Paper>
 
                   </SimpleGrid>
 

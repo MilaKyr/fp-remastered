@@ -157,9 +157,11 @@ export function ProfileForm(props: {
       if (props.id) {
         const profile = await encryptProfile(values);
         if (profile) {
-          await updateProfile(props.id, profile);
-          if (props.onSelect) {
-            props.onSelect(props.id);
+          const status = await updateProfile(props.id, profile);
+          if (status === "success") {
+            if (props.onSelect) {
+              props.onSelect(props.id);
+            }
           }
         }
 
@@ -167,9 +169,9 @@ export function ProfileForm(props: {
         const newProfile = await encryptProfile(values);
         if (newProfile) {
           const id = await createNewProfile(newProfile);
-          if (props.onSelect) {
-            props.onSelect(id);
-          }
+            if (props.onSelect) {
+              props.onSelect(id);
+            }
         }
       }
     } finally {
@@ -199,8 +201,7 @@ export function ProfileForm(props: {
           if (fields.includes("company")) {
               user.company = faker.company.name();
           }
-          console.log(user);
-          form.initialize({
+          form.setValues({
             "category": "Random",
             categoryOther: '',
             "gender": user.gender || '',
@@ -219,7 +220,6 @@ export function ProfileForm(props: {
             "company": user.company || '',
             "photo": user.picture?.thumbnail || '',
         });
-        console.log(form.getValues().phone);
         setDateofBirth(dayjs(user.dob?.date).format("DD MMM, YYYY"));
           setLoading(false);
         }

@@ -367,7 +367,7 @@ export async function createNewProfile(profile: UploadProfile): Promise<string> 
 }
 
 export async function updateProfile(id: string, profile: UploadProfile): Promise<any> {
-  return api.put(profile, `/api/profile/${id}`);
+  return api.put(profile, `/api/profile/${id}`).json();
 }
 
 export async function deleteProfile(id: string): Promise<any> {
@@ -375,14 +375,6 @@ export async function deleteProfile(id: string): Promise<any> {
 }
 
 export async function revokeConsent(id: string): Promise<any> {
-  return api.delete(`/api/consent/${id}`);
-}
-
-export async function setNewExpirationDate(id: string, new_date: string) {
-  return api.patch({ new_date }, `/api/consent/expiration/${id}`)
-}
-
-export async function updateSharedProfile(id: string): Promise<any> {
   return api.delete(`/api/consent/${id}`);
 }
 
@@ -473,9 +465,9 @@ export async function deleteAccount(): Promise<any> {
     });
 }
 
-export async function updateConsent(id: string, claimToDelete: number[], addressClaims: string[], expiration_date: string | null): Promise<any> {
+export async function updateConsent(id: string, claimToDelete: number[], addressClaims: string[]): Promise<any> {
   return api
-  .json({ ids: claimToDelete, address_claims: addressClaims, new_expiration: expiration_date })
+  .json({ ids: claimToDelete, address_claims: addressClaims})
   .url(`/api/consent/shared/${id}`).patch().json();
 }
 
@@ -483,6 +475,23 @@ export async function updateExpiration(id: string, expiration_date: string | nul
   return api
   .json({ new_date: expiration_date })
   .url(`/api/consent/expiration/${id}`).patch().json();
+}
+
+
+export async function getSharedClaims(id: string): Promise<any> {
+  return api.get(`/api/consent/shared/${id}`)
+    .unauthorized((err) => {
+      throw new UnauthorisedError(err.message);
+    })
+    .notFound((err) => {
+      throw new ResourceNotFoundError(err.message);
+    })
+    .badRequest((err) => {
+      throw new ServerError(err.message);
+    })
+    .internalError((err) => {
+      throw new ServerError(err.message);
+    }).json();
 }
 
 
@@ -521,10 +530,6 @@ export async function updateUser(values: { username?: string, name?: string, pho
 
 export async function updateCredentials(email: string, masterPasswordHash: string, protectedKey: string): Promise<any> {
   return api.put({ email, master_password_hash: masterPasswordHash, protected_symmetric_key: protectedKey }, `/api/user/auth`);
-}
-
-export async function updateAndSyncProfile(id: string, profile: UploadProfile): Promise<any> {
-  return api.json(profile).url(`/api/profile/sync/${id}`).patch();
 }
 
 export async function getScopeIds(): Promise<ScopeIDs> {

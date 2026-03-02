@@ -12,7 +12,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { NooneLogo, NooneLogoMini } from '../Logo';
 import { ThemeColorIcon } from '../buttons/ThemeColorIcon';
 
-export const HeaderMain = () => {
+export const HeaderMain = (props: { loggedIn: boolean }) => {
   const [opened, { toggle }] = useDisclosure();
 
   return (
@@ -70,13 +70,19 @@ export const HeaderMain = () => {
               </Button>
             </Group>
             <Group gap={6}>
+              {props.loggedIn ? (
+                <Button size="md" autoContrast variant="filled" component={Link} href="/dashboard">Dashboard</Button>
+              ) : (
               <Group align="center">
                 <Button size="md" autoContrast variant="filled" component={Link} href="/login">Log in</Button>
                 <Button size="md" autoContrast variant="outline" component={Link} href="/register">Sign up</Button>
               </Group>
+              )}
               <Button size="md" autoContrast variant="subtle" component={Link} href="/business/login">Business</Button>
             </Group>
+
           </Group>
+          
         </Group>
       </Group>
 

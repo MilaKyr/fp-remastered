@@ -6,7 +6,7 @@ import {
     Group, Button, Divider
 } from "@mantine/core";
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
-import {UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
 import { getClient, getMyProfiles, Client, newConsent, getOauthRedirect, cancelConsent, logout } from "@/app/(auth)/utils";
 import { createSymmetricKey, decryptProfiles, encryptConsent } from "@/app/actions/crypto";
 import { ApiProfile } from "@/app/components/profiles/types";
@@ -58,22 +58,33 @@ export default function OAuth() {
     const [selectedClaims, setSelectedClaims] = React.useState<Set<string>>(new Set());
 
     async function initProfiles(id?: string): Promise<{ index: number, profile: ApiProfile } | undefined> {
-        const profiles = await getMyProfiles();
-        const decrypted = await decryptProfiles(profiles);
-        if (decrypted) {
-            let newProfiles = decrypted;
-            newProfiles.forEach((profile) => {
-                if (isMissing(profile, [...required.current])) {
-                    profile.full = false;
-                } else {
-                    profile.full = true;
-                }
-            })
-            newProfiles = newProfiles.sort((a, b) => a.full === b.full ? 0 : a.full ? -1 : 1);
-            setProfileData(newProfiles || []);
-            let retunedIndex = newProfiles.findIndex((profile) => profile.id == id);
-            return { index: retunedIndex, profile: newProfiles[retunedIndex] };
+        try {
+            const profiles = await getMyProfiles();
+            const decrypted = await decryptProfiles(profiles);
+            if (decrypted) {
+                let newProfiles = decrypted;
+                newProfiles.forEach((profile) => {
+                    if (isMissing(profile, [...required.current])) {
+                        profile.full = false;
+                    } else {
+                        profile.full = true;
+                    }
+                })
+                newProfiles = newProfiles.sort((a, b) => a.full === b.full ? 0 : a.full ? -1 : 1);
+                setProfileData(newProfiles || []);
+                let retunedIndex = newProfiles.findIndex((profile) => profile.id == id);
+                return { index: retunedIndex, profile: newProfiles[retunedIndex] };
+            }
+        } catch (error) {
+            if (error instanceof UnauthorisedError) {
+                router.push(`/login?callbackUrl=${pathname}&${searchParams.toString()}`);
+            } else if (error instanceof ResourceNotFoundError) {
+                router.replace("/notFound")
+            } else if (error instanceof ServerError) {
+                router.replace("/Error")
+            }
         }
+
     }
     async function init() {
         const clientId = searchParams.get("client_id");
@@ -87,7 +98,6 @@ export default function OAuth() {
                 await initProfiles();
                 setClient(client);
             } catch (error) {
-
                 if (error instanceof UnauthorisedError) {
                     router.push(`/login?callbackUrl=${pathname}&${searchParams.toString()}`);
                 } else if (error instanceof ResourceNotFoundError) {
@@ -134,42 +144,6 @@ export default function OAuth() {
         link.click();
     }
 
-    const fieldToRequest = (): string[] => {
-        let out: string[] = [];
-        if (client) {
-            const fields = Object.keys(client?.scopes);
-            fields.forEach((field) => {
-                if (field == "username") {
-                    out.push("login");
-                } else if (field == "date_of_birth") {
-                    out.push("dob");
-                } else if (field == "photo") {
-                    out.push("picture");
-                } else if (field == "address") {
-                    out.push("location");
-                } else {
-                    out.push(field);
-                }
-            })
-        }
-        return out;
-    }
-
-    const selectRandom = async (id: string) => {
-        const result = await initProfiles(id);
-        if (result) {
-            setProfileIndex(result.index);
-            setSelectedProfile(result.profile);
-            forceUpdate();
-            closeRandom();
-            return;
-        }
-        notifications.show({
-            title: "Something went wrong!",
-            message: "Try again in a few minutes...",
-            color: "red"
-        })
-    }
 
     const SelectNew = async (id: string) => {
         const result = await initProfiles(id);
@@ -188,31 +162,30 @@ export default function OAuth() {
     }
 
     const SelectEdited = async (id: string) => {
-        const result = await initProfiles(id);
-        if (result) {
-            setProfileIndex(result.index);
-            setSelectedProfile(result.profile);
-            closeEdit();
-            forceUpdate();
-            return;
+        try {
+            const result = await initProfiles(id);
+            if (result) {
+                setProfileIndex(result.index);
+                setSelectedProfile(result.profile);
+                closeEdit();
+            }
+        } catch (err) {
+
+            notifications.show({
+                title: "Something went wrong!",
+                message: "Try again in a few minutes...",
+                color: "red"
+            })
+
         }
-        notifications.show({
-            title: "Something went wrong!",
-            message: "Try again in a few minutes...",
-            color: "red"
-        })
+
+
     }
 
     if (isLoading) return <LoadingOverlay />
 
     return (
         <>
-            {/* <BluredModal
-                opened={randomSeen}
-                onClose={closeRandom}
-                children={<RandomProfile fields={fieldToRequest()} onSelect={selectRandom} />}
-                title="Random profile"
-            /> */}
             <BluredModal
                 opened={newSeen}
                 onClose={closeNew}
@@ -223,7 +196,10 @@ export default function OAuth() {
             <BluredModal
                 opened={editSeen}
                 onClose={closeEdit}
-                children={<ProfileForm submitLabel="Save and Select" id={selectedToEdit!} required={required.current}
+                children={<ProfileForm
+                    submitLabel="Save and Select"
+                    id={selectedToEdit!}
+                    required={required.current}
                     onSelect={SelectEdited} />}
                 title="Edit profile"
             />

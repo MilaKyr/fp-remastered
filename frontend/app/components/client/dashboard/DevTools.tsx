@@ -1,18 +1,23 @@
 'use client'
 
-import { Stack, Overlay, Tabs, Text, } from "@mantine/core"
+import React from "react"
+import { Stack, Overlay, Tabs, } from "@mantine/core"
 import { VerificationStatus } from "@/app/business/types"
 import { IntrospectTabs } from "../IntrospectTabs"
 import { RevokeTabs } from "../RevokeTabs"
-import React from "react"
-import { UseFormReturnType } from "@mantine/form"
+import { isNotEmpty, useForm, UseFormReturnType } from "@mantine/form"
+import { ClientContext } from "@/app/contexts"
+
+
 
 export function DevTools(props: {
-    onCheck: () => void,
-    form: UseFormReturnType<{token: string; token_type: string}>,
+    authMethod: string,
+    onCheck: (response: string) => void,
+    secret: string | undefined,
     verificationStatus: VerificationStatus,
     children: React.ReactElement
 }) {
+    
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
     const [controlsRefs, setControlsRefs] = React.useState<Record<string, HTMLButtonElement | null>>({});
     const [value, setValue] = React.useState<string | null>('introspect');
@@ -22,14 +27,14 @@ export function DevTools(props: {
         setControlsRefs(controlsRefs);
     };
 
-
+    
 
     return (
         <Stack>
             {
                 props.verificationStatus !== "Verified" &&
                 <Overlay
-                blur={3}
+                    blur={3}
                     radius={15} p={15} color="#4442427e" backgroundOpacity={0.3}
                     children={props.children}
                 >
@@ -56,12 +61,13 @@ export function DevTools(props: {
                     </Tabs.List>
 
                     <Tabs.Panel value="introspect">
-                        <IntrospectTabs 
-                        form={props.form}
-                        onCheck={props.onCheck} />
+                        <IntrospectTabs
+                            secret={props.secret}
+                            authMethod={props.authMethod}
+                            onCheck={props.onCheck} />
                     </Tabs.Panel>
                     <Tabs.Panel value="revoke">
-                        <RevokeTabs />
+                        <RevokeTabs secret={props.secret}  authMethod={props.authMethod} onCheck={props.onCheck}/>
 
                     </Tabs.Panel>
 

@@ -17,7 +17,7 @@ import { getClientData } from "../requests";
 export default function ClientDashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [opened] = useDisclosure();
-  const [client, setClient] = React.useState<Client | null>(null);
+  const [client, setClient] = React.useState<Client | undefined>();
   const [isLoading, setLoading] = React.useState<boolean>(false);
 
   React.useEffect(() => {
@@ -51,7 +51,7 @@ export default function ClientDashboardLayout({ children }: { children: React.Re
   if (isLoading) return (<section><LoadingOverlay /></section>)
     return (
       <section>
-        <ClientContext.Provider value={client}>
+        <ClientContext.Provider value={client || null}>
           <AppShell
             padding="md"
             header={{ height: 85 }}
@@ -62,7 +62,7 @@ export default function ClientDashboardLayout({ children }: { children: React.Re
             }}
           >
             <Header />
-            <Navbar onLogout={logoutClient} />
+            <Navbar client={client} onLogout={logoutClient} />
             <AppShell.Main>
                 <ScrollArea>
                   {children}

@@ -4,14 +4,16 @@ import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator
 import { CodeHighlight } from "@mantine/code-highlight";
 import { pythonCode, rustCode, jsCode, curlCode } from "../../business/dashboard/codeExamples";
 import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "./DevIcons";
-import { useForm, UseFormReturnType } from "@mantine/form";
+import { isNotEmpty, useForm, UseFormReturnType } from "@mantine/form";
 import { ClientContext } from "@/app/contexts";
+import * as jose from 'jose'
 
 
-export const IntrospectTabs = (props: {
-    onCheck: () => void,
-    form: UseFormReturnType<{token: string; token_type: string}>
-}) => {
+export function IntrospectTabs(props: {
+    secret: string | undefined
+    authMethod: string,
+    onCheck: (values: string) => void,
+}) {
     const me = React.useContext(ClientContext);
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
     const [controlsRefs, setControlsRefs] = React.useState<Record<string, HTMLButtonElement | null>>({});
@@ -23,34 +25,126 @@ export const IntrospectTabs = (props: {
     };
 
 
-   
+    const onIntrospect = async () => {
+        form.validate();
+        if(form.errors !== undefined) {
+            return;
+        };
+        const values = form.getValues();
+        if (me &&  props.secret) {
+            if (props.authMethod === "Secret Basic") {
+
+                const auth = Buffer.from(`${me.id}:${props.secret}`, 'binary').toString('base64');
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/introspect`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Basic ${auth}`,
+                        },
+                        body: JSON.stringify({
+                            token: values.token,
+                            token_type: values.token_type,
+                        }),
+                    }
+                );
+                let response = await req.json();
+                props.onCheck(JSON.stringify(response, null, 2));
+            } else if (props.authMethod === "Secret POST") {
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/introspect`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            token: values.token,
+                            token_type: values.token_type,
+                            client_id: me.id,
+                            client_secret: props.secret
+                        }),
+                    }
+                );
+
+                let response = await req.json();
+                props.onCheck(JSON.stringify(response, null, 2));
+            } else if (props.authMethod === "Secret JWT") {
+                const jwt = await new jose.SignJWT({ 'jti': (Math.random() + 1).toString(36).substring(7) })
+                    .setProtectedHeader({ alg: 'HS256' })
+                    .setIssuer(me.id)
+                    .setAudience(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token`)
+                    .setExpirationTime('2h')
+                    .setSubject(me.id)
+                    .sign(new TextEncoder().encode(props.secret))
+
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/introspect`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            token: values.token,
+                            token_type: values.token_type,
+                            client_assertion: jwt,
+                            client_id: me.id,
+                            client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+                        }),
+                    }
+                );
+                let response = await req.json();
+                props.onCheck(JSON.stringify(response, null, 2));
+            }
+        }
+
+    }
+
+    const form = useForm({
+            mode: "controlled",
+            onSubmitPreventDefault: 'always',
+            initialValues: {
+                token: '',
+                token_type: '',
+            },
+            validate: {
+                token: isNotEmpty("Cannot be empty")
+            }
+        });
 
     return (
+
         <Stack>
-
             <Title order={2}>Introspect your token</Title>
-            <form >
-            <Group align="flex-end">
+            {props.authMethod !== "Private JWT" && (
+                <>
+                <form onSubmit={form.onSubmit(onIntrospect)}>
+                    <Group align="flex-start">
 
-                <TextInput
-                    label="Token"
-                    key={props.form.key('token')}
-                    {...props.form.getInputProps('token')}
-                    placeholder="Your token goes here..."
-                />
-                <Select
-                    label="Type"
-                    defaultValue={"Access"}
-                    key={props.form.key('token_type')}
-                    {...props.form.getInputProps('token_type')}
-                    data={["Access", "Refresh"]} />
-                <Button onClick={props.onCheck} >Check</Button>
-            </Group>
-            </form>
+                        <TextInput
+                            label="Token"
+                            key={form.key('token')}
+                            {...form.getInputProps('token')}
+                            placeholder="Your token goes here..."
+                        />
+                        <Group align="flex-end">
 
-            <Stack >
-                <Title order={5}> Or copy the code below...</Title>
+                            <Select
+                                label="Type"
+                                defaultValue={"Access"}
+                                key={form.key('token_type')}
+                                {...form.getInputProps('token_type')}
+                                data={["Access", "Refresh"]} />
 
+                            <Button type={"submit"} >Check</Button>
+
+                        </Group>
+
+                    </Group>
+                    </form>
+
+
+                    <Title order={5}> Or copy the code below...</Title> </>)}
+            <Stack>
                 <Tabs variant="none" value={value} onChange={setValue}>
                     <Tabs.List ref={setRootRef} style={{
                         marginBottom: "var(--mantine-spacing-md)",
@@ -114,25 +208,25 @@ export const IntrospectTabs = (props: {
 
                     <Tabs.Panel value="1">
                         <CodeHighlight
-                            code={curlCode("/introspect", me!.credentials.authMethod)}
+                            code={curlCode("/introspect", props.authMethod)}
                             language="shellscript"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="2">
                         <CodeHighlight
-                            code={jsCode("/introspect", me!.credentials.authMethod)}
+                            code={jsCode("/introspect", props.authMethod)}
                             language="javascript"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="3">
                         <CodeHighlight
-                            code={pythonCode("/introspect", me!.credentials.authMethod)}
+                            code={pythonCode("/introspect", props.authMethod)}
                             language="python"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="4">
                         <CodeHighlight
-                            code={rustCode("/introspect", me!.credentials.authMethod)}
+                            code={rustCode("/introspect", props.authMethod)}
                             language="rust"
                             radius="md" />
                     </Tabs.Panel>
