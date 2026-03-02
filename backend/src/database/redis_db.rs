@@ -175,12 +175,12 @@ impl SSODb {
         auth_code: &String,
     ) -> Result<(), DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let options = HashFieldExpirationOptions::default();
-        options.set_expiration(SetExpiry::EX(60 * 60 * 24 * 60)); // 60 days
-        conn.hset_ex(
-            USED_AUTH_CODES,
-            &options,
-            &[(auth_code.to_string(), client_id.to_string())],
+        let key = format!("{}:{}",USED_AUTH_CODES, auth_code.to_string());
+        let options = SetOptions::default().with_expiration(SetExpiry::EX(60 * 60 * 24 * 60));
+        conn.set_options(
+            key,
+            client_id.to_string(),
+            options,
         )
         .await
         .map_err(|err| DatabaseError::RedisError(err))
@@ -188,7 +188,8 @@ impl SSODb {
 
     pub async fn used_auth_code(&self, auth_code: &String) -> Result<bool, DatabaseError> {
         let mut conn = self.new_connection().await?;
-        conn.hexists(USED_AUTH_CODES, &auth_code)
+        let key = format!("{}:{}",USED_AUTH_CODES, auth_code.to_string());
+        conn.exists(key)
             .await
             .map_err(|err| DatabaseError::RedisError(err))
     }
