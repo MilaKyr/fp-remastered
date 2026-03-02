@@ -176,10 +176,12 @@ pub async fn get_token(
                 .validate_code(&client.id, code)
                 .await
                 .map_err(|_| TokenError::InvalidGrant)?;
+            println!("{consent_id:?}");
             let response = data
                 .get_tokens(&client, &consent_id)
                 .await
                 .map_err(|_| TokenError::ServerError)?;
+            println!("{response:?}");
             data.delete_after_token(&client, code.to_string())
                 .await
                 .map_err(|_| TokenError::ServerError)?;
