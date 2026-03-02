@@ -21,7 +21,7 @@ use time::OffsetDateTime;
 use totp_rs::{Algorithm, Secret, TOTP};
 use url::Url;
 use uuid::Uuid;
-use crate::data_models::business::{AboutClient, AuthSettings, ClientCredentials, ClientEmail, ClientLogin, NewClient, OIDCAuthMethod, UpdateEmail, VerificationStatus};
+use crate::data_models::business::{AboutClient, AuthSettings, ClientCredentials, ClientEmail, ClientLogin, NewClient, UpdateEmail, VerificationStatus};
 use crate::smtp::SMTP;
 use crate::utils::{find_modified_scope, find_new, find_new_scope};
 
