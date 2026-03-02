@@ -877,10 +877,11 @@ impl AppState {
             Ok(_) => Err(StateError::AlreadyExists),
             Err(DatabaseError::NotFound(_)) => {
                 let code = Crypto::generate_token(20);
-                self.db.save_login_code(&client.contact_email, &code).await?;
+                let hash = Crypto::hash_password(&code.as_bytes())?;
+                self.db.save_login_code(&client.contact_email, &hash).await?;
                 let registration = serde_json::to_string(&client)?;
                 SMTP::business_welcome(&client.contact_email, &client.name, &code).await?;
-                self.db.save_temporary_registration(&code, registration).await?;
+                self.db.save_temporary_registration(&client.contact_email, registration).await?;
                 Ok(())
             },
             Err(e) => Err(StateError::from(e)),
@@ -890,7 +891,7 @@ impl AppState {
     pub async fn register_client(&self, client: ClientLogin) -> Result<Uuid, StateError> {
         let saved_code = self.db.get_login_code(&client.email).await?;
         Crypto::verify_password(&saved_code, client.code.as_bytes())?;
-        let id = self.db.register_client(&saved_code).await?;
+        let id = self.db.register_client(&client.email).await?;
         Ok(id)
     }
 
