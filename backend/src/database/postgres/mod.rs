@@ -679,10 +679,13 @@ impl SQLDb {
     }
 
     pub async fn delete_all_profiles_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
-        let _ = profile::Entity::delete_many()
+        let profiles = profile::Entity::find()
             .filter(profile::Column::UserId.eq(user_id.clone()))
-            .exec(&self.conn)
+            .all(&self.conn)
             .await?;
+        for profile in profiles {
+            profile.cascade_delete(&self.conn).await?;
+        }
         Ok(())
     }
 
@@ -1400,7 +1403,7 @@ impl SQLDb {
         relying_party::Entity::find_by_id(client_id.clone())
             .left_join(verification_status::Entity)
             .select_only()
-            .columns([relying_party::Column::Secret, relying_party::Column::AuthMethod, 
+            .columns([relying_party::Column::Secret, relying_party::Column::AuthMethod,
                 relying_party::Column::PublicKey])
             .column(verification_status::Column::Name)
             .into_partial_model::<ClientCredentials>()

@@ -33,7 +33,7 @@ export function ChooseProfile(props: {
                 </Stack>
             ) : (
 
-                <Spoiler maxHeight={265} showLabel="Show more" hideLabel="Hide">
+                <Spoiler maxHeight={300} showLabel="Show more" hideLabel="Hide">
                     <SimpleGrid cols={{ base: 1, xs: 1, sm: 2, lg: 2, xl: 3 }}>
                         {props.profiles && props.profiles.map((profile, index) => (
                             <ProfilePreview

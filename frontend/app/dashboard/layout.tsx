@@ -111,7 +111,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         const decrypted = await decryptDashboardUser(user);
         if (decrypted) {
           setUser(decrypted);
-          if (searchParams.get("onboarding") !== undefined) {
+          if (searchParams.get("onboarding") !== null) {
             open();
           }
         }

@@ -481,10 +481,10 @@ impl AppState {
     }
 
     pub async fn get_user_name(&self, user: &User) -> Result<String, StateError> {
-        if user.name.is_some() {
+        if user.name.is_some() && user.name != Some("".to_string()) {
             return Ok(user.name.clone().unwrap());
         }
-        if user.username.is_some() {
+        if user.username.is_some() && user.name != Some("".to_string()) {
             return Ok(user.username.clone().unwrap());
         }
         let user_email = user.email.clone();

@@ -70,6 +70,10 @@ app.get('/api/data', (req, res) => {
 
 app.get("/redirect", async (req, res) => {
   // Extract the code from the query parameters
+  if (req.query.error) {
+    const redirectUrl = `${process.env.FRONTEND_URL}/${req.query}`;
+      return res.redirect(redirectUrl);
+  }
   const code = req.query.code;
   const body = JSON.stringify({
       code: req.query.code,
