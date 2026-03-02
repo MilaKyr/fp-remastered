@@ -3,6 +3,7 @@ use url::Url;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use entity::sea_orm_active_enums::OidcAuthMethod;
+use crate::database::postgres::partial_models::ClientCredentials as DbClientCredentials;
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ClientEmail {
@@ -36,13 +37,13 @@ impl From<&entity::sea_orm_active_enums::VerificationStatus> for VerificationSta
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub enum OIDCAuthMethod {
-    #[serde(rename(serialize = "Secret Basic"))]
+    #[serde(rename(serialize = "Secret Basic"), alias="Secret Basic")]
     SecretBasic,
-    #[serde(rename(serialize = "Secret POST"))]
+    #[serde(rename(serialize = "Secret POST"), alias="Secret POST")]
     SecretPost,
-    #[serde(rename(serialize = "Secret JWT"))]
+    #[serde(rename(serialize = "Secret JWT"), alias="Secret JWT")]
     SecretJwt,
-    #[serde(rename(serialize = "Private JWT"))]
+    #[serde(rename(serialize = "Private JWT"), alias="Private JWT")]
     PrivateJwt,
 }
 
@@ -70,21 +71,30 @@ impl From<&OIDCAuthMethod> for OidcAuthMethod {
 }
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ClientCredentials {
+    pub key: Option<String>,
     pub secret: Option<String>,
-    pub id: Uuid,
     #[serde(rename(serialize = "authMethod"))]
     pub auth_method: OIDCAuthMethod,
+    #[serde(rename(serialize = "verificationStatus"))]
+    pub verification_status: VerificationStatus,
+}
+
+impl From<DbClientCredentials> for ClientCredentials {
+    fn from(value: DbClientCredentials) -> Self {
+        Self {
+            verification_status: VerificationStatus::from(&value.verification_status.name),
+            secret: value.secret.clone(),
+            key: value.public_key.clone(),
+            auth_method: OIDCAuthMethod::from(&value.auth_method),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct AboutClient {
+    pub id: Uuid,
     pub logo: String,
     pub name: String,
-    pub email: String,
-    pub key: String,
-    #[serde(rename(serialize = "verificationStatus"))]
-    pub verification_status: VerificationStatus,
-    pub credentials: ClientCredentials,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

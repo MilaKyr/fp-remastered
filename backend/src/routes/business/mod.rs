@@ -65,6 +65,16 @@ pub async fn update_auth(
     Ok(Json("success"))
 }
 
+#[get("/settings/auth")]
+pub async fn get_auth_info(
+    client: Option<Identity>,
+    state: Data<AppState>
+) -> Result<impl Responder, ApiError> {
+    let client_id = verify_client(&client, &state).await?;
+    let info = state.get_client_auth_info(&client_id).await?;
+    Ok(Json(info))
+}
+
 #[patch("/contact")]
 pub async fn update_email(
     payload: Json<UpdateEmail>,
@@ -74,6 +84,16 @@ pub async fn update_email(
     let client_id = verify_client(&client, &state).await?;
     state.update_contact_email(&client_id, payload.into_inner()).await?;
     Ok(Json("success"))
+}
+
+#[get("/contact")]
+pub async fn get_email(
+    client: Option<Identity>,
+    state: Data<AppState>
+) -> Result<impl Responder, ApiError> {
+    let client_id = verify_client(&client, &state).await?;
+    let email = state.get_client_email(&client_id).await?;
+    Ok(Json(email))
 }
 
 #[post("/files")]

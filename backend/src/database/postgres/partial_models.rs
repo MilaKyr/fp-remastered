@@ -134,5 +134,6 @@ pub struct ClientCredentials {
     pub verification_status: VerificationStatusPartial,
     pub contact_email: String,
     pub secret: Option<String>,
-    pub auth_method: OidcAuthMethod
+    pub auth_method: OidcAuthMethod,
+    pub public_key: Option<String>,
 }

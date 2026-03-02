@@ -99,7 +99,7 @@ impl ConsentScope {
 pub enum ScopeType {
     #[serde(alias = "open_id", rename(serialize = "open_id"))]
     OpenId,
-    #[serde(alias = "auth_time", rename(serialize = "open_id"))]
+    #[serde(alias = "auth_time", rename(serialize = "auth_time"))]
     AuthTime,
     #[serde(untagged)]
     Profile(ClaimName),

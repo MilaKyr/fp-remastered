@@ -12,8 +12,7 @@ use entity::*;
 use itertools::Itertools;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, Condition, DatabaseConnection, EntityTrait,
-    JoinType, ModelTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait,
-    TransactionTrait,
+    ModelTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
 };
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
@@ -358,11 +357,11 @@ impl SQLDb {
             .into_model::<ScopeQueryResult>()
             .all(&self.conn)
             .await?;
-        let mut scopes = vec![];
+        let mut registered_scopes = vec![];
         for res in scopes_res.into_iter() {
-            scopes.push(RegisteredScope::from(res))
+            registered_scopes.push(RegisteredScope::from(res))
         }
-        Ok(scopes)
+        Ok(registered_scopes)
     }
 
     pub async fn get_granted_scopes(
@@ -1306,14 +1305,16 @@ impl SQLDb {
         &self,
         token: &String,
     ) -> Result<Vec<sea_orm_active_enums::ScopeType>, DatabaseError> {
-        issued_token_claim::Entity::find()
-            .left_join(issued_token::Entity)
-            .left_join(shared_profile_claims::Entity)
-            .join(
-                JoinType::LeftJoin,
-                shared_profile_claims::Relation::Scope.def(),
-            )
+        let issued_token_model = issued_token::Entity::find()
             .filter(issued_token::Column::Token.eq(token.clone()))
+            .one(&self.conn)
+            .await?.ok_or(DatabaseError::NotFound("Issued token".to_string()))?;
+        shared_profile_claims::Entity::find()
+            .left_join(scope::Entity)
+            .left_join(consent_status::Entity)
+            .filter(Condition::all()
+                .add(shared_profile_claims::Column::ConsentId.eq(issued_token_model.consent_id.clone()))
+                .add(consent_status::Column::Name.eq(sea_orm_active_enums::ConsentStatus::Accepted)))
             .select_only()
             .column(scope::Column::Name)
             .into_tuple::<sea_orm_active_enums::ScopeType>()
@@ -1399,7 +1400,8 @@ impl SQLDb {
         relying_party::Entity::find_by_id(client_id.clone())
             .left_join(verification_status::Entity)
             .select_only()
-            .columns([relying_party::Column::Secret, relying_party::Column::AuthMethod])
+            .columns([relying_party::Column::Secret, relying_party::Column::AuthMethod, 
+                relying_party::Column::PublicKey])
             .column(verification_status::Column::Name)
             .into_partial_model::<ClientCredentials>()
             .one(&self.conn).await?

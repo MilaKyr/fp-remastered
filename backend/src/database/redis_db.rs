@@ -3,7 +3,7 @@ use crate::data_models::{KeyType, ScopeType};
 use crate::errors::{DatabaseError, JwtError};
 use jwk_kit::jwk::Jwks;
 use redis::aio::MultiplexedConnection;
-use redis::{AsyncCommands, ExistenceCheck, HashFieldExpirationOptions, SetExpiry, SetOptions};
+use redis::{AsyncCommands, ExistenceCheck, SetExpiry, SetOptions};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use uuid::Uuid;

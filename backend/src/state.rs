@@ -800,20 +800,21 @@ impl AppState {
 
     pub async fn about_client(&self, client_id: &Uuid) -> Result<AboutClient, StateError> {
          let client = self.db.get_client(client_id).await.map_err(StateError::from)?;
-        let credentials = self.db.get_client_credentials(client_id).await?;
         Ok(AboutClient {
             logo: client.logo.clone(),
             name: client.name.clone(),
-            key: client.key.clone(),
-            email: credentials.contact_email.clone(),
-            verification_status: VerificationStatus::from(&credentials.verification_status.name),
-            credentials: ClientCredentials {
-                secret: credentials.secret.clone(),
-                id: client.id.clone(),
-                auth_method: OIDCAuthMethod::from(&credentials.auth_method),
-            },
+            id: client_id.clone(),
         })
+    }
 
+    pub async fn get_client_auth_info(&self, client_id: &Uuid) -> Result<ClientCredentials, StateError> {
+        let credentials = self.db.get_client_credentials(client_id).await?;
+        Ok(ClientCredentials::from(credentials))
+    }
+
+    pub async fn get_client_email(&self, client_id: &Uuid) -> Result<String, StateError> {
+        let credentials = self.db.get_client_credentials(client_id).await?;
+        Ok(credentials.contact_email.clone())
     }
 
     pub async fn registered_scopes(&self, client_id: &Uuid) -> Result<Vec<RegisteredScope>, StateError> {
@@ -860,6 +861,7 @@ impl AppState {
         let redirects: Vec<_> = redirects.into_iter().map(|v| v.to_string()).collect();
         let new_redirects = find_new(&redirects, &saved_redirects);
         let delete_redirects = find_new(&saved_redirects, &redirects);
+        println!("{new_redirects:?}, {delete_redirects:?}");
         self.db.update_redirects(client_id, new_redirects, delete_redirects).await.map_err(StateError::from)
     }
 
