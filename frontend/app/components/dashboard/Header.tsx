@@ -2,10 +2,8 @@ import { AppShell, Burger, Group } from "@mantine/core";
 import { NooneLogo, NooneLogoMini } from "../Logo";
 import { ThemeColorIcon } from "../buttons/ThemeColorIcon";
 import Link from "next/link";
-import { useViewportSize } from "@mantine/hooks";
 
 const Header = (props: {opened: boolean, toggle: () => void}) => {
-   const { height, width } = useViewportSize();
   return (
     <AppShell.Header
       px={{xs: 10, sm: 30, md: 128, lg: 128, xl: 128}}
@@ -13,10 +11,6 @@ const Header = (props: {opened: boolean, toggle: () => void}) => {
       <Group align="center" justify="space-between" role="banner" visibleFrom="sm">
         <Link aria-label="Go to main page" href={"/"} >
           <NooneLogo aria-label="Noone.click logo"  />
-        </Link>
-        <Link aria-label="Go to main page" href={"/"} >
-          <NooneLogo aria-label="Noone.click logo" visibleFrom="sm" />
-          <NooneLogoMini aria-label="Noone.click logo" hiddenFrom="sm" size={56} />
         </Link>
         <ThemeColorIcon />
       </Group>

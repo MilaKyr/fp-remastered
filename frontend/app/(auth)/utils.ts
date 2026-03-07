@@ -1,7 +1,14 @@
 import wretch from "wretch";
-import { ApiProfile, UploadProfile } from "@/app/components/profiles/types";
+import { ApiGdprProfile, ApiProfile, UploadProfile } from "@/app/components/profiles/types";
 import { DashboardUser, ClientInfo } from "@/app/components/dashboard/types";
 import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
+import { ApiGdprConsent, ConsentAPI, ConsentDetailAPI } from "../components/consent/types";
+
+export interface GdprData {
+  profiles: ApiGdprProfile[],
+  consents: ApiGdprConsent[]
+
+}
 
 export interface ClaimStructure {
   id: number,
@@ -9,11 +16,6 @@ export interface ClaimStructure {
   optional: boolean
 }
 
-export interface SharedClaimStructure {
-  id: number,
-  value: string,
-  optional: boolean
-}
 
 export interface ScopeIDs {
   photo: number,
@@ -58,59 +60,6 @@ export interface Client {
   }
 }
 
-export interface Rp {
-  id: string;
-  name: string;
-  logo: string;
-}
-
-export interface ConsentAPI {
-  id: string;
-  status: string;
-  rp: Rp;
-  createdAt: number;
-  expiresAt: number;
-  sharedProfileId: string;
-  original_profile_id?: string;
-}
-
-export interface SharedProfileAddress {
-  country?: string;
-  city?: string;
-  street?: string;
-  street_number?: string;
-}
-
-export interface SharedProfileAddressClaim {
-  id: number,
-  optional: boolean,
-  value: SharedProfileAddress
-}
-
-export interface SharedProfileAPI {
-  title: SharedClaimStructure,
-  name: SharedClaimStructure,
-  photo: SharedClaimStructure,
-  gender: SharedClaimStructure,
-  occupation: SharedClaimStructure,
-  company: SharedClaimStructure,
-  surname: SharedClaimStructure,
-  email: SharedClaimStructure,
-  username: SharedClaimStructure,
-  date_of_birth: SharedClaimStructure,
-  address: SharedProfileAddressClaim,
-  phone: SharedClaimStructure
-}
-
-export interface ConsentDetailAPI {
-  id: string;
-  status: string;
-  rp: Rp;
-  createdAt: number;
-  expiresAt: number;
-  accessHistory: { date: string; count: number }[];
-  originalProfile: SharedProfileAPI;
-}
 
 export interface LoginAttempt {
   date: string,
@@ -263,6 +212,49 @@ export async function disableOtp() {
 
 export async function enabledOtp(): Promise<{ on: boolean }> {
   return api.get('/api/user/otp/enabled')
+    .notFound((err) => {
+      throw new ResourceNotFoundError(err.message);
+    })
+    .badRequest((err) => {
+      throw new ServerError(err.message);
+    })
+    .internalError((err) => {
+      throw new ServerError(err.message);
+    })
+    .json()
+}
+
+
+export async function requesAlltData(): Promise<GdprData> {
+  return api.get(`/api/user/gdpr/all`)
+    .notFound((err) => {
+      throw new ResourceNotFoundError(err.message);
+    })
+    .badRequest((err) => {
+      throw new ServerError(err.message);
+    })
+    .internalError((err) => {
+      throw new ServerError(err.message);
+    })
+    .json()
+}
+
+export async function requestProfiles(): Promise<ApiGdprProfile[]> {
+  return api.get(`/api/user/gdpr/profiles`)
+    .notFound((err) => {
+      throw new ResourceNotFoundError(err.message);
+    })
+    .badRequest((err) => {
+      throw new ServerError(err.message);
+    })
+    .internalError((err) => {
+      throw new ServerError(err.message);
+    })
+    .json()
+}
+
+export async function requestConsents(): Promise<ApiGdprConsent[]> {
+  return api.get(`/api/user/gdpr/consents`)
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })

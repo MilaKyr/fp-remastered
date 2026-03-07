@@ -9,7 +9,8 @@ import {
 } from "@mantine/core";
 import { IconBan, IconCheck, IconChevronDown, IconChevronUp, IconSelector, IconX } from "@tabler/icons-react";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
-import { ConsentAPI, getConsents, revokeConsent } from "@/app/(auth)/utils";
+import { getConsents, revokeConsent } from "@/app/(auth)/utils";
+import { ConsentAPI } from '@/app/components/consent/types';
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -176,10 +177,55 @@ export default function ConsentsTable() {
     )
     )
 
+    const rowsVertical = sortedData.map((consent) => (
+        <>
+            <Table.Tr key={`${consent.id}-company`}>
+                <Table.Th>Company</Table.Th>
+                <Table.Td>
+                    <UnstyledButton component={Link} href={`/dashboard/consent/${consent.id}`}>
+                        <Group><Avatar
+                            alt="Copmany logo"
+                            name={consent.rp.name}
+                            src={base64Image(consent.rp.logo)} />
+                            <Text>{consent.rp.name}</Text>
+                        </Group>
+                    </UnstyledButton>
+                </Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-date`}>
+                <Table.Th>Date</Table.Th>
+                <Table.Td>{new Date(consent.createdAt).toLocaleDateString()}</Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-status`}>
+                <Table.Th>Status</Table.Th>
+                <Table.Td>
+                    <Group gap={3}>{consent.status == 'Accepted' ? <IconCheck size={18} color={"green"} aria-label="Icon accepted" /> :
+                        consent.status == 'Denied' ? <IconBan aria-label="Icon banned" size={18} color={"red"} /> : <IconX aria-label="Icon close" size={18} color={"red"} />}<Text size={'sm'}>{consent.status}</Text></Group>
+                </Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-expires`}>
+                <Table.Th>Expiries in</Table.Th>
+                <Table.Td>{
+                    consent.expiresAt && consent.status == 'Accepted' ? dayjs(consent.expiresAt).from(dayjs()) : ''}
+                </Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-action`}>
+                <Table.Td>
+                    <Button component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View </Button>
+                </Table.Td>
+            </Table.Tr>
+        </>
+    )
+    )
+
     if (isLoading) return <LoadingOverlay />
     return consents && consents.length > 0 ? (
         <>
-            <Table verticalSpacing="xs" miw={700} variant="vertical" layout="fixed">
+            <Table verticalSpacing="xs" miw={700} layout="fixed" visibleFrom="sm">
                 <Table.Thead>
                     <Table.Tr>
                         <Th
@@ -214,7 +260,16 @@ export default function ConsentsTable() {
                     {rows}
                 </Table.Tbody>
             </Table>
+
+            <Table variant="vertical" layout="fixed" withTableBorder verticalSpacing="xs" hiddenFrom="sm">
+                <Table.Tbody>
+                    {rowsVertical}
+                </Table.Tbody>
+            </Table>
+
         </>
+
+
     ) : (
         <Stack justify="center" align="center" my={25}>
             <Title order={5} c="dimmed">You have not given any consents yet...</Title>

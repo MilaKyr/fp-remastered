@@ -138,7 +138,47 @@ const PasswordTab = () => {
             </Alert>
             <form onSubmit={form.onSubmit(submit)}>
                 
-                <Stack gap={5} w={'50%'}>
+                <Stack hiddenFrom="sm">
+                    <PasswordInput required label="Current password"
+                        visibilityToggleButtonProps={{
+                            'aria-label': 'Toggle password visibility',
+
+                        }}
+                        visibilityToggleIcon={VisibilityToggleIcon}
+                        mt="md"
+                        key={form.key('current')}
+                        {...form.getInputProps('current')} />
+                    <PasswordInput required label="New password"
+                        description={<Text c={dimmed} size="xs">Minimum 16 characters</Text>}
+                        mt="md"
+                        onMouseLeave={() => estimatePassStrength()}
+                        key={form.key('new')}
+                        {...form.getInputProps('new')}
+                        visibilityToggleButtonProps={{
+                            'aria-label': 'Toggle password visibility',
+                        }}
+                        visibilityToggleIcon={VisibilityToggleIcon}
+                        />
+
+                    <PasswordStrength passwordStrength={passStrength} />
+                    <PasswordInput 
+                        visibilityToggleButtonProps={{
+                            'aria-label': 'Toggle password visibility',
+
+                        }}
+                        visibilityToggleIcon={VisibilityToggleIcon}
+                        required label="Repeat password" mt="md"
+                        key={form.key('repeated')}
+                        {...form.getInputProps('repeated')} />
+                    <Space h="sm" />
+
+
+                    <PasswordPwnd password={form.values.new} />
+                    <Group justify="flex-end" align='center' pt={12}>
+                        <Button type="submit">Save</Button></Group>
+
+                </Stack>
+                <Stack gap={5} w={'50%'} visibleFrom="sm" >
                     <PasswordInput required label="Current password"
                         visibilityToggleButtonProps={{
                             'aria-label': 'Toggle password visibility',

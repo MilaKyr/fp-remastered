@@ -13,15 +13,17 @@ import {
     ActionIcon,
     UnstyledButton,
     useComputedColorScheme,
+    ScrollArea,
 } from "@mantine/core";
 import { IconArrowLeft, IconClock, IconInfoCircle, IconPencil, IconSignature, IconX } from "@tabler/icons-react";
 import { useParams, useRouter } from "next/navigation";
 import { DatePicker } from '@mantine/dates';
-import { AreaChart } from '@mantine/charts';
+import { AreaChart, BubbleChart } from '@mantine/charts';
 import InfoIcon from "@/app/components/InfoIcon";
 import { useForm } from "@mantine/form";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
-import { Client, ConsentDetailAPI, getClient, getConsent, updateExpiration } from "@/app/(auth)/utils";
+import { Client, getClient, getConsent, updateExpiration } from "@/app/(auth)/utils";
+import { ConsentDetailAPI } from "@/app/components/consent/types";
 import { decryptSharedProfile } from "@/app/actions/crypto";
 import { ShowPrevData } from "@/app/components/consent/ShowData";
 import Link from "next/link";
@@ -99,7 +101,7 @@ export default function ConsentPage() {
             <Group justify="space-between" align="center">
                 <Button
                     component={Link}
-                    leftSection={<IconArrowLeft aria-label="Left arrow icon"/>}
+                    leftSection={<IconArrowLeft aria-label="Left arrow icon" />}
                     href={{ pathname: '/dashboard/consents' }}
                     variant="subtle"
                 >Back to all consents</Button>
@@ -117,6 +119,7 @@ export default function ConsentPage() {
                 {consent && consent.accessHistory.length > 0 && (<Stack py={24}>
 
                     <AreaChart
+                        visibleFrom="sm"
                         h={300}
                         data={consent.accessHistory}
                         dataKey="date"
@@ -126,6 +129,20 @@ export default function ConsentPage() {
                         series={[
                             { name: "count", color: 'indigo.6' },
                         ]}
+                        curveType="linear"
+                    />
+                    <AreaChart
+                        hiddenFrom="sm"
+                        h={700}
+                        data={consent.accessHistory}
+                        dataKey="date"
+                        xAxisProps={{ angle: -10 }}
+                        fillOpacity={0.48}
+                        withGradient
+                        series={[
+                            { name: "count", color: 'indigo.6' },
+                        ]}
+                        orientation="vertical"
                         curveType="linear"
                     />
                 </Stack>)}
@@ -144,7 +161,7 @@ export default function ConsentPage() {
                                         <Stack gap={6}>
 
                                             <Group gap={10}>
-                                                <IconClock size={16} aria-label="Icon clock"/>
+                                                <IconClock size={16} aria-label="Icon clock" />
                                                 <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                             </Group>
                                             <Group gap={2} w="100%" justify="flex-start" align="flex-start">
@@ -157,7 +174,7 @@ export default function ConsentPage() {
                                                     {...form.getInputProps('expire_at')}
                                                 />
                                                 <ActionIcon aria-label="Close date selection tab" onClick={() => setExpirationDate(!expirationDate)} variant="transparent">
-                                                    <IconX size={16} color="#c9c9c9" aria-label="Icon close"/>
+                                                    <IconX size={16} color="#c9c9c9" aria-label="Icon close" />
                                                 </ActionIcon>
                                             </Group>
                                             <Button type="submit">Save changes</Button>
@@ -166,14 +183,14 @@ export default function ConsentPage() {
                                 ) : consent?.expiresAt && (
                                     <Group gap={0}>
                                         <Group gap={10}>
-                                            <IconClock size={16} aria-label="Icon clock"/>
+                                            <IconClock size={16} aria-label="Icon clock" />
                                             <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                         </Group>
                                         {consent.status === "Accepted" && (
                                             <Group gap={0} justify="flex-start">
                                                 <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>
                                                     <Group gap={3}>
-                                                        <IconPencil color="#228be6" size={16} aria-label="Icon pencil"/>
+                                                        <IconPencil color="#228be6" size={16} aria-label="Icon pencil" />
                                                     </Group>
                                                 </UnstyledButton>
                                             </Group>

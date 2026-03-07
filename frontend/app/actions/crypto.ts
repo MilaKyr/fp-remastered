@@ -1,7 +1,8 @@
 import crypto, { KeyObject } from "crypto";
 import hkdf from "js-crypto-hkdf";
-import { ApiProfile, UploadProfile, FormValues, ScopeIds } from "@/app/components/profiles/types";
-import { ClientClaims, getScopeIds, ScopeIDs, SharedProfileAPI } from "@/app/(auth)/utils";
+import { ApiProfile, UploadProfile, FormValues, ApiGdprProfile } from "@/app/components/profiles/types";
+import { ClientClaims, getScopeIds, ScopeIDs } from "@/app/(auth)/utils";
+import { SharedProfileAPI } from "../components/consent/types";
 import { DashboardUser } from "@/app/components/dashboard/types";
 import { RandomProfile } from "@/app/components/profiles/random";
 
@@ -254,6 +255,35 @@ export async function decryptProfiles(profiles: ApiProfile[]): Promise<ApiProfil
     return null;
 }
 
+export async function decryptGdprProfiles(profiles: ApiGdprProfile[]): Promise<ApiGdprProfile[] | null> {
+    let userKey = localStorage.getItem("userKey");
+    let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
+    if (storedStretchedMasterKey && userKey) {
+        const stretchedMasterKey = Buffer.from(storedStretchedMasterKey, "hex");
+        let decryptedKey = await decryptSymmetricKey(stretchedMasterKey, userKey);
+        let toReturn = [];
+        for (var i = 0; i < profiles.length; i++) {
+            let profile = profiles[i];
+            const decryptedProfile = await decryptGdprProfileWithKey(profile, decryptedKey);
+            toReturn.push(decryptedProfile);
+        }
+        return toReturn;
+    }
+    return null;
+}
+
+export async function decryptGdprProfile(profile: ApiGdprProfile): Promise<ApiGdprProfile | null> {
+    let userKey = localStorage.getItem("userKey");
+    let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
+    if (storedStretchedMasterKey && userKey) {
+        const stretchedMasterKey = Buffer.from(storedStretchedMasterKey, "hex");
+        let decryptedKey = await decryptSymmetricKey(stretchedMasterKey, userKey);
+        const decryptedProfile = await decryptGdprProfileWithKey(profile, decryptedKey);
+        return decryptedProfile;
+    }
+    return null;
+}
+
 export async function decryptDashboardUser(user: DashboardUser): Promise<DashboardUser | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -416,6 +446,115 @@ export async function decryptProfileWithKey(profile: ApiProfile, key: CryptoKey)
             let decrypted = await decrypt(profile.address.value.street_number, key);
             if (decrypted) {
                 profile.address.value.street_number = decrypted;
+            }
+        }
+    }
+    return profile;
+}
+
+
+export async function decryptGdprProfileWithKey(profile: ApiGdprProfile, key: CryptoKey): Promise<ApiGdprProfile> {
+
+    if (profile.name) {
+        let decrypted = await decrypt(profile.name, key);
+        if (decrypted) {
+            profile.name = decrypted;
+        }
+    }
+
+    if (profile.title) {
+        let decrypted = await decrypt(profile.title, key);
+        if (decrypted) {
+            profile.title = decrypted;
+        }
+    }
+
+    if (profile.surname) {
+        let decrypted = await decrypt(profile.surname, key);
+        if (decrypted) {
+            profile.surname = decrypted;
+        }
+    }
+
+    if (profile.email) {
+        let decrypted = await decrypt(profile.email, key);
+        if (decrypted) {
+            profile.email = decrypted;
+        }
+    }
+
+    if (profile.username) {
+        let decrypted = await decrypt(profile.username, key);
+        if (decrypted) {
+            profile.username = decrypted;
+        }
+    }
+
+    if (profile.date_of_birth) {
+        let decrypted = await decrypt(profile.date_of_birth, key);
+        if (decrypted) {
+            profile.date_of_birth = decrypted;
+        }
+    }
+
+    if (profile.gender) {
+        let decrypted = await decrypt(profile.gender, key);
+        if (decrypted) {
+            profile.gender = decrypted;
+        }
+    }
+
+    if (profile.phone) {
+        let decrypted = await decrypt(profile.phone, key);
+        if (decrypted) {
+            profile.phone = decrypted;
+        }
+    }
+
+    if (profile.photo) {
+        let decrypted = await decrypt(profile.photo, key);
+        if (decrypted) {
+            profile.photo = decrypted;
+        }
+    }
+
+    if (profile.occupation) {
+        let decrypted = await decrypt(profile.occupation, key);
+        if (decrypted) {
+            profile.occupation = decrypted;
+        }
+    }
+
+    if (profile.company) {
+        let decrypted = await decrypt(profile.company, key);
+        if (decrypted) {
+            profile.company = decrypted;
+        }
+    }
+
+    if (profile.address) {
+        if (profile.address.country) {
+            let decrypted = await decrypt(profile.address.country, key);
+            if (decrypted) {
+                profile.address.country = decrypted;
+            }
+        }
+        if (profile.address.city) {
+            let decrypted = await decrypt(profile.address.city, key);
+            if (decrypted) {
+                profile.address.city = decrypted;
+            }
+        }
+        if (profile.address.street) {
+            let decrypted = await decrypt(profile.address.street, key);
+            if (decrypted) {
+                profile.address.street = decrypted;
+            }
+        }
+        if (profile.address.street_number) {
+            let decrypted = await decrypt(profile.address.street_number, key);
+            if (decrypted) {
+                profile.address.street_number = decrypted;
             }
         }
     }

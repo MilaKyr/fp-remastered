@@ -1,6 +1,6 @@
 'use client'
 
-import { TextInput, Fieldset, PasswordInput, Group, Button, Stack, Space, Alert, Text, FocusTrap, PinInput, useComputedColorScheme } from "@mantine/core";
+import { TextInput, Fieldset, PasswordInput, Group, Button, Stack, Space, Alert, Text, FocusTrap, PinInput, useComputedColorScheme, Divider } from "@mantine/core";
 import React from "react";
 import { isEmail, useForm } from "@mantine/form";
 import { deleteAccount, enabledOtp, logout, logoutFrontend, purgeConsents, purgeProfiles, updateCredentials, updateUser, validateOtp } from "@/app/(auth)/utils";
@@ -13,6 +13,7 @@ import { nprogress } from "@mantine/nprogress";
 import { useRouter } from "next/navigation";
 import { modals } from "@mantine/modals";
 import { UploadAvatar } from "@/app/components/DropZoneAvatar";
+import { DataRequest } from "@/app/components/DataRequest";
 
 export default function Account() {
     const router = useRouter();
@@ -104,6 +105,8 @@ export default function Account() {
 
     }
 
+
+    
     const updatePersonal = async (values: { username: string, name: string, photo: string }) => {
         let originalValues = JSON.stringify(values);
         let newValues = JSON.parse(originalValues);
@@ -358,7 +361,12 @@ export default function Account() {
 
             <Space h="xl" />
 
-            <Fieldset legend="Danger zone"
+            <DataRequest />
+
+            <Space h="xl" />
+            <Space h="xl" />
+
+            <Fieldset mt={56} legend="Danger zone"
                 styles={{
                     root: { borderColor: '#cf1e1e' },
                     legend: { color: computedColorScheme === "light" ? '#e03131' :  '#fa5252'},

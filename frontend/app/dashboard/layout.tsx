@@ -169,7 +169,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </header>
 
 
-              <Navbar started={started} user={user} onLogout={logoutUser} />
+              <Navbar started={started} user={user} onLogout={logoutUser} toggleBurger={toggleMobile}/>
               <AppShell.Main>
                 <Container size={`${Math.min(100, 100 / (width / 500) + 50)}%`}>
                   <ScrollArea >

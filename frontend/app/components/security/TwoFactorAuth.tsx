@@ -155,8 +155,12 @@ const QRCodeModal = (props: {
                                         <Stack gap={6} style={{ borderRadius: 5, padding: 10, backgroundColor: "#ced4da1e" }}>
                                             <Text>Can't scan QR code?</Text>
                                             <Text c={computedColorScheme === "dark" ? "#adb5bd" : "#495057"} size="sm">Enter this secret instead:</Text>
-                                            <Group gap={2}>
-                                                <Text size="sm">{secret}</Text>
+                                            <Stack hiddenFrom="sm">
+                                                <CopyButton value={secret}/>
+                                                <Text style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}} size="sm">{secret}</Text>
+                                            </Stack>
+                                            <Group gap={2} visibleFrom="sm">
+                                                <Text  size="sm">{secret}</Text>
                                                 <CopyButton value={secret}/>
                                             </Group>
 

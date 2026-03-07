@@ -6,7 +6,7 @@ import { Client } from "@/app/(auth)/utils"
 
 export const DataSelection = (props: {
     client: Client,
-    selectedProfile: ApiProfile,
+    selectedProfile: ApiProfile | undefined,
     selectedClaims: Set<string>,
     setSelectedClaims: (claims: Set<string>) => void,
 }) => {

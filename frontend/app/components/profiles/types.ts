@@ -79,6 +79,23 @@ export interface ApiProfile {
   sharedWith?: SharedCompany[]
 }
 
+export interface ApiGdprProfile {
+  category: string | OtherCategory;
+  username: string | null;
+  title: string | null;
+  name: string | null;
+  surname: string | null;
+  gender: string | null;
+  photo: string | null;
+  phone: string | null;
+  email: string | null;
+  date_of_birth:  string | null;
+  address: ProfileAddress | null;
+  occupation: string | null;
+  company: string | null;
+  sharedWith?: string[]
+}
+
 export interface SharedProfileDetailsType {
   username?: ApiSharedProfileClaim | null;
   title?: ApiSharedProfileClaim | null;

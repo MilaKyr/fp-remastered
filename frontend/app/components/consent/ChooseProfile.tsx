@@ -4,7 +4,6 @@ import { ProfilePreview } from "@/app/components/profiles/ProfilePreview";
 import { ApiProfile } from "@/app/components/profiles/types";
 
 export function ChooseProfile(props: {
-    randomBtnClick: () => void,
     profiles: ApiProfile[],
     onProfileSelect: (index: number) => void
     selected: number | undefined,

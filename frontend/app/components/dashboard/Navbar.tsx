@@ -17,6 +17,7 @@ interface Props {
   user: DashboardUser,
   onLogout: () => void,
   started: boolean,
+  toggleBurger: () => void
 }
 
 const NestedLink = (props: {
@@ -53,6 +54,7 @@ const NavbarButton = (props: {
   setSelected: (name: string) => void,
   link: string,
   hasLinks: boolean,
+  toggleBurger: () => void,
   links: { label: string; link: string, selected: number, onboardingStep: string }[]
 },) => {
   const pathname = usePathname();
@@ -72,6 +74,7 @@ const NavbarButton = (props: {
       link={link} onClick={() => {
         props.setSelected(link.label.toLocaleLowerCase());
         router.push(link.link);
+        props.toggleBurger();
       }} />
   ));
 
@@ -81,6 +84,7 @@ const NavbarButton = (props: {
     } else {
       props.setSelected(props.buttonName.toLocaleLowerCase());
       router.push(props.link);
+      props.toggleBurger();
     }
   }
 
@@ -137,6 +141,7 @@ const Navbar = (props: Props) => {
       <AppShell.Section
         grow component={ScrollArea} style={{ overflow: props.started ? 'initial' : 'hidden', paddingTop: 30, paddingLeft: 10, paddingRight: 10 }}>
         <NavbarButton
+          toggleBurger={props.toggleBurger}
           onboardingId={'step-1'}
           selected={selected}
           setSelected={setSelected}
@@ -149,6 +154,7 @@ const Navbar = (props: Props) => {
         />
 
         <NavbarButton
+          toggleBurger={props.toggleBurger}
           onboardingId={'step-3'}
           selected={selected}
           setSelected={setSelected}
@@ -161,6 +167,7 @@ const Navbar = (props: Props) => {
         />
 
         <NavbarButton
+          toggleBurger={props.toggleBurger}
           onboardingId={'step-4'}
           hovered
           selected={selected}

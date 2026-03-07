@@ -1,6 +1,6 @@
 import { Stack, Table, Text, Checkbox, Avatar, Tooltip, useComputedColorScheme } from "@mantine/core";
 import { ApiProfile } from "@/app/components/profiles/types";
-import { ClaimStructure, ClientClaims, SharedProfileAPI } from "@/app/(auth)/utils";
+import { ClaimStructure, ClientClaims } from "@/app/(auth)/utils";
 import React from "react";
 
 function checkSelected(selectedClaims: Set<string>, scopes: ClientClaims): boolean {
@@ -27,7 +27,7 @@ function checkSelected(selectedClaims: Set<string>, scopes: ClientClaims): boole
 
 export const ClaimsTable = (props: {
     clientName: string,
-    selectedProfile: ApiProfile | SharedProfileAPI,
+    selectedProfile: ApiProfile | undefined,
     scopes: ClientClaims,
     selectedClaims: Set<string>,
     setSelectedClaims: (claims: Set<string>) => void,

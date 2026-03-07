@@ -3,7 +3,9 @@
 import React from "react";
 import {
     Stack, Space, Container,
-    Group, Button, Divider
+    Group, Button, Divider,
+    Title,
+    Alert
 } from "@mantine/core";
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
@@ -19,6 +21,7 @@ import { BluredModal } from "@/app/components/BluredModal";
 import { ProfileForm } from "@/app/components/profiles/ProfileForm";
 import { notifications } from "@mantine/notifications";
 import Header from "@/app/components/dashboard/Header";
+import { IconInfoCircle } from "@tabler/icons-react";
 
 
 function isMissing(profile: ApiProfile, required: string[]) {
@@ -48,7 +51,7 @@ export default function OAuth() {
     const [selectedIndex, setProfileIndex] = React.useState<number | undefined>();
     const [profileData, setProfileData] = React.useState<ApiProfile[]>([]);
 
-    const [randomSeen, { open: openRandom, close: closeRandom }] = useDisclosure();
+    const [claimsExist, setClaimsExist] = React.useState(false);
     const [newSeen, { open: openNew, close: closeNew }] = useDisclosure();
     const [editSeen, { open: openEdit, close: closeEdit }] = useDisclosure();
 
@@ -88,13 +91,19 @@ export default function OAuth() {
     }
     async function init() {
         const clientId = searchParams.get("client_id");
-        const scope = searchParams.get("scope");
+        let scope = searchParams.get("scope");
+        const idScope = searchParams.get("id_scope");
         if (clientId && scope) {
             try {
+                if (idScope) {
+                    scope += " " + idScope;
+                }
                 const client = await getClient(clientId, scope);
                 required.current = new Set(Object.entries(client.scopes)
                     .filter((param) => !param[1].optional)
                     .map((param) => param[0]));
+                console.log("client.scopes", client.scopes);
+                setClaimsExist(Object.entries(client.scopes).length > 0);
                 await initProfiles();
                 setClient(client);
             } catch (error) {
@@ -130,8 +139,8 @@ export default function OAuth() {
         if (client && selectedProfile) {
             const toSend = await encryptConsent(client.rp.id, client.rp.key,
                 selectedProfile, client.scopes, selectedClaims);
-            let authCode = await newConsent(toSend);
-            if (authCode) {
+            let success = await newConsent(toSend);
+            if (success === "success") {
                 await getRedirect();
             }
         }
@@ -203,7 +212,7 @@ export default function OAuth() {
                     onSelect={SelectEdited} />}
                 title="Edit profile"
             />
-            <Container size={containerSize} py={50}>
+            <Container size={containerSize}>
                 <Stack style={{ margin: 20 }}>
                     <ConsentHeader clientLogo={client!.rp.logo} clientName={client!.rp.name} />
                     <ChooseProfile
@@ -216,7 +225,6 @@ export default function OAuth() {
 
                         }}
                         selected={selectedIndex}
-                        randomBtnClick={openRandom}
                         newBtnClick={openNew}
                         editBtnClick={(profileId) => { openEdit(); setSelectedToEdit(profileId) }}
                         profiles={profileData || []}
@@ -224,12 +232,20 @@ export default function OAuth() {
                     />
 
                     <Space h="md" />
-                    {selectedProfile && <DataSelection
-                        client={client!}
-                        setSelectedClaims={setSelectedClaims}
-                        selectedProfile={selectedProfile}
-                        selectedClaims={selectedClaims}
-                    />}
+                    {claimsExist ? (
+                        <DataSelection
+                            client={client!}
+                            setSelectedClaims={setSelectedClaims}
+                            selectedProfile={selectedProfile}
+                            selectedClaims={selectedClaims}
+                        />
+                    ) : (
+                        <Alert
+                            title={`${client?.rp.name} didn't request any additional data`}
+                            icon={<IconInfoCircle aria-label="information icon" />}>
+                            Only obscured profile ID will be shared with the company.
+                        </Alert>
+                    )}
                     <Divider />
 
                     <Group justify="center" pt={25}>
