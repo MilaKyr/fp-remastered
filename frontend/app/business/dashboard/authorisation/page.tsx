@@ -1,7 +1,7 @@
 'use client';
 
 import React from "react";
-import { Stack, Title, Group, Button, Divider, Select, Textarea, } from "@mantine/core";
+import { Stack, Title, Group, Button, Divider, Select, Textarea, useComputedColorScheme, Text, Fieldset } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { randomId, useViewportSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -24,6 +24,9 @@ export default function BusinessDashboard() {
     const router = useRouter();
     const { width } = useViewportSize();
     const [isLoading, setLoading] = React.useState(true);
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
+
 
     async function init() {
         const authInfo = await getAuthorisation();
@@ -113,13 +116,15 @@ export default function BusinessDashboard() {
     return (
         <Stack justify="center" align="center">
             <Stack maw={1560} miw={width * 0.5}>
-                <form onSubmit={settingsForm.onSubmit(updateSettings)}>
-                    <Stack>
-                        <Title>Authorisation</Title>
+                <Title>Set up your authorisation with NoOne</Title>
+                <form onSubmit={settingsForm.onSubmit(updateSettings)} aria-label="Authorisation settings">
+                         <Fieldset legend="Authorisation">
+                            <Stack>
                         <VerificationAlert status={authInfo?.verificationStatus || 'Secret Basic'} />
+                       
                         <Select
                             required
-                            description="Method you'll be using to verify yourself at /token and /userinfo endpoints"
+                            description={<Text size="xs" c={dimmed}>Method you'll be using to verify yourself at /token and /userinfo endpoints</Text>}
                             key={settingsForm.key('auth_method')}
                             {...settingsForm.getInputProps('auth_method')}
                             label="Authorisation method"
@@ -129,7 +134,7 @@ export default function BusinessDashboard() {
                         <Textarea
                             resize="vertical"
                             minRows={8}
-                            description="Provide a 2048-bits public RSA key in PKCS#8 format"
+                            description={<Text size="xs" c={dimmed}>Provide a 2048-bits public RSA key in PKCS#8 format</Text>}
                             label="Public RSA key"
                             placeholder="-----BEGIN PUBLIC KEY-----MIGfMA0GCSqGSIb3D...."
                             required
@@ -141,18 +146,19 @@ export default function BusinessDashboard() {
                             addresses={addresses}
                             removeUrl={removeUrl} />
 
-
-                        <Divider />
+                        
+                        <Divider/>
                         <Group justify="flex-end" align="flex-end">
                             <Button type="submit">Save</Button>
                         </Group>
-                    </Stack>
+                        </Stack>
+                    </Fieldset>
                 </form>
 
                 <Claims />
-            </Stack>
+            </Stack >
 
-        </Stack>
+        </Stack >
 
     )
 

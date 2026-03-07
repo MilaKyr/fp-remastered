@@ -11,7 +11,8 @@ export const BluredModal = (props: {
             overlayProps={{
                 backgroundOpacity: 0.55,
                 blur: 3,
-            }}>
+            }}
+            closeButtonProps={{ 'aria-label': 'Close modal' }}>
             {props.children}
 
         </Modal>

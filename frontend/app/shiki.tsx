@@ -7,7 +7,7 @@ async function loadShiki() {
   const shiki = await createHighlighter({
     langs: ['javascript', 'rust', 'python', 'shellscript', "json"],
     // You can load supported themes here
-    themes: ["night-owl"],
+    themes: ["andromeeda"],
   });
 
   return shiki;

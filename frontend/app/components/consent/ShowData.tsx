@@ -1,4 +1,4 @@
-import { Avatar, Stack, Table, Text, Title } from "@mantine/core"
+import { Avatar, Stack, Table, Text, Title, useComputedColorScheme } from "@mantine/core"
 import { ClaimStructure, Client, getSharedClaims, SharedProfileAPI } from "@/app/(auth)/utils"
 import { base64Image } from "@/app/components/utils";
 import React from "react";
@@ -12,7 +12,8 @@ const ShowPrevData = (props: {
 }) => {
 
     const [profile, setProfile] = React.useState<SharedProfileAPI | undefined>();
-
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
     async function init() {
         let profile = await getSharedClaims(props.id);
@@ -40,7 +41,7 @@ const ShowPrevData = (props: {
                 <Table.Td>
                     <Stack gap={1}>
                         <Text>{props.name}</Text>
-                        <Text size="sm" c="dimmed">{props.scope.purpose}</Text>
+                        <Text size="sm" c={dimmed}>{props.scope.purpose}</Text>
                     </Stack>
                 </Table.Td>
                 {props.ProfileValue && <Table.Td>{props.ProfileValue}</Table.Td>}
@@ -58,8 +59,8 @@ const ShowPrevData = (props: {
             <Table highlightOnHover withRowBorders={false}>
                 <Table.Thead>
                     <Table.Tr>
-                        <Table.Th></Table.Th>
-                        <Table.Th ></Table.Th>
+                        <Table.Th aria-label="Scope name"/>
+                        <Table.Th aria-label="Scope value"/>
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -134,7 +135,7 @@ const ShowPrevData = (props: {
                         <Table.Td>
                             <Stack gap={1}>
                                 <Text>Address</Text>
-                                <Text size="sm" c="dimmed">{props.client.scopes.address.purpose}</Text>
+                                <Text size="sm" c={dimmed}>{props.client.scopes.address.purpose}</Text>
                             </Stack>
                         </Table.Td>
                         {profile && <Table.Td></Table.Td>}

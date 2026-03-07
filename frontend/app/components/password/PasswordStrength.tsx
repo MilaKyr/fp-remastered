@@ -11,6 +11,7 @@ const PasswordStrength = (props: { passwordStrength: ZXCVBNResult | undefined })
         <Stack>
             <Group grow gap={5} mt="xs">
                 <Progress
+                    aria-label="Password strength"
                     size="xs"
                     color={STRENGTH_COLORS[props.passwordStrength.score]}
                     value={props.passwordStrength.score >= 0 ? 100 : 0}

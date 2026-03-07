@@ -9,9 +9,9 @@ export const NotFound = () => {
     <Container>
       <Stack pt={20} justify='center' align='center'>
         <Title>Not Found</Title>
-        <Image w="auto" src={computedColorScheme === 'light' ? "/404-light.png" : "404-dark.png"} />
-        <Text size="xl">Could not find requested resource</Text>
-        <Link href="/dashboard">Return Home</Link>
+        <Title order={2} size="xl">Could not find requested resource</Title>
+        <Image alt="Page not found" w="auto" src={computedColorScheme === 'light' ? "/404-light.png" : "404-dark.png"} />
+        <Link aria-label="Return Home" href="/dashboard">Return Home</Link>
       </Stack>
     </Container>
   )

@@ -18,6 +18,7 @@ import { DataSelection } from "@/app/components/consent/SelectData";
 import { BluredModal } from "@/app/components/BluredModal";
 import { ProfileForm } from "@/app/components/profiles/ProfileForm";
 import { notifications } from "@mantine/notifications";
+import Header from "@/app/components/dashboard/Header";
 
 
 function isMissing(profile: ApiProfile, required: string[]) {
@@ -202,7 +203,7 @@ export default function OAuth() {
                     onSelect={SelectEdited} />}
                 title="Edit profile"
             />
-            <Container size={containerSize}>
+            <Container size={containerSize} py={50}>
                 <Stack style={{ margin: 20 }}>
                     <ConsentHeader clientLogo={client!.rp.logo} clientName={client!.rp.name} />
                     <ChooseProfile

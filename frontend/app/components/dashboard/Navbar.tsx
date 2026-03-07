@@ -59,7 +59,6 @@ const NavbarButton = (props: {
   const [isNested, _] = React.useState<boolean>(pathname.split("/").length >= 3);
   const router = useRouter();
   const { hovered, ref } = useHover();
-  const { colorScheme } = useMantineColorScheme();
   const Icon = props.Icon;
   const [opened, setOpened] = React.useState(false);
   const bckgColor = props.hasLinks ? 'transparent' : props.selected === props.buttonName.toLocaleLowerCase() ? '#07040156' : hovered ? '#07040128' : 'transparent';
@@ -96,11 +95,12 @@ const NavbarButton = (props: {
           style={{ borderRadius: 5, backgroundColor: bckgColor }}>
           <Group justify="space-between" gap={0} pl={12}>
             <Box style={{ display: 'flex', alignItems: 'center' }}>
-              <Icon size={18} />
+              <Icon size={18} aria-label={props.buttonName}/>
               <Box ml="md">{props.buttonName}</Box>
             </Box>
             {props.hasLinks && (
               <IconChevronRight
+                aria-label='Chevron'
                 size={16}
                 className={'transition: transform 200ms ease'}
                 stroke={1.5}

@@ -1,4 +1,4 @@
-import { Stack, Title, Text, ActionIcon, Group, Button, TextInput } from "@mantine/core";
+import { Stack, Title, Text, ActionIcon, Group, Button, TextInput, useComputedColorScheme } from "@mantine/core";
 import { UseFormReturnType } from "@mantine/form";
 import { randomId } from "@mantine/hooks";
 import { IconTrash } from "@tabler/icons-react";
@@ -9,13 +9,16 @@ export const RedirectUrls = (props: {
     form: UseFormReturnType<any>,
     removeUrl: (index: number) => void,
 }) => {
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
+    
     return (
         <>
             <Stack gap={5}>
                 <Title order={2}>Redirect URLs</Title>
                 <Stack gap={0}>
-                    <Text size="sm" c="dimmed">These URL's will be used to redirect users to during authorisation with authorisation code</Text>
-                    <Text size="sm" c="dimmed">Provide at least one!</Text>
+                    <Text size="sm" c={dimmed}>These URL's will be used to redirect users to during authorisation with authorisation code</Text>
+                    <Text size="sm" c={dimmed}>Provide at least one!</Text>
                 </Stack>
 
             </Stack>
@@ -28,10 +31,11 @@ export const RedirectUrls = (props: {
                         onClick={() => props.removeUrl(index)}
                         variant="subtle"
                         color="red">
-                        <IconTrash />
+                        <IconTrash aria-label="Delete icon"/>
                     </ActionIcon>
 
                     <TextInput required
+                        aria-label="Url input place"
                         style={{ width: "94%" }}
                         key={props.form.key(`redirect_urls.${index}.address`)}
                         {...props.form.getInputProps(`redirect_urls.${index}.address`)} />

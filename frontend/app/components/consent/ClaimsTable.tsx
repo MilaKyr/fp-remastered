@@ -1,4 +1,4 @@
-import { Stack, Table, Text, Checkbox, Avatar, Tooltip } from "@mantine/core";
+import { Stack, Table, Text, Checkbox, Avatar, Tooltip, useComputedColorScheme } from "@mantine/core";
 import { ApiProfile } from "@/app/components/profiles/types";
 import { ClaimStructure, ClientClaims, SharedProfileAPI } from "@/app/(auth)/utils";
 import React from "react";
@@ -34,7 +34,8 @@ export const ClaimsTable = (props: {
 }) => {
     // main button to check/uncheck everything
     const [selectedAll, setSelectedAll] = React.useState(checkSelected(props.selectedClaims, props.scopes));
-
+     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
     const onClick = (checked: boolean, name: string) => {
 
@@ -66,7 +67,7 @@ export const ClaimsTable = (props: {
                 <Table.Td>
                     <Stack gap={1}>
                         <Text>{props.name}</Text>
-                        <Text size="sm" c="dimmed">{props.scope.purpose}</Text>
+                        <Text size="sm" c={dimmed}>{props.scope.purpose}</Text>
                     </Stack>
                 </Table.Td>
                 {props.ProfileValue && <Table.Td>{props.ProfileValue}</Table.Td>}
@@ -74,6 +75,7 @@ export const ClaimsTable = (props: {
                     {
                         props.scope.optional ? (
                             <Checkbox
+                                aria-label={`Select ${props.name}`}
                                 defaultChecked={props.checked}
                                 disabled={!props.scope.optional || props.disabled}
                                 onClick={(event) => onClick(event.currentTarget.checked, nameKey)}>
@@ -81,6 +83,7 @@ export const ClaimsTable = (props: {
                         ) : (
                             <Tooltip label="This information is mandatory">
                                 <Checkbox
+                                    aria-label="Mandatory"
                                     defaultChecked={!props.scope.optional}
                                     disabled={!props.scope.optional}
                                     onClick={(event) => onClick(event.currentTarget.checked, nameKey)}>
@@ -99,13 +102,14 @@ export const ClaimsTable = (props: {
             <Table highlightOnHover withRowBorders={false}>
                 <Table.Thead>
                     <Table.Tr>
-                        <Table.Th></Table.Th>
-                        <Table.Th></Table.Th>
+                       <Table.Th aria-label="Scope name" style={{color: dimmed, fontSize: 10, fontWeight: 100}}>Scope</Table.Th>
+                        <Table.Th aria-label="Scope value" style={{color: dimmed, fontSize: 10, fontWeight: 100}}>Data you'll share</Table.Th>
                         <Table.Th >
                             {props.selectedProfile && (
                                 <>
                                     <Tooltip label={selectedAll ? "Remove all" : "Select all"}>
                                         <Checkbox
+                                            aria-label="Select all"
                                             checked={selectedAll}
                                             variant="transparent" onClick={() => {
                                                 if (selectedAll) {
@@ -135,7 +139,7 @@ export const ClaimsTable = (props: {
                         name="Photo"
                         checked={props.selectedClaims.has("photo") && props.selectedProfile?.photo !== undefined}
                         disabled={props.selectedProfile?.photo === undefined}
-                        ProfileValue={props.selectedProfile && <Avatar src={props.selectedProfile?.photo?.value.startsWith("http") ? props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} />}
+                        ProfileValue={props.selectedProfile && <Avatar alt="Avatar" src={props.selectedProfile?.photo?.value.startsWith("http") ? props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} />}
                     />
 
                     <Row
@@ -184,7 +188,7 @@ export const ClaimsTable = (props: {
                         <Table.Td>
                             <Stack gap={1}>
                                 <Text>Address</Text>
-                                <Text size="sm" c="dimmed">{props.scopes.address.purpose}</Text>
+                                <Text size="sm" c={dimmed}>{props.scopes.address.purpose}</Text>
                             </Stack>
                         </Table.Td>
                         {props.selectedProfile && <Table.Td></Table.Td>}
@@ -205,6 +209,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.country}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                aria-label="Select country"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_country")) && props.selectedProfile?.address !== undefined}
                                 onClick={(event) => onClick(event.currentTarget.checked, "address_country")}>
@@ -222,6 +227,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.city}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                aria-label="Select city"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_city")) && props.selectedProfile?.address?.value?.city !== undefined}
                                 onClick={(event) => onClick(event.currentTarget.checked, "address_city")}>
@@ -239,6 +245,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.street}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                aria-label="Select street name"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_street")) && props.selectedProfile?.address?.value?.street !== undefined}
                                 onClick={(event) => onClick(event.currentTarget.checked, "address_street")}>
@@ -256,6 +263,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.street_number}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                aria-label="Select street number"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_number")) && props.selectedProfile?.address?.value?.street_number !== undefined}
                                 onClick={(event) => onClick(event.currentTarget.checked, "address_number")}>

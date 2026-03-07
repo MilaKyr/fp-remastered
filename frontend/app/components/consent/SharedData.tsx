@@ -1,4 +1,4 @@
-import { Stack, Table, Text, Checkbox, Avatar, Tooltip, Title, Group, Button } from "@mantine/core";
+import { Stack, Table, Text, Checkbox, Avatar, Tooltip, Title, Group, Button, useComputedColorScheme } from "@mantine/core";
 import { ClientClaims, getSharedClaims, revokeConsent, SharedProfileAPI, updateConsent } from "@/app/(auth)/utils";
 import React from "react";
 import { useForm } from "@mantine/form";
@@ -12,7 +12,8 @@ export const SharedClaims = (props: {
     scopes: ClientClaims,
     onRevokeAll: () => Promise<void>,
 }) => {
-
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
     const revokeForm = useForm({
         mode: 'uncontrolled',
         initialValues: {
@@ -117,15 +118,15 @@ export const SharedClaims = (props: {
         <>
             <Stack gap={1}>
                 <Title order={3}>Shared profile details</Title>
-                <Text size="sm" c="dimmed">Choose what to revoke or purge all.</Text>
+                <Text size="sm" c={dimmed}>Choose what to revoke or purge all.</Text>
             </Stack>
             <form onSubmit={revokeForm.onSubmit(revokeSelected)}>
                 <Table highlightOnHover withRowBorders={false}>
                     <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th></Table.Th>
-                            <Table.Th></Table.Th>
-                            <Table.Th > </Table.Th>
+                        <Table.Tr >
+                            <Table.Th aria-label="Scope name" style={{color: dimmed, fontSize: 10, fontWeight: 100}}>Scope</Table.Th>
+                            <Table.Th aria-label="Scope value" style={{color: dimmed, fontSize: 10, fontWeight: 100}}>Data your shared</Table.Th>
+                            <Table.Th aria-label="Checkboxes" style={{color: dimmed, fontSize: 10, fontWeight: 100}}>Check if should be revoked</Table.Th>
                         </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
@@ -134,14 +135,15 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Photo</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.photo.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.photo.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
-                                {profile && <Table.Td><Avatar src={base64Image(profile?.photo?.value)} /></Table.Td>}
+                                {profile && <Table.Td><Avatar alt="Avatar" src={base64Image(profile?.photo?.value)} /></Table.Td>}
                                 <Table.Td>
                                     {
                                         props.scopes.photo.optional ? (
                                             <Checkbox
+                                                aria-label="Select photo"
                                                 key={revokeForm.key('photo')}
                                                 {...revokeForm.getInputProps('photo', { type: "checkbox" })}
                                             >
@@ -149,6 +151,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -167,7 +170,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Title</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.title.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.title.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.title.value}</Text></Table.Td>}
@@ -175,6 +178,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.title.optional ? (
                                             <Checkbox
+                                                aria-label="Select title"
                                                 key={revokeForm.key('title')}
                                                 {...revokeForm.getInputProps('title', { type: "checkbox" })}
                                             >
@@ -182,6 +186,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -200,7 +205,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Gender</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.gender.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.gender.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.gender.value}</Text></Table.Td>}
@@ -208,6 +213,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.gender.optional ? (
                                             <Checkbox
+                                                aria-label="Select gender"
                                                 key={revokeForm.key('gender')}
                                                 {...revokeForm.getInputProps('gender', { type: "checkbox" })}
                                             >
@@ -215,6 +221,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -234,7 +241,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Name</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.name.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.name.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.name.value}</Text></Table.Td>}
@@ -242,6 +249,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.name.optional ? (
                                             <Checkbox
+                                                aria-label="Select name"
                                                 key={revokeForm.key('name')}
                                                 {...revokeForm.getInputProps('name', { type: "checkbox" })}
                                             >
@@ -249,6 +257,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -267,7 +276,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Surname</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.surname.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.surname.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.surname.value}</Text></Table.Td>}
@@ -275,6 +284,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.surname.optional ? (
                                             <Checkbox
+                                                aria-label="Select surname"
                                                 key={revokeForm.key('surname')}
                                                 {...revokeForm.getInputProps('surname', { type: "checkbox" })}
                                             >
@@ -282,6 +292,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -300,7 +311,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Date of birth</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.date_of_birth.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.date_of_birth.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.date_of_birth.value}</Text></Table.Td>}
@@ -308,6 +319,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.date_of_birth.optional ? (
                                             <Checkbox
+                                                aria-label="Select date of birth"
                                                 key={revokeForm.key('date_of_birth')}
                                                 {...revokeForm.getInputProps('date_of_birth', { type: "checkbox" })}
                                             >
@@ -315,6 +327,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -333,7 +346,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Username</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.username.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.username.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.username.value}</Text></Table.Td>}
@@ -341,6 +354,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.username.optional ? (
                                             <Checkbox
+                                                aria-label="Select username"
                                                 key={revokeForm.key('username')}
                                                 {...revokeForm.getInputProps('username', { type: "checkbox" })}
                                             >
@@ -348,6 +362,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -366,7 +381,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Email</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.email.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.email.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.email.value}</Text></Table.Td>}
@@ -374,6 +389,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.email.optional ? (
                                             <Checkbox
+                                                aria-label="Select email"
                                                 key={revokeForm.key('email')}
                                                 {...revokeForm.getInputProps('email', { type: "checkbox" })}
                                             >
@@ -381,6 +397,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -399,7 +416,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Occupation</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.occupation.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.occupation.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.occupation.value}</Text></Table.Td>}
@@ -407,6 +424,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.occupation.optional ? (
                                             <Checkbox
+                                                aria-label="Select occupation"
                                                 key={revokeForm.key('occupation')}
                                                 {...revokeForm.getInputProps('occupation', { type: "checkbox" })}
                                             >
@@ -414,6 +432,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -432,7 +451,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Company</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.company.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.company.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.company.value}</Text></Table.Td>}
@@ -440,6 +459,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.company.optional ? (
                                             <Checkbox
+                                                aria-label="Select company"
                                                 key={revokeForm.key('company')}
                                                 {...revokeForm.getInputProps('company', { type: "checkbox" })}
                                             >
@@ -447,6 +467,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -465,7 +486,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Phone</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.phone.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.phone.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td><Text>{profile.phone.value}</Text></Table.Td>}
@@ -473,6 +494,7 @@ export const SharedClaims = (props: {
                                     {
                                         props.scopes.phone.optional ? (
                                             <Checkbox
+                                                aria-label="Select phone"
                                                 key={revokeForm.key('phone')}
                                                 {...revokeForm.getInputProps('phone', { type: "checkbox" })}
                                             >
@@ -480,6 +502,7 @@ export const SharedClaims = (props: {
                                         ) : (
                                             <Tooltip label="This information is mandatory and can only be purged">
                                                 <Checkbox
+                                                    aria-label="Disabled checkbox"
                                                     indeterminate
                                                     defaultChecked
                                                     disabled
@@ -499,7 +522,7 @@ export const SharedClaims = (props: {
                                 <Table.Td>
                                     <Stack gap={1}>
                                         <Text>Address</Text>
-                                        <Text size="sm" c="dimmed">{props.scopes.address.purpose}</Text>
+                                        <Text size="sm" c={dimmed}>{props.scopes.address.purpose}</Text>
                                     </Stack>
                                 </Table.Td>
                                 {profile && <Table.Td></Table.Td>}
@@ -518,6 +541,7 @@ export const SharedClaims = (props: {
                                 {
                                     props.scopes.address.optional ? (
                                         <Checkbox
+                                            aria-label="Select country"
                                             key={revokeForm.key('country')}
                                             {...addressForm.getInputProps('country', { type: "checkbox" })}
                                         >
@@ -525,6 +549,7 @@ export const SharedClaims = (props: {
                                     ) : (
                                         <Tooltip label="This information is mandatory and can only be purged">
                                             <Checkbox
+                                                aria-label="Disabled checkbox"
                                                 indeterminate
                                                 defaultChecked
                                                 disabled
@@ -548,6 +573,7 @@ export const SharedClaims = (props: {
                                 {
                                     props.scopes.address.optional ? (
                                         <Checkbox
+                                            aria-label="Select city"
                                             key={revokeForm.key('city')}
                                             {...addressForm.getInputProps('city', { type: "checkbox" })}
                                         >
@@ -555,6 +581,7 @@ export const SharedClaims = (props: {
                                     ) : (
                                         <Tooltip label="This information is mandatory and can only be purged">
                                             <Checkbox
+                                                aria-label="Disabled checkbox"
                                                 indeterminate
                                                 defaultChecked
                                                 disabled
@@ -579,6 +606,7 @@ export const SharedClaims = (props: {
                                 {
                                     props.scopes.address.optional ? (
                                         <Checkbox
+                                            aria-label="Select address street"
                                             key={revokeForm.key('street')}
                                             {...addressForm.getInputProps('street', { type: "checkbox" })}
                                         >
@@ -586,6 +614,7 @@ export const SharedClaims = (props: {
                                     ) : (
                                         <Tooltip label="This information is mandatory and can only be purged">
                                             <Checkbox
+                                                aria-label="Disabled checkbox"
                                                 indeterminate
                                                 defaultChecked
                                                 disabled
@@ -609,6 +638,7 @@ export const SharedClaims = (props: {
                                 {
                                     props.scopes.address.optional ? (
                                         <Checkbox
+                                            aria-label="Select street number"
                                             key={revokeForm.key('street_number')}
                                             {...addressForm.getInputProps('street_number', { type: "checkbox" })}
                                         >
@@ -616,6 +646,7 @@ export const SharedClaims = (props: {
                                     ) : (
                                         <Tooltip label="This information is mandatory and can only be purged">
                                             <Checkbox
+                                                aria-label="Disabled checkbox"
                                                 indeterminate
                                                 defaultChecked
                                                 disabled
@@ -636,8 +667,4 @@ export const SharedClaims = (props: {
             </form>
         </>
     )
-}
-
-function submitAddress(values: { country: boolean; city: boolean; street: boolean; street_number: boolean; }) {
-    throw new Error("Function not implemented.");
 }

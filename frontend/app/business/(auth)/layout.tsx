@@ -10,14 +10,18 @@ export default function AuthLayout({
     children: React.ReactNode;
 }) {
     return (
-        <section className='display: flex; flex-direction: column;'>
-            <AuthHeader />
-            <Stack style={{ position: "relative" }}>
-                {children}
-                <Stack style={{ position: "fixed", bottom: 0, width: '100%' }}>
-                    <Footer />
+        <>
+            <header>
+                <AuthHeader />
+            </header>
+            <main className='display: flex; flex-direction: column;'>
+                <Stack style={{ position: "relative" }}>
+                    {children}
                 </Stack>
+            </main>
+            <Stack style={{ position: "fixed", bottom: 0, width: '100%' }}>
+                <Footer />
             </Stack>
-        </section>
+        </>
     );
 }

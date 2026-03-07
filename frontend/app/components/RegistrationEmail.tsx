@@ -9,6 +9,7 @@ export const RegistrationEmail = (props: { email: string }) => {
             <Stack align="flex-start" justify="flex-start">
                 <Group gap={80} align="center" justify="flex-start">
                     <Image
+                        alt="Opened email"
                         w="auto"
                         src={computedColorScheme === "light" ? "/email-light.png" : "/email-dark.png"}
                     />

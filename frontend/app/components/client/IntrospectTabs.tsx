@@ -1,13 +1,12 @@
 'use client'
 import React from "react";
-import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator } from "@mantine/core";
+import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator, useComputedColorScheme } from "@mantine/core";
 import { CodeHighlight } from "@mantine/code-highlight";
 import { pythonCode, rustCode, jsCode, curlCode } from "../../business/dashboard/codeExamples";
 import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "./DevIcons";
 import { isNotEmpty, useForm } from "@mantine/form";
 import { ClientContext } from "@/app/contexts";
 import * as jose from 'jose'
-
 
 export function IntrospectTabs(props: {
     secret: string | undefined
@@ -18,6 +17,7 @@ export function IntrospectTabs(props: {
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
     const [controlsRefs, setControlsRefs] = React.useState<Record<string, HTMLButtonElement | null>>({});
     const [value, setValue] = React.useState<string | null>('1');
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
 
     const setControlRef = (index: string) => (node: HTMLButtonElement) => {
         controlsRefs[index] = node;
@@ -145,7 +145,7 @@ export function IntrospectTabs(props: {
 
                     <Title order={5}> Or copy the code below...</Title> </>)}
             <Stack>
-                <Tabs variant="none" value={value} onChange={setValue}>
+                <Tabs variant="pills" value={value} onChange={setValue} color={computedColorScheme === "dark" ? "#191919" : "#d8b122"}>
                     <Tabs.List ref={setRootRef} style={{
                         marginBottom: "var(--mantine-spacing-md)",
                         position: "relative"
@@ -153,57 +153,30 @@ export function IntrospectTabs(props: {
                         <Tabs.Tab
                             leftSection={<BashIcon
                                 hasColor={value === "1"}
-                                size={14} />}
+                                size={14}  aria-label="Bash logo"/>}
                             value="1" ref={setControlRef('1')}
-                            style={{
-                                zIndex: 1, fontWeight: 500, transition: "color 100ms ease",
-                                color: value === "1" ? "var(--mantine-color-black)" : "var(--mantine-color-gray-7)"
-                            }}>
+                            >
                             Curl
                         </Tabs.Tab>
                         <Tabs.Tab
                             leftSection={<NodeIcon
-                                hasColor={value === "2"} size={14} />}
+                                hasColor={value === "2"} size={14}   aria-label="Node logo"/>}
                             value="2" ref={setControlRef('2')}
-                            style={{
-                                zIndex: 1, fontWeight: 500, transition: "color 100ms ease",
-                                color: value === "2" ? "var(--mantine-color-black)" : "var(--mantine-color-gray-7)"
-                            }}>
+                            >
                             Node.js
                         </Tabs.Tab>
                         <Tabs.Tab
-                            leftSection={<PythonIcon hasColor={value === "3"} size={14} />}
+                            leftSection={<PythonIcon hasColor={value === "3"} size={14}  aria-label="Python logo" />}
                             value="3" ref={setControlRef('3')}
-                            style={{
-                                zIndex: 1, fontWeight: 500, transition: "color 100ms ease",
-                                color: value === "3" ? "var(--mantine-color-black)" : "var(--mantine-color-gray-7)"
-                            }}>
+                            >
                             Python
                         </Tabs.Tab>
 
                         <Tabs.Tab
-                            leftSection={<RustIcon hasColor={value === "4"} size={14} />}
-                            value="4" ref={setControlRef('4')}
-                            style={{
-                                zIndex: 1, fontWeight: 500, transition: "color 100ms ease",
-                                color: value === "4" ? "var(--mantine-color-black)" : "var(--mantine-color-gray-7)"
-                            }}>
+                            leftSection={<RustIcon hasColor={value === "4"} size={14} aria-label="Rust logo"/>}
+                            value="4" ref={setControlRef('4')}>
                             Rust
                         </Tabs.Tab>
-
-                        <FloatingIndicator
-                            target={value ? controlsRefs[value] : null}
-                            parent={rootRef}
-                            style={{
-                                backgroundColor: "var(--mantine-color-white)",
-                                borderRadius: "var(--mantine-radius-md)",
-                                border: 1,
-                                borderWidth: 1,
-                                borderBlockStyle: "solid",
-                                borderColor: "var(--mantine-color-gray-2)",
-                                boxShadow: "var(--mantine-shadow-sm)"
-                            }}
-                        />
                     </Tabs.List>
 
                     <Tabs.Panel value="1">

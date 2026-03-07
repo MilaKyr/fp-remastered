@@ -11,9 +11,9 @@ export const VerificationAlert = (props: {
         props.status === "Verified" ? "Succefully verified" :
             props.status === "InReview" ? "Verification is in progress" : "Failed verification";
 
-    const icon = props.status === "VerificationNeeded" ? <IconExclamationCircle /> :
-        props.status === "Verified" ? <IconCircleCheck /> :
-            props.status === "InReview" ? <IconInfoCircle /> : <IconCircleX />;
+    const icon = props.status === "VerificationNeeded" ? <IconExclamationCircle aria-label="Exclamation"/> :
+        props.status === "Verified" ? <IconCircleCheck aria-label="Done"/> :
+            props.status === "InReview" ? <IconInfoCircle aria-label="Information needed"/> : <IconCircleX aria-label="Failed"/>;
     const message = props.status === "VerificationNeeded" ? "Complete the fields below to kick-off the verification process. \
     You will receive your secret after successful verification" :
         props.status === "Verified" ? "You're all operational." :

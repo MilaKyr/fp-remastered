@@ -1,6 +1,6 @@
 import React from "react";
-import { Group, SimpleGrid, Title, Stack, Button, Text, Flex, Pagination } from "@mantine/core"
-import { IconCirclePlusFilled } from "@tabler/icons-react";
+import { Group, SimpleGrid, Title, Stack, Button, Text, Flex, Pagination, useComputedColorScheme } from "@mantine/core"
+import { IconChevronCompactLeft, IconChevronLeft, IconChevronRight, IconCirclePlusFilled, IconGripHorizontal } from "@tabler/icons-react";
 import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
 import { deleteProfile, getMyProfiles, } from "@/app/(auth)/utils";
 import { useDisclosure } from "@mantine/hooks";
@@ -39,7 +39,7 @@ export default function Profiles() {
     const [categories, setCategories] = React.useState<string[]>([]);
     const [gender, setGender] = React.useState<string[]>([]);
     const [isLoading, setLoading] = React.useState(true);
-
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
 
     async function renew(): Promise<{ data: ApiProfile[][], categories: string[], gender: string[] } | undefined> {
@@ -217,7 +217,7 @@ export default function Profiles() {
                 <Flex justify="flex-end">
                     <OnboardingTour.Target id={'step-2'}>
                         <Button aria-label="Create new profile"
-                            leftSection={<IconCirclePlusFilled size={20} />}
+                            leftSection={<IconCirclePlusFilled size={20} aria-label="Add icon" />}
                             autoContrast
                             onClick={openNew}
                         >Create new</Button>
@@ -245,15 +245,31 @@ export default function Profiles() {
                         <>
                             <Stack align="flex-end" my={16}>
                                 {filteredProfiles ? (
-                                    <Pagination size={"xs"} total={filteredProfiles!.length} value={activePage} onChange={(value) => {
-                                        setPage(value);
-                                        setVisibleProfiles(filteredProfiles![value - 1])
-                                    }} mt="sm" />
+                                    <Pagination.Root
+                                        total={filteredProfiles!.length}
+                                        aria-label="Pagination" size={"xs"}
+                                        value={activePage} onChange={(value) => {
+                                            setPage(value);
+                                            setVisibleProfiles(filteredProfiles![value - 1])
+                                        }} mt="sm" >
+                                    <Group gap={7} mt="xl">
+                                             <Pagination.First icon={IconChevronLeft}  aria-label="To the start" />
+                                             <Pagination.Items dotsIcon={IconGripHorizontal} aria-label="Current page" />
+                                             <Pagination.Last icon={IconChevronRight} aria-label="To the end"/>
+                                         </Group>
+
+                                    </Pagination.Root>
                                 ) : profiles ? (
-                                    <Pagination size={"xs"} total={profiles!.length} value={activePage} onChange={(value) => {
-                                        setPage(value);
-                                        setVisibleProfiles(profiles![value - 1])
-                                    }} mt="sm" />
+                                    <Pagination.Root total={profiles!.length} size={"xs"} value={activePage} onChange={(value) => {
+                                            setPage(value);
+                                            setVisibleProfiles(profiles![value - 1])
+                                        }} mt="sm">
+                                            <Group gap={7} mt="xl">
+                                            <Pagination.First icon={IconChevronLeft} aria-label="To the start" />
+                                            <Pagination.Items dotsIcon={IconGripHorizontal} aria-label="Current page" />
+                                            <Pagination.Last icon={IconChevronRight} aria-label="To the end"/>
+                                        </Group>
+                                           </Pagination.Root>
                                 ) : null}
                             </Stack>
 
@@ -301,7 +317,7 @@ export default function Profiles() {
             ) : (
                 <Stack py={20} justify="center" align="center">
                     <Title c="dimmed" order={3}>No profiles yet..</Title>
-                    <Text c="dimmed">Start by creating new or random profile ☝️</Text>
+                    <Text c={computedColorScheme === "dark" ? "#868e96" : "#495057"}>Start by creating new or random profile ☝️</Text>
                 </Stack>
 
             )}

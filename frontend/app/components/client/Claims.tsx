@@ -1,5 +1,5 @@
 import { getAuthorisation, getDomainFile, getFeaturesFile, getMyScopes, updateScopes } from "@/app/business/requests";
-import { Title, Text, ActionIcon, Group, Button, TextInput, Select, Tooltip, Switch, Stack, Alert, FileInput, Divider } from "@mantine/core";
+import { Title, Text, ActionIcon, Group, Button, TextInput, Select, Tooltip, Switch, Stack, Alert, FileInput, Divider, useComputedColorScheme, Fieldset } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { randomId, useDisclosure } from "@mantine/hooks";
 import { IconExclamationCircle, IconFileDownload, IconTrash, IconUpload } from "@tabler/icons-react";
@@ -22,6 +22,8 @@ export const Claims = () => {
     const [domainFileError, { toggle: domainToggle }] = useDisclosure(false);
     const [featuresFileError, { toggle: featureToggle }] = useDisclosure(false);
     const [featuresFile, setFeaturesFile] = React.useState<File | null>(null);
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
     const [data, setData] = React.useState([
         {
@@ -95,22 +97,8 @@ export const Claims = () => {
             key: string; purpose: string; mandatory: boolean; name: string;
         }[]
     }) => {
-        if (!domainFile && !featuresFile) {
-            domainToggle();
-            featureToggle();
-            return;
-        }
-        if (!domainFile) {
-            domainToggle();
-            return;
-        }
-        if (!featuresFile) {
-            featureToggle();
-            return;
-        }
+
         try {
-            await sendFile(domainFile, "domain");
-            await sendFile(featuresFile, "features");
             let scopesId = await getScopeIds();
             // Double check for duplicates
             let seen = new Set();
@@ -219,6 +207,23 @@ export const Claims = () => {
         setLoading(false);
     }
 
+    const uploadDocuments = async () => {
+        if (!domainFile && !featuresFile) {
+            domainToggle();
+            featureToggle();
+            return;
+        }
+        if (!domainFile) {
+            domainToggle();
+            return;
+        }
+        if (!featuresFile) {
+            featureToggle();
+            return;
+        }
+        await sendFile(domainFile, "domain");
+        await sendFile(featuresFile, "features");
+    }
 
     React.useEffect(() => {
         init();
@@ -249,112 +254,116 @@ export const Claims = () => {
 
     if (isLoading) return <LoadingOverlay />
     return (
-        <form onSubmit={form.onSubmit(restartVerification)}>
+        <>
+            <form onSubmit={form.onSubmit(restartVerification)}>
+                <Fieldset legend="Documents">
+                    <Stack>
+                        <Group align="center" justify="flex-start" gap={6}>
+                            <FileInput
+                                w={"50%"}
+                                required
+                                error={domainFileError && "Cannot be empty!"}
+                                value={domainFile}
+                                onChange={setDomainFile}
+                                accept="application/pdf,application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                label="Proof of domain ownership"
+                                description={<Text size="xs" c={dimmed}>25MB max</Text>}
+                                leftSection={<IconUpload aria-label="Upload file" />} />
 
-            <Stack>
+                            <Stack mt={45}>
+                                <ActionIcon size="lg" disabled={!domainFile} onClick={() => domainFile && onDownload(domainFile)}><IconFileDownload aria-label="Download file" /></ActionIcon>
+                            </Stack>
 
-                <Title order={2}>Documents</Title>
-                <Stack>
-                    <Group align="center" justify="flex-start" gap={6}>
-
-
-                        <FileInput
-                            w={"50%"}
-                            required
-                            error={domainFileError && "Cannot be empty!"}
-                            value={domainFile}
-                            onChange={setDomainFile}
-                            accept="application/pdf,application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                            label="Proof of domain ownership"
-                            description="25MB max"
-                            leftSection={<IconUpload />} />
-
-                        <Stack mt={45}>
-                            <ActionIcon size="lg" disabled={!domainFile} onClick={() => domainFile && onDownload(domainFile)}><IconFileDownload /></ActionIcon>
-                        </Stack>
-
-                    </Group>
-                    <Group align="center" justify="flex-start" gap={6}>
-
-                        <FileInput
-                            w={"50%"}
-                            required
-                            error={featuresFileError && "Cannot be empty!"}
-                            value={featuresFile}
-                            onChange={setFeaturesFile}
-                            accept="application/pdf,application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                            label="Features description"
-                            description="25MB max"
-                            leftSection={<IconUpload />} />
-                        <Stack mt={45}><ActionIcon size="lg" disabled={!domainFile} onClick={() => domainFile && onDownload(domainFile)}><IconFileDownload /></ActionIcon></Stack>
-
-                    </Group>
-
-                </Stack>
-            </Stack>
-
-
-            <Stack py={24}>
-                {authInfo?.verificationStatus === "Verified" && (
-                    <Alert variant="light" color="yellow" title="Be aware!" icon={<IconExclamationCircle />}
-                    >By adding or modifing any of the scopes, we'll start the verification process again.</Alert>
-                )}
-
-            </Stack>
-
-            <Stack gap={5}>
-                <Title order={2}>Scope</Title>
-                <Text size="sm" c="dimmed">Add the claims you want to have access to. The purpose will be visible to the user.</Text>
-            </Stack>
-
-            <Stack w={"100%"} >
-
-
-                {claims.map((id, index) => (
-                    <Group key={id} align="end">
-                        <Group gap={60} justify="space-between" align="center" >
-                            <ActionIcon
-                                mt={20}
-                                onClick={() => onRemoveClaim(index)}
-                                variant="subtle"
-                                color="red">
-                                <IconTrash />
-                            </ActionIcon>
-
-                            <Select
-                                comboboxProps={{ shadow: 'md' }}
-                                data={data}
-                                required label="Claim"
-                                key={form.key(`claims.${index}.name`)}
-                                {...form.getInputProps(`claims.${index}.name`)} />
                         </Group>
+                        <Group align="center" justify="flex-start" gap={6}>
 
-                        <TextInput required label="Purpose"
-                            key={form.key(`claims.${index}.purpose`)}
-                            {...form.getInputProps(`claims.${index}.purpose`)} />
-                        <Tooltip label={form.getValues().claims[index].mandatory ? "You must provide justification in the documents" : "User can opt-out"} refProp="rootRef">
-                            <Switch label="Mandatory"
-                                size="sm"
-                                labelPosition="left"
-                                key={form.key(`claims.${index}.mandatory`)}
-                                {...form.getInputProps(`claims.${index}.mandatory`, { type: "checkbox" })}
-                            />
-                        </Tooltip>
+                            <FileInput
+                                w={"50%"}
+                                required
+                                error={featuresFileError && "Cannot be empty!"}
+                                value={featuresFile}
+                                onChange={setFeaturesFile}
+                                accept="application/pdf,application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                label="Features description"
+                                description={<Text size="xs" c={dimmed}>25MB max</Text>}
+                                leftSection={<IconUpload aria-label="Upload file" />} />
+                            <Stack mt={45}><ActionIcon size="lg" disabled={!domainFile} onClick={() => domainFile && onDownload(domainFile)}><IconFileDownload aria-label="Download file" /></ActionIcon></Stack>
+
+                        </Group>
+                        <Group align="center" justify="flex-end">
+                            <Button type="submit">Save</Button>
+                        </Group>
+                    </Stack>
+                </Fieldset>
+            </form>
+
+
+
+            <form onSubmit={form.onSubmit(uploadDocuments)}>
+                <Fieldset legend="Scope">
+                    <Text size="sm" c={dimmed}>Add the claims you want to have access to. The purpose will be visible to the user.</Text>
+                    <Stack py={24}>
+                        {authInfo?.verificationStatus === "Verified" && (
+                            <Alert variant="light" color="yellow" title="Be aware!" icon={<IconExclamationCircle aria-label="Important information icon" />}
+                            >By adding or modifing any of the scopes, we'll start the verification process again.</Alert>
+                        )}
+
+                    </Stack>
+                    <Stack w={"100%"} >
+
+
+                        {claims.map((id, index) => (
+                            <Fieldset legend={`${claims[index]}`} styles={{
+                                root: { borderColor: "transparent", padding: 0 },
+                                legend: { color: "#242424" },
+                            }}>
+                                <Group key={id} align="end">
+                                    <Group gap={60} justify="space-between" align="center" >
+                                        <ActionIcon
+                                            mt={20}
+                                            onClick={() => onRemoveClaim(index)}
+                                            variant="subtle"
+                                            color="red">
+                                            <IconTrash aria-label="Delete icon" />
+                                        </ActionIcon>
+
+                                        <Select
+                                            comboboxProps={{ shadow: 'md' }}
+                                            data={data}
+                                            required label="Claim"
+                                            key={form.key(`claims.${index}.name`)}
+                                            {...form.getInputProps(`claims.${index}.name`)} />
+                                    </Group>
+
+                                    <TextInput required label="Purpose"
+                                        key={form.key(`claims.${index}.purpose`)}
+                                        {...form.getInputProps(`claims.${index}.purpose`)} />
+                                    <Tooltip label={form.getValues().claims[index].mandatory ? "You must provide justification in the documents" : "User can opt-out"} refProp="rootRef">
+                                        <Switch label="Mandatory"
+                                            size="sm"
+                                            labelPosition="left"
+                                            key={form.key(`claims.${index}.mandatory`)}
+                                            {...form.getInputProps(`claims.${index}.mandatory`, { type: "checkbox" })}
+                                        />
+                                    </Tooltip>
+                                </Group>
+                            </Fieldset>
+                        ))}
+                    </Stack>
+                    <Group py={24}>
+                        <Button
+                            variant="outline"
+                            onClick={addNewClaim}>
+                            Add claim
+                        </Button>
                     </Group>
-                ))}
-            </Stack>
-            <Group py={24}>
-                <Button
-                    variant="outline"
-                    onClick={addNewClaim}>
-                    Add claim
-                </Button>
-            </Group>
-            <Divider py={12} />
+                    <Divider py={12} />
 
-            <Group justify="flex-end" align="flex-end">
-                <Button type={"submit"}>Verify</Button>
-            </Group>
-        </form>
+                    <Group justify="flex-end" align="flex-end">
+                        <Button type={"submit"}>Verify</Button>
+                    </Group>
+                </Fieldset>
+            </form>
+        </>
     )
 }

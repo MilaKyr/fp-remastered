@@ -23,7 +23,7 @@ const FilterProfiles = (
   return (
     <Accordion variant="separated">
       <Accordion.Item value="Filter">
-        <Accordion.Control icon={<IconFilter2 />}>Filter</Accordion.Control>
+        <Accordion.Control icon={<IconFilter2 aria-label="Open filter"/>}>Filter</Accordion.Control>
         <Accordion.Panel>
           <Group align="flex-end">
             <Group justify="flex-start" align="flex-end">

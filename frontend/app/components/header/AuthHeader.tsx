@@ -15,8 +15,8 @@ export const AuthHeader = () => {
     return (
         <Header >
             <Group px={20} justify="space-between" hiddenFrom="sm">
-                <Link href="/">
-                    <NooneLogoMini hiddenFrom='sm' size={56} />
+                <Link href="/" >
+                    <NooneLogoMini hiddenFrom='sm' size={56} aria-label="Noon.click logo" />
                 </Link>
                 <Group>
                     <ThemeColorIcon />
@@ -39,7 +39,7 @@ export const AuthHeader = () => {
                     size="sm"
                 />
                 <Link href="/" >
-                    <NooneLogo />
+                    <NooneLogo aria-label="Noon.click logo"/>
                 </Link>
                 <Group>
                     <ThemeColorIcon />

@@ -99,11 +99,12 @@ export default function ConsentPage() {
             <Group justify="space-between" align="center">
                 <Button
                     component={Link}
+                    leftSection={<IconArrowLeft aria-label="Left arrow icon"/>}
                     href={{ pathname: '/dashboard/consents' }}
                     variant="subtle"
-                ><IconArrowLeft />Back to all consents</Button>
-                <Group align="center" gap={5}><Avatar src={consent && consent.rp.logo && base64Image(consent?.rp.logo)} /><Title>{consent?.rp.name}</Title></Group>
-                <Badge size="md" defaultChecked color={consent?.status === "Accepted" ? "#40c057" : "#868e96"}>{consent?.status === "Accepted" ? "Active" : "Revoked"}</Badge>
+                >Back to all consents</Button>
+                <Group align="center" gap={5}><Avatar alt={`${consent?.rp.name} logo`} src={consent && consent.rp.logo && base64Image(consent?.rp.logo)} /><Title>{consent?.rp.name}</Title></Group>
+                <Badge role="heading" aria-level={2} size="md" defaultChecked color={consent?.status === "Accepted" ? "#40c057" : "#868e96"}>{consent?.status === "Accepted" ? "Active" : "Revoked"}</Badge>
             </Group>
 
             <Stack pt={20}>
@@ -137,13 +138,13 @@ export default function ConsentPage() {
 
                             <Stack gap={10}>
 
-                                {consent?.createdAt && <Group gap={6}><IconSignature size={20} /><Text>Granted {new Date(consent?.createdAt).toLocaleDateString()}</Text></Group>}
+                                {consent?.createdAt && <Group gap={6}><IconSignature size={20} aria-label="Icon signature" /><Text>Granted {new Date(consent?.createdAt).toLocaleDateString()}</Text></Group>}
                                 {consent?.expiresAt && expirationDate ? (
                                     <form onSubmit={form.onSubmit(setExpiration)}>
                                         <Stack gap={6}>
 
                                             <Group gap={10}>
-                                                <IconClock size={16} />
+                                                <IconClock size={16} aria-label="Icon clock"/>
                                                 <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                             </Group>
                                             <Group gap={2} w="100%" justify="flex-start" align="flex-start">
@@ -155,8 +156,8 @@ export default function ConsentPage() {
                                                     key={form.key('expire_at')}
                                                     {...form.getInputProps('expire_at')}
                                                 />
-                                                <ActionIcon onClick={() => setExpirationDate(!expirationDate)} variant="transparent">
-                                                    <IconX size={16} color="#c9c9c9" />
+                                                <ActionIcon aria-label="Close date selection tab" onClick={() => setExpirationDate(!expirationDate)} variant="transparent">
+                                                    <IconX size={16} color="#c9c9c9" aria-label="Icon close"/>
                                                 </ActionIcon>
                                             </Group>
                                             <Button type="submit">Save changes</Button>
@@ -165,14 +166,14 @@ export default function ConsentPage() {
                                 ) : consent?.expiresAt && (
                                     <Group gap={0}>
                                         <Group gap={10}>
-                                            <IconClock size={16} />
+                                            <IconClock size={16} aria-label="Icon clock"/>
                                             <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                         </Group>
                                         {consent.status === "Accepted" && (
                                             <Group gap={0} justify="flex-start">
                                                 <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>
                                                     <Group gap={3}>
-                                                        <IconPencil color="#228be6" size={16} />
+                                                        <IconPencil color="#228be6" size={16} aria-label="Icon pencil"/>
                                                     </Group>
                                                 </UnstyledButton>
                                             </Group>

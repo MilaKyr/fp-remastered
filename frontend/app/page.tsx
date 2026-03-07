@@ -37,11 +37,11 @@ export default function Home() {
   if (isLoading) return <LoadingOverlay />
   return (
     <>
+    <header>
+      <HeaderMain loggedIn={isLoggedIn} />
+    </header>
       <main>
-        <>
-          <HeaderMain loggedIn={isLoggedIn} />
           <Stack justify="center" align="center">
-
             <Stack maw={1260}>
               {/* Mobile */}
               <Stack px={20} pt={112} hiddenFrom="sm">
@@ -80,28 +80,13 @@ export default function Home() {
                     </Stack>
 
                     <Image
+                      alt="Desktop screen with EU flag, password form and green lock"
                       visibleFrom="sm"
                       w={"auto"}
                       src="/mainPicture.png" />
                   </Group>
                 </Stack>
               </Stack>
-              {/* <Group px={64} py={75} align="center" justify="center" gap={80}>
-          <Stack align="center"  >
-            <Title>Watch to know more</Title>
-
-            <AspectRatio ratio={16 / 9}>
-              <iframe
-                height="500"
-                src="https://www.youtube.com/embed/mzJ4vCjSt28"
-                title="YouTube video player"
-                style={{ border: 0, }}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </AspectRatio>
-          </Stack>
-        </Group> */}
 
               <Stack px={64} py={112} align="center" justify="center" gap={80}>
                 <Stack gap={80}>
@@ -109,7 +94,7 @@ export default function Home() {
                     <Title hiddenFrom="sm">Your privacy - secured.</Title>
                     <Title visibleFrom="sm" size={56}>Your privacy - secured.</Title>
                   </Stack>
-                  <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 3, lg: 3, xl: 3 }} >
+                  <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 3, lg: 3, xl: 3 }}>
                     <Paper mih={450}>
                       <Stack justify="center" align="center">
                         <Image
@@ -238,9 +223,8 @@ export default function Home() {
 
             </Stack>
           </Stack>
-        </>
       </main>
-      <Footer />
+        <Footer />
     </>
   )
 }

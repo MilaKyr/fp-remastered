@@ -225,7 +225,7 @@ export function ProfileForm(props: {
   if (isLoading || loadingCategories) return <LoadingOverlay />
 
   return (
-    <Stack miw={400}>
+    <Stack>
       <Group justify="flex-end">
         {!props.id && <Button onClick={setRandomValues} variant="outline">Fill with random data</Button>}
       </Group>
@@ -269,7 +269,7 @@ export function ProfileForm(props: {
               <TextInput
                 maxLength={50}
                 required={props.required && props.required.has("email")}
-                leftSection={<IconMail size={16} />}
+                leftSection={<IconMail size={16} aria-label="Icon email" />}
                 placeholder="Email"
                 key={form.key('email')}
                 {...form.getInputProps('email')}
@@ -280,7 +280,7 @@ export function ProfileForm(props: {
 
           </Group>
 
-
+         
 
           <Group grow align="stretch" justify="space-between">
             <Select
@@ -334,37 +334,39 @@ export function ProfileForm(props: {
               label="Company" />
           )}
 
-          <Group grow align="center" justify="space-between">
-            <DatePickerInput
+          <DatePickerInput
 
-              required={props.required && props.required.has("date_of_birth")}
-              w={"41%"}
-              valueFormat="DD MMM, YYYY"
-              clearable
-              minDate={dayjs().subtract(100, 'year').toString()}
-              maxDate={dayjs().subtract(18, 'year').toString()}
-              label="Date of birth"
-              value={dateofBirth}
-              onChange={updateDate}
-              placeholder="Pick date"
-            />
-
-            <Stack pt={3} gap={1}>
-              <Text size="sm">Phone number</Text>
-
-              <PhoneInput
-                required={props.required && props.required.has("phone")}
-                inputStyle={{ backgroundColor: "#2e2e2e", borderColor: '#404040', color: "#c6c6c6" }}
-                key={form.key('phone')}
-                {...form.getInputProps('phone')}
-                placeholder="Enter phone number" />
-
-
-            </Stack>
+            required={props.required && props.required.has("date_of_birth")}
+            w={"41%"}
+            valueFormat="DD MMM, YYYY"
+            clearable
+            minDate={dayjs().subtract(100, 'year').toString()}
+            maxDate={dayjs().subtract(18, 'year').toString()}
+            label="Date of birth"
+            value={dateofBirth}
+            onChange={updateDate}
+            placeholder="Pick date"
+            previousLabel="Previous"
+            clearButtonProps={{
+              'aria-label': 'Clear input',
+            }}
+          />
 
 
 
-          </Group>
+             <Stack pt={3} gap={1}>
+            <Text size="sm">Phone number</Text>
+
+            <PhoneInput
+              inputProps={{ "aria-label": "phone" }}
+              required={props.required && props.required.has("phone")}
+              inputStyle={{ backgroundColor: "#2e2e2e", borderColor: '#404040', color: "#c6c6c6" }}
+              key={form.key('phone')}
+              {...form.getInputProps('phone')}
+              placeholder="Enter phone number" />
+
+
+          </Stack>
 
 
 

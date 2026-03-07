@@ -1,4 +1,4 @@
-import { Group, Button, Spoiler, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Group, Button, Spoiler, SimpleGrid, Stack, Text, Title, useComputedColorScheme } from "@mantine/core";
 import { IconCircleNumber1Filled, IconCirclePlusFilled } from "@tabler/icons-react";
 import { ProfilePreview } from "@/app/components/profiles/ProfilePreview";
 import { ApiProfile } from "@/app/components/profiles/types";
@@ -12,15 +12,18 @@ export function ChooseProfile(props: {
     editBtnClick: (profileId: string) => void,
     required: string[]
 }) {
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
+    
     return (
         <>
             <Group justify='space-between' align="center">
                 <Group gap={2}>
-                    <IconCircleNumber1Filled color="gray" />
+                    <IconCircleNumber1Filled color="gray" aria-label="Step 1"/>
                     <Text size="lg">Choose a profile</Text>
                 </Group>
                 <Button aria-label="Create new profile"
-                    leftSection={<IconCirclePlusFilled size={20} />}
+                    leftSection={<IconCirclePlusFilled size={20} aria-label="Plus icon"/>}
                     autoContrast
                     onClick={props.newBtnClick}
                 >Create new</Button>
@@ -28,15 +31,16 @@ export function ChooseProfile(props: {
             {props.profiles.length == 0 ? (
 
                 <Stack justify="center" align="center">
-                    <Title order={5} c="dimmed">No profiles yet </Title>
-                    <Text c="dimmed">Create a new one... </Text>
+                    <Title order={5} c={dimmed}>No profiles yet </Title>
+                    <Text c={dimmed}>Create a new one... </Text>
                 </Stack>
             ) : (
 
-                <Spoiler maxHeight={300} showLabel="Show more" hideLabel="Hide">
+                <Spoiler id="spoiler" maxHeight={300} showLabel="Show more" hideLabel="Hide" aria-label="Spoiler" role="group"  >
                     <SimpleGrid cols={{ base: 1, xs: 1, sm: 2, lg: 2, xl: 3 }}>
                         {props.profiles && props.profiles.map((profile, index) => (
                             <ProfilePreview
+                                aria-labelledby="spoiler"
                                 key={index}
                                 full={profile.full}
                                 required={props.required}

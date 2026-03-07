@@ -1,5 +1,5 @@
 import React from "react"
-import { Button, Stack, Text, Group, PinInput, Image, CopyButton, ActionIcon, Tooltip, FocusTrap, ScrollArea, Alert, useComputedColorScheme } from "@mantine/core";
+import { Button, Stack, Text, Group, PinInput, Image, ActionIcon, Tooltip, FocusTrap, ScrollArea, Alert, useComputedColorScheme } from "@mantine/core";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { BluredModal } from "@/app/components/BluredModal";
 import { useDisclosure } from "@mantine/hooks";
@@ -9,6 +9,8 @@ import { nprogress } from "@mantine/nprogress";
 import { IconCheck, IconCircleNumber1Filled, IconCircleNumber2Filled, IconCircleNumber3Filled, IconCopy, IconInfoTriangle } from "@tabler/icons-react";
 import QRCode from 'qrcode';
 import { modals } from "@mantine/modals";
+import { CopyButton } from "../buttons/CopyButton";
+import { MfaPinInput } from "../forms/fields/PinInputs";
 
 const CodesModal = (props: {
     opened: boolean,
@@ -32,7 +34,7 @@ const CodesModal = (props: {
             onClose={props.onClose}
             children={
                 <ScrollArea>
-                    <Alert my={18} radius="md" variant="light" color="red" title="Important" icon={<IconInfoTriangle />}>
+                    <Alert my={18} radius="md" variant="light" color="red" title="Important" icon={<IconInfoTriangle aria-label="information icon"/>}>
                         Please, save the recovery codes you see below. This is the only time you will be able to do that. <br />
                         <strong>Those codes are single-use only.</strong>
                     </Alert>
@@ -42,13 +44,7 @@ const CodesModal = (props: {
                         ))}
                     </Stack>
                     <Group justify="space-between" py={12}>
-                        <CopyButton value={props.codes.join("\n")}>
-                            {({ copied, copy }) => (
-                                <Button variant="outline" color={copied ? 'teal' : 'blue'} onClick={copy}>
-                                    {copied ? 'Copied' : 'Copy codes'}
-                                </Button>
-                            )}
-                        </CopyButton>
+                        <CopyButton value={props.codes.join("\n")}/>
                         <Button onClick={downloadFile} > Download .txt</Button>
                     </Group>
                 </ScrollArea>
@@ -68,6 +64,8 @@ const QRCodeModal = (props: {
     const [isLoadind, setLoading] = React.useState(true);
     const [secret, setSecret] = React.useState('');
     const [showCodes, { open: openCodes, close: closeCodes }] = useDisclosure();
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057"
 
     async function generateQRcode(url: string) {
         const qrDataURL = await QRCode.toDataURL(url, {
@@ -132,21 +130,22 @@ const QRCodeModal = (props: {
                         <Stack py={12} gap={24}>
                             <Stack gap={3}>
                                 <Group gap={4}>
-                                    <IconCircleNumber1Filled /><Text>Install authenticator app on your smartphone</Text>
+                                    <IconCircleNumber1Filled aria-label="Step 1 icon"/><Text>Install authenticator app on your smartphone</Text>
                                 </Group>
                                 <Stack pl={27}>
-                                    <Text size="sm" c="dimmed">This can be Google Authenticator or Authy.</Text>
+                                    <Text size="sm" c={dimmed}>This can be Google Authenticator or Authy.</Text>
                                 </Stack>
 
                             </Stack>
 
                             <Stack gap={3}>
                                 <Group gap={4}>
-                                    <IconCircleNumber2Filled /><Text>Scan the QR code</Text>
+                                    <IconCircleNumber2Filled aria-label="Step 2"/><Text>Scan the QR code</Text>
                                 </Group>
                                 <Group justify="space-between">
                                     <Stack justify="flex-start" align="flex-start" p={12}>
                                         <Image
+                                            alt="QR code"
                                             h={250}
                                             w="auto"
                                             fit="contain"
@@ -155,18 +154,10 @@ const QRCodeModal = (props: {
                                         />
                                         <Stack gap={6} style={{ borderRadius: 5, padding: 10, backgroundColor: "#ced4da1e" }}>
                                             <Text>Can't scan QR code?</Text>
-                                            <Text c="dimmed" size="sm">Enter this secret instead:</Text>
+                                            <Text c={computedColorScheme === "dark" ? "#adb5bd" : "#495057"} size="sm">Enter this secret instead:</Text>
                                             <Group gap={2}>
                                                 <Text size="sm">{secret}</Text>
-                                                <CopyButton value={secret} timeout={2000}>
-                                                    {({ copied, copy }) => (
-                                                        <Tooltip label={copied ? 'Copied' : 'Copy'} withArrow position="right">
-                                                            <ActionIcon color={copied ? 'teal' : 'gray'} variant="subtle" onClick={copy}>
-                                                                {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                                                            </ActionIcon>
-                                                        </Tooltip>
-                                                    )}
-                                                </CopyButton>
+                                                <CopyButton value={secret}/>
                                             </Group>
 
                                         </Stack>
@@ -177,14 +168,12 @@ const QRCodeModal = (props: {
                             </Stack>
                             <Stack gap={3}>
                                 <Group gap={4}>
-                                    <IconCircleNumber3Filled /><Text>Enter verification code</Text>
+                                    <IconCircleNumber3Filled aria-label="Step 3"/><Text>Enter verification code</Text>
                                 </Group>
                                 <Stack pl={27}>
-                                    <Text size="sm" c="dimmed">Enter the 6-digit code you see in your authenticator app.</Text>
+                                    <Text size="sm" c={dimmed}>Enter the 6-digit code you see in your authenticator app.</Text>
                                 </Stack>
-                                <FocusTrap active={true}>
-                                    <PinInput onChange={setCode} pl={27} pt={12} type={"number"} length={6} />
-                                </FocusTrap>
+                                    <MfaPinInput length={6} onChange={setCode} pl={27} pt={12}/>
                             </Stack>
 
                         </Stack>
@@ -227,9 +216,7 @@ export const TwoFactorAuthenticationTab = () => {
                         Enter the 6-digit code generated by your authenticator app.
                     </Text>
                     <Stack gap={24} py={12}>
-                        <FocusTrap active={true}>
-                            <PinInput onChange={(value) => code.current = value} type={"number"} length={6} />
-                        </FocusTrap>
+                        <PinInput autoFocus={true} onChange={(value) => code.current = value} type={"number"} length={6} />
                     </Stack>
                 </Stack>
             ),

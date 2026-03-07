@@ -30,16 +30,13 @@ function Th({ children, reversed, sorted, onSort }: ThProps) {
     const Icon = sorted ? (reversed ? IconChevronUp : IconChevronDown) : IconSelector;
     return (
         <Table.Th >
-            <UnstyledButton onClick={onSort} >
-                <Group justify="space-between">
-                    <Text fw={500} fz="sm">
-                        {children}
-                    </Text>
-                    <Center >
-                        <Icon size={16} stroke={1.5} />
-                    </Center>
-                </Group>
-            </UnstyledButton>
+            <Button variant="subtle" onClick={onSort} size="compact-xs"
+                rightSection={
+                    <Icon size={16} stroke={1.5} aria-label="chevron icon" />
+                }>
+
+                {children}
+            </Button>
         </Table.Th>
     );
 }
@@ -155,6 +152,7 @@ export default function ConsentsTable() {
             <Table.Td>
                 <UnstyledButton component={Link} href={`/dashboard/consent/${consent.id}`}>
                     <Group><Avatar
+                        alt="Copmany logo"
                         name={consent.rp.name}
                         src={base64Image(consent.rp.logo)} />
                         <Text>{consent.rp.name}</Text>
@@ -163,8 +161,8 @@ export default function ConsentsTable() {
             </Table.Td>
             <Table.Td>{new Date(consent.createdAt).toLocaleDateString()}</Table.Td>
             <Table.Td>
-                <Group gap={3}>{consent.status == 'Accepted' ? <IconCheck size={18} color={"green"} /> :
-                    consent.status == 'Denied' ? <IconBan size={18} color={"red"} /> : <IconX size={18} color={"red"} />}<Text size={'sm'}>{consent.status}</Text></Group>
+                <Group gap={3}>{consent.status == 'Accepted' ? <IconCheck size={18} color={"green"} aria-label="Icon accepted" /> :
+                    consent.status == 'Denied' ? <IconBan aria-label="Icon banned" size={18} color={"red"} /> : <IconX aria-label="Icon close" size={18} color={"red"} />}<Text size={'sm'}>{consent.status}</Text></Group>
             </Table.Td>
             <Table.Td>{
                 consent.expiresAt && consent.status == 'Accepted' ? dayjs(consent.expiresAt).from(dayjs()) : ''}</Table.Td>
@@ -181,7 +179,7 @@ export default function ConsentsTable() {
     if (isLoading) return <LoadingOverlay />
     return consents && consents.length > 0 ? (
         <>
-            <Table verticalSpacing="xs" miw={700} >
+            <Table verticalSpacing="xs" miw={700} variant="vertical" layout="fixed">
                 <Table.Thead>
                     <Table.Tr>
                         <Th
@@ -209,7 +207,7 @@ export default function ConsentsTable() {
                             onSort={() => setSorting('expiresAt')}>
                             Expiries in
                         </Th>
-                        <Table.Th></Table.Th>
+                        <Table.Th aria-label="Actions"></Table.Th>
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>

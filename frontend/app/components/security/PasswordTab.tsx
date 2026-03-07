@@ -1,5 +1,5 @@
 import { hasLength, matchesField, useForm } from "@mantine/form"
-import { Stack, PasswordInput, Group, Button, Space, Alert, Text, FocusTrap, PinInput, useComputedColorScheme } from "@mantine/core";
+import { Stack, PasswordInput, Group, Button, Space, Alert, Text, FocusTrap, PinInput, useComputedColorScheme, Title } from "@mantine/core";
 import { PasswordStrength } from "@/app/components/password/PasswordStrength";
 import { PasswordPwnd } from "@/app/components/password/PasswordPwnd";
 import zxcvbn, { ZXCVBNResult } from "zxcvbn";
@@ -7,7 +7,7 @@ import React from "react";
 import { UserContext } from "@/app/contexts";
 import { getMasterKeyHash, reEncryptKeyWithPassword, validPassword } from "@/app/actions/crypto";
 import { enabledOtp, logout, logoutFrontend, updateCredentials, validateOtp } from "@/app/(auth)/utils";
-import { IconInfoTriangle } from "@tabler/icons-react";
+import { IconEye, IconEyeOff, IconInfoTriangle } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { nprogress } from "@mantine/nprogress";
 import { modals } from "@mantine/modals";
@@ -16,10 +16,10 @@ import { notifications } from "@mantine/notifications";
 const PasswordTab = () => {
     const router = useRouter();
     const [passStrength, setPassStrength] = React.useState<ZXCVBNResult | undefined>();
-    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
     const user = React.useContext(UserContext);
     let code = React.useRef("");
-
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
     const form = useForm({
         mode: "controlled",
@@ -120,29 +120,54 @@ const PasswordTab = () => {
         }
     }
 
+    const VisibilityToggleIcon = ({ reveal }: { reveal: boolean }) =>
+        reveal ? (
+            <IconEyeOff style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Hidden icon"/>
+        ) : (
+            <IconEye style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Visible icon"/>
+        );
+
     return (
         <>
             <Space h="xl" />
             <Alert
                 my={20}
-                radius="md" variant="light" color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
+                radius="md" variant="light" color={computedColorScheme === "light" ? "#e8590c" : "yellow"}
+                title={<Title order={5}>Warning</Title>} icon={<IconInfoTriangle aria-label="Information icon" />}>
                 Changing the password will log you out.
             </Alert>
             <form onSubmit={form.onSubmit(submit)}>
+                
                 <Stack gap={5} w={'50%'}>
                     <PasswordInput required label="Current password"
+                        visibilityToggleButtonProps={{
+                            'aria-label': 'Toggle password visibility',
 
+                        }}
+                        visibilityToggleIcon={VisibilityToggleIcon}
                         mt="md"
                         key={form.key('current')}
                         {...form.getInputProps('current')} />
                     <PasswordInput required label="New password"
-                        description="Minimum 16 characters"
+                        description={<Text c={dimmed} size="xs">Minimum 16 characters</Text>}
                         mt="md"
                         onMouseLeave={() => estimatePassStrength()}
                         key={form.key('new')}
-                        {...form.getInputProps('new')} />
+                        {...form.getInputProps('new')}
+                        visibilityToggleButtonProps={{
+                            'aria-label': 'Toggle password visibility',
+                        }}
+                        visibilityToggleIcon={VisibilityToggleIcon}
+                        />
+
                     <PasswordStrength passwordStrength={passStrength} />
-                    <PasswordInput required label="Repeat password" mt="md"
+                    <PasswordInput 
+                        visibilityToggleButtonProps={{
+                            'aria-label': 'Toggle password visibility',
+
+                        }}
+                        visibilityToggleIcon={VisibilityToggleIcon}
+                        required label="Repeat password" mt="md"
                         key={form.key('repeated')}
                         {...form.getInputProps('repeated')} />
                     <Space h="sm" />

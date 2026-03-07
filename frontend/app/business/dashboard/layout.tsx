@@ -54,7 +54,7 @@ export default function ClientDashboardLayout({ children }: { children: React.Re
         <ClientContext.Provider value={client || null}>
           <AppShell
             padding="md"
-            header={{ height: 85 }}
+            header={{ height: 90 }}
             navbar={{
               width: 300,
               breakpoint: 'sm',

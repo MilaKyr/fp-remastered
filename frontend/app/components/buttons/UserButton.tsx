@@ -16,6 +16,7 @@ export const UserButton = (props: UserButtonInfo) => {
     <Group justify='space-between' px={15} py={5}>
       <Group>
         <Avatar
+          alt='Avatar'
           name={avatar_name}
           radius="xl"
           src={props.user.photo && base64Image(props.user.photo)}
@@ -31,10 +32,12 @@ export const UserButton = (props: UserButtonInfo) => {
 
       </Group>
       <Tooltip label="Logout">
-        <ActionIcon onClick={props.onLogout}
+        <ActionIcon 
+          aria-label='Logout'
+          onClick={props.onLogout}
           m={10}
           variant="transparent">
-          <IconLogout size={18} color={'#c92a2a'} />
+          <IconLogout size={18} color={'#c92a2a'} aria-label="Logout icon"/>
         </ActionIcon>
       </Tooltip>
     </Group>

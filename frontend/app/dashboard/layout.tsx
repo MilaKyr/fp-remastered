@@ -98,11 +98,12 @@ const onboardingSteps: OnboardingTourStep[] = [
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [opened] = useDisclosure();
   const { width } = useViewportSize();
   const [user, setUser] = React.useState<DashboardUser | undefined>();
   const [isLoading, setLoading] = React.useState<boolean>(true);
   const [started, { open, close }] = useDisclosure(false);
+  const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
+  const [desktopOpened, { toggle: toggleDesktop }] = useDisclosure(true);
 
   React.useEffect(() => {
     async function decryptUser() {
@@ -139,28 +140,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (isLoading) return (<section><LoadingOverlay /></section>)
   if (user)
     return (
-      <OnboardingTour
-        tour={onboardingSteps}
-        started={started}
-        onOnboardingTourEnd={close}
-        onOnboardingTourClose={close}
-        maw={400}
-
-
-      >
+      <UserContext.Provider value={user}>
         <section>
-          <UserContext.Provider value={user}>
+
+
+
+          <OnboardingTour
+            tour={onboardingSteps}
+            started={started}
+            onOnboardingTourEnd={close}
+            onOnboardingTourClose={close}
+            maw={400}
+
+
+          >
 
             <AppShell
               padding="md"
-              header={{ height: 85 }}
+              header={{ height: 90 }}
               navbar={{
                 width: 300,
                 breakpoint: 'sm',
-                collapsed: { mobile: !opened },
+                collapsed: { mobile: !mobileOpened, desktop: !desktopOpened },
               }}
             >
-              <Header />
+              <header>
+                <Header opened={mobileOpened} toggle={toggleMobile}/>
+              </header>
+
+
               <Navbar started={started} user={user} onLogout={logoutUser} />
               <AppShell.Main>
                 <Container size={`${Math.min(100, 100 / (width / 500) + 50)}%`}>
@@ -170,8 +178,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </Container>
               </AppShell.Main>
             </AppShell>
+          </OnboardingTour>
 
-          </UserContext.Provider>
-        </section></OnboardingTour>
+
+
+        </section>
+      </UserContext.Provider>
     )
 }

@@ -13,11 +13,13 @@ import { IconInfoTriangle } from "@tabler/icons-react";
 import React from "react";
 import { getContactEmail, updateEmail } from "../../requests";
 import { useRouter } from "next/navigation";
+import { useViewportSize } from "@mantine/hooks";
 
 export default function BusinessSettings() {
     const router = useRouter();
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
-
+    const { width } = useViewportSize();
+    
     React.useEffect(() => {
         async function init() {
             const email = await getContactEmail();
@@ -75,41 +77,43 @@ export default function BusinessSettings() {
             onConfirm: async () => { },
         });
     return (
-        <Stack>
-            <form onSubmit={emailForm.onSubmit(update)}>
-                <Fieldset legend="Change email">
-                    <Alert
-                        my={20}
-                        radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
-                        Changing email will log you out.
-                    </Alert>
-                    <TextInput required label="Current email" w={'50%'}
-                        key={emailForm.key('old_email')}
-                        {...emailForm.getInputProps('old_email')} />
+        <Stack justify="center" align="center">
+            <Stack maw={1560} miw={width * 0.5}>
+                <form onSubmit={emailForm.onSubmit(update)}>
+                    <Fieldset legend="Change email">
+                        <Alert
+                            my={20}
+                            radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle aria-label="Important information" />}>
+                            Changing email will log you out.
+                        </Alert>
+                        <TextInput required label="Current email" w={'50%'}
+                            key={emailForm.key('old_email')}
+                            {...emailForm.getInputProps('old_email')} />
 
-                    <TextInput required label="New email" w={'50%'}
-                        key={emailForm.key('new_email')}
-                        {...emailForm.getInputProps('new_email')} />
+                        <TextInput required label="New email" w={'50%'}
+                            key={emailForm.key('new_email')}
+                            {...emailForm.getInputProps('new_email')} />
 
-                    <Space h="sm" />
-                    <Group justify="flex-end"><Button
-                        type="submit">Save</Button></Group>
+                        <Space h="sm" />
+                        <Group justify="flex-end"><Button
+                            type="submit">Save</Button></Group>
 
+                    </Fieldset>
+                </form>
+
+                <Space h="xl" />
+
+                <Fieldset legend="Danger zone"
+                    styles={{
+                        root: { borderColor: '#cf1e1e' },
+                        legend: { color: computedColorScheme === "light" ? '#e03131' :  '#fa5252'},
+                    }}
+                >
+                    <Group justify="space-between">
+                        <Button onClick={() => openDeleteAccountModal()} variant="filled" autoContrast color={computedColorScheme === "light" ? "#e03131" : "red"}>Delete account</Button>
+                    </Group>
                 </Fieldset>
-            </form>
-
-            <Space h="xl" />
-
-            <Fieldset legend="Danger zone"
-                styles={{
-                    root: { borderColor: '#cf1e1e' },
-                    legend: { color: '#e03131' },
-                }}
-            >
-                <Group justify="space-between">
-                    <Button onClick={() => openDeleteAccountModal()} variant="filled" autoContrast color={computedColorScheme === "light" ? "#e03131" : "red"}>Delete account</Button>
-                </Group>
-            </Fieldset>
+            </Stack>
         </Stack>
     )
 }

@@ -41,5 +41,5 @@ export default function Home() {
   }, [])
 
   if (isLoading && userData === undefined) return <LoadingOverlay />
-  if (userData) return <Profiles />
+  if (userData) return (<Profiles />)
 }

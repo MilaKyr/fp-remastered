@@ -78,12 +78,12 @@ export default function LoginForm() {
         localStorage.setItem("userKey", user.key);
         if (user.otp_enabled) {
           router.push("/login/two-factor-authentication?callbackUrl=" + callbackUrl + createQueryString())
-        } else if (token !== undefined && token !== null) {
+        }  else if (token !== undefined && token !== null) {
           if (callbackUrl.startsWith("/dashboard")) {
             router.push(callbackUrl + "?" + createQueryString() + "?onboarding=true");
           }
           router.push(callbackUrl + "?" + createQueryString());
-        } else {
+        } else  {
           router.push(callbackUrl + "?" + createQueryString());
         }
         nprogress.complete();
@@ -137,7 +137,7 @@ export default function LoginForm() {
 
   return (
     <Stack align="center" my={120}>
-      <Stack maw={520}>
+      <Stack maw={520} miw={300}>
         {client ? (
           <Stack justify="center" align="center" gap={4}>
             <Avatar style={{ marginBottom: 25 }} size="xl" src={base64Image(client.logo)} />
@@ -176,8 +176,8 @@ export default function LoginForm() {
               </Button></>
           </Paper>
         </form>
+         </Stack>
       </Stack>
-    </Stack>
   )
 
 }

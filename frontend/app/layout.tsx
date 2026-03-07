@@ -1,13 +1,12 @@
 import React, { Suspense } from 'react';
 import '@mantine/core/styles.css';
-import '@mantine/tiptap/styles.css';
+import '@mantine/code-highlight/styles.css';
 import '@mantine/notifications/styles.css';
 import '@mantine/dropzone/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/charts/styles.css';
 import '@mantine/nprogress/styles.css';
 import 'react-international-phone/style.css';
-import '@mantine/code-highlight/styles.css';
 import '@gfazioli/mantine-border-animate/styles.css';
 import '@gfazioli/mantine-border-animate/styles.layer.css';
 import '@gfazioli/mantine-onboarding-tour/styles.css';
@@ -27,6 +26,7 @@ export const metadata = {
 
 const theme = createTheme({
   autoContrast: true,
+  focusRing: "auto"
 });
 
 
@@ -36,21 +36,21 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+
   return (
     <html lang="en" {...mantineHtmlProps}>
       <head>
         <ColorSchemeScript />
         <meta
           name="viewport"
-          content="minimum-scale=1, initial-scale=1, width=device-width, user-scalable=no"
+          content="width=device-width, initial-scale=1"
         />
       </head>
       <body>
         <MantineProvider defaultColorScheme="dark" theme={theme}>
           <CodeHighlightAdapterProvider adapter={shikiAdapter}>
             <Notifications position="top-right" zIndex={2077} />
-
-            <NavigationProgress />
+            <NavigationProgress aria-label='Request progress bar'/>
             <ModalsProvider>
 
               <Suspense>

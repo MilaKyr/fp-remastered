@@ -7,6 +7,7 @@ const InfoIcon = (props: { label: string, iconSize: number }) => {
     return (
         <Tooltip label={props.label}>
             <IconInfoCircle
+                aria-label="Information icon"
                 color={computedColorScheme === 'light' ? '#868e96' : "#404041"}
                 size={props.iconSize} />
         </Tooltip>

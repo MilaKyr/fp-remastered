@@ -10,7 +10,7 @@ import {
     TextInput,
     Title,
     Stack,
-    Avatar,
+    useComputedColorScheme,
 } from '@mantine/core';
 import { useForm, isEmail, isNotEmpty } from '@mantine/form';
 import { RegistrationEmail } from "@/app/components/RegistrationEmail";
@@ -21,7 +21,8 @@ import { UploadAvatar } from "@/app/components/DropZoneAvatar";
 
 export default function RegistrationForm() {
     const [success, setSuccess] = React.useState<boolean>(false);
-
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057"
 
     const submit = async (
         values: { email: string; name: string; photo: string; }) => {
@@ -68,7 +69,7 @@ export default function RegistrationForm() {
                         <Group justify="center">
                             <Title ta="center" >Welcome to Noone!</Title>
                         </Group>
-                        <Text ta="center" size="sm" c="dimmed">We're thirlled you decided to do business with us!</Text>
+                        <Text ta="center" size="sm" c={dimmed}>We're thirlled you decided to do business with us!</Text>
                     </Stack>
                     <>
                         <form onSubmit={form.onSubmit(submit)}>
@@ -87,7 +88,7 @@ export default function RegistrationForm() {
 
                                     <Stack gap={3}>
                                         <Group gap={6} justify="flex-start" align="center">
-                                            <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} />
+                                            <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} aria-label="Required"/>
                                         </Group>
 
                                         <UploadAvatar form={form} />
@@ -100,7 +101,7 @@ export default function RegistrationForm() {
                                     my={12}
                                     label="Company Email"
                                     placeholder="you@noone.com"
-                                    description={"This address will be used to notify you about your application status"}
+                                    description={<Text c={dimmed} size="xs">This address will be used to notify you about your application status</Text>}
                                     required
                                     radius="md"
                                     key={form.key('email')}

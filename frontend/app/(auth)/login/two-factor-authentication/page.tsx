@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import { useDisclosure } from "@mantine/hooks";
 import { cleanSearchParams } from "@/app/(auth)/login/utils";
+import { LoginPinInput, MfaPinInput } from "@/app/components/forms/fields/PinInputs";
 
 /**
  * Page for twp-factoru authenrication 
@@ -68,15 +69,13 @@ export default function TwoFactorAuth() {
                         </Group>
                         <form onSubmit={codeForm.onSubmit(validate)}>
                             <Stack gap={24} py={12}>
-                                <FocusTrap active={true}>
-                                    <PinInput {...codeForm.getInputProps('code')} type={"number"} length={isCode ? 5 : 6} />
-                                </FocusTrap>
+                                {isCode ? <LoginPinInput length={5} {...codeForm.getInputProps('code')}/> : <MfaPinInput length={6} {...codeForm.getInputProps('code')} />}
                                 <Button type="submit">Confirm</Button>
                             </Stack>
                         </form>
-                        <Group justify="flex-end" align="flex-end" gap={2}>
+                        <Group justify="flex-end" align="center" gap={2}>
                             <Text size="xs" variant="transparent">Don't have a smartphone?</Text>
-                            <UnstyledButton onClick={toggle}><Text td="underline" size="xs">Use recovery code instead</Text></UnstyledButton>
+                            <Button variant="subtle" td="underline" size="compact-xs" onClick={toggle}>Use recovery code instead</Button>
                         </Group>
                     </Stack>
                 </Paper>

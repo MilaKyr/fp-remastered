@@ -19,6 +19,7 @@ import { useThrottledCallback } from '@tanstack/react-pacer';
 import { loginClient, sendClientEmail } from "@/app/(auth)/utils";
 import { nprogress } from "@mantine/nprogress";
 import { completeRegistration } from "../../requests";
+import { LoginPinInput } from "@/app/components/forms/fields/PinInputs";
 
 
 export default function LoginForm() {
@@ -133,18 +134,18 @@ export default function LoginForm() {
                                 onClick={() => resendThrottler(emailForm.getValues())}>
                                     <Text size="sm" c="blue" td={"underline"}>Resend</Text></UnstyledButton></Group>
                             </Stack>
-                            <PinInput
+                            <LoginPinInput
                                 length={8}
                                 {...codeForm.getInputProps('code')} />
 
                             <Group justify="space-around">
                                 <Button
                                     onClick={toggle}
+                                    leftSection={<IconArrowLeft size={16} aria-label="Go back icon"/>}
                                     mt="xl"
                                     radius="md"
                                     variant="subtle"
                                 >
-                                    <IconArrowLeft size={16} />
                                     Back
                                 </Button>
 

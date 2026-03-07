@@ -12,6 +12,7 @@ import {
   TextInput,
   Title,
   Stack,
+  useComputedColorScheme,
 } from '@mantine/core';
 import * as crypto from 'node:crypto';
 import { useForm, isEmail, hasLength, matchesField } from '@mantine/form';
@@ -35,6 +36,7 @@ export default function RegistrationForm() {
   const [orangeWarning, setOrangeWarning] = React.useState<boolean>(false);
   const [banWarning, setBanWarning] = React.useState<boolean>(false);
   const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
+  const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
   const estimatePassStrength = () => {
     let pass = form.getValues().password;
@@ -208,7 +210,7 @@ export default function RegistrationForm() {
                 key={form.key('email')}
                 {...form.getInputProps('email')} />
               <PasswordInput
-                description="This should be a strong password, minimum 16 characters long"
+                description={<Text size="xs" c={computedColorScheme === "dark" ? "#868e96" : "#495057"}>This should be a strong password, minimum 16 characters long</Text>}
                 label="Password"
                 placeholder="Your password"
                 required mt="md"

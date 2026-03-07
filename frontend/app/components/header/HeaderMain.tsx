@@ -19,13 +19,14 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
     <Header >
       <Group justify='space-between' hiddenFrom='sm' px={20} my={10}>
         <Link href="/">
-          <NooneLogoMini hiddenFrom='sm' size={56} />
+          <NooneLogoMini hiddenFrom='sm' aria-label="Logo Noone.click" size={56} />
         </Link>
         <Group>
           <ThemeColorIcon />
-          <Menu shadow="md" width={200}>
+          <Menu shadow="md" width={200} aria-label="Main menu">
             <Menu.Target>
               <Burger
+                aria-label='Header menu'
                 opened={opened}
                 onClick={toggle}
                 hiddenFrom="sm"
@@ -34,26 +35,26 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
             </Menu.Target>
             <Menu.Dropdown>
 
-              <Menu.Item leftSection={<IconTie size={14} />}>
-                <a href={"/business/login"}>Business</a>
+              <Menu.Item leftSection={<IconTie size={14} />}  component='a' href="/business/login">
+              Business
               </Menu.Item>
               {props.loggedIn ? (
                 <>
-                  <Menu.Item leftSection={<IconLogin2 size={14} />}>
-                    <a href={"/login"}>Login</a>
+                  <Menu.Item leftSection={<IconLogin2 size={14} aria-label="Login icon"/>} component='a' href="/login">
+                    Login
                   </Menu.Item>
-                  <Menu.Item leftSection={<IconUserPlus size={14} />}>
-                    <a href={"/register"}>Sign up</a>
+                  <Menu.Item leftSection={<IconUserPlus size={14} aria-label="Sign up" />} component='a' href="/register">
+                  Sign up
                   </Menu.Item>
                 </>) : (
-                <Menu.Item leftSection={<IconLogin2 size={14} />}>
-                  <a href={"/dashboard"}>Dashboard</a>
+                <Menu.Item leftSection={<IconLogin2 size={14} aria-label="Back to dashboard" />} component='a' href="/dashboard">
+                  Dashboard
                 </Menu.Item>
               )}
 
               <Divider />
-              <Menu.Item leftSection={<IconBrandGithub size={14} />}>
-                <a href={"/"}>Github</a>
+              <Menu.Item leftSection={<IconBrandGithub size={14} />} component='a' href="/">
+              Github
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
@@ -63,7 +64,7 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
 
       <Group px={128} visibleFrom='sm' justify='space-between'>
         <Link href="/" >
-          <NooneLogo visibleFrom='sm' />
+          <NooneLogo visibleFrom='sm' aria-label="Logo Noone.click" />
         </Link>
 
         <Group align="center" justify="space-between">
@@ -74,7 +75,7 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
             <Group align="center"
               wrap="wrap">
               <ThemeColorIcon />
-              <Button size="md" leftSection={<IconBrandGithub size={20} />} variant="default">
+              <Button size="md" leftSection={<IconBrandGithub size={20} aria-label="Github logo"/>} component={Link} href="/" variant="default">
                 Github
               </Button>
             </Group>

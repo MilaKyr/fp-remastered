@@ -303,8 +303,8 @@ export default function Account() {
 
     return (
         <>
-            <form onSubmit={form.onSubmit(updatePersonal)}>
-                <Fieldset legend="Customize account">
+            <form onSubmit={form.onSubmit(updatePersonal)} aria-label="Personal information form">
+                <Fieldset legend="Customize account" aria-label="Personal information form">
                     <Stack>
                         <Group gap={64}>
                             <TextInput
@@ -335,11 +335,11 @@ export default function Account() {
 
             <Space h="md" />
 
-            <form onSubmit={form.onSubmit(updateEmail)}>
+            <form onSubmit={form.onSubmit(updateEmail)} aria-label="Email update form">
                 <Fieldset legend="Change email">
                     <Alert
                         my={20}
-                        radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle />}>
+                        radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle aria-label="Important information icon"/>}>
                         Changing email will log you out.
                     </Alert>
                     <TextInput required label="New email" w={'50%'}
@@ -361,7 +361,7 @@ export default function Account() {
             <Fieldset legend="Danger zone"
                 styles={{
                     root: { borderColor: '#cf1e1e' },
-                    legend: { color: '#e03131' },
+                    legend: { color: computedColorScheme === "light" ? '#e03131' :  '#fa5252'},
                 }}
             >
                 <Group justify="space-between">

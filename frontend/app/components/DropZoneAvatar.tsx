@@ -43,6 +43,7 @@ export const UploadAvatar = (props: {
         <Group align="flex-start" gap={0}>
 
             <Dropzone
+                role="button"
                 multiple={false}
                 w={70}
                 h={70}
@@ -58,6 +59,7 @@ export const UploadAvatar = (props: {
                     avatar ? (
                         <Stack>
                             <Avatar
+                                alt="Avatar"
                                 w={70}
                                 h={70}
                                 src={base64Image(avatar)} />
@@ -66,17 +68,17 @@ export const UploadAvatar = (props: {
 
                     ) : (
                         <>
-                            <Group pt={17} align="center" justify="center" gap="lg" style={{ pointerEvents: 'none' }}>
+                            <Group  pt={17} align="center" justify="center" gap="lg" style={{ pointerEvents: 'none' }}>
                                 <Dropzone.Accept>
-                                    <IconUpload size={32} color="var(--mantine-color-blue-6)" stroke={1.5} />
+                                    <IconUpload size={32} color="var(--mantine-color-blue-6)" stroke={1.5} aria-label="Icon upload"/>
                                 </Dropzone.Accept>
 
                                 <Dropzone.Reject>
-                                    <IconX size={32} color="var(--mantine-color-red-6)" stroke={1.5} />
+                                    <IconX size={32} color="var(--mantine-color-red-6)" stroke={1.5} aria-label="Icon reject"/>
                                 </Dropzone.Reject>
 
                                 <Dropzone.Idle>
-                                    <IconPhoto size={32} color="var(--mantine-color-dimmed)" stroke={1.5} />
+                                    <IconPhoto size={32} color="var(--mantine-color-dimmed)" stroke={1.5} aria-label="Icon photo" />
                                 </Dropzone.Idle>
                             </Group>
                         </>
@@ -85,7 +87,7 @@ export const UploadAvatar = (props: {
 
             </Dropzone>
             <ActionIcon onClick={removeAvatar} variant="transparent">
-                <IconX size={16} color="gray" />
+                <IconX size={16} color="gray" aria-label="Icon close"/>
             </ActionIcon>
         </Group>
     )

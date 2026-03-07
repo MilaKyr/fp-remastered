@@ -50,7 +50,7 @@ const NavbarButton = (props: {
         style={{ borderRadius: 5, backgroundColor: bckgColor }}>
         <Group justify="space-between" gap={0} pl={12}>
           <Box style={{ display: 'flex', alignItems: 'center' }}>
-            <Icon size={18} />
+            <Icon size={18} aria-label={`${props.buttonName}`}/>
             <Box ml="md">{props.buttonName}</Box>
           </Box>
         </Group>
@@ -71,6 +71,7 @@ const Navbar = (props: Props) => {
         <Group justify='space-between' px={15} py={5}>
           <Group>
             <Avatar
+              alt="Company logo"
               name={props.client?.name}
               radius="xl"
               src={props.client?.logo && base64Image(props.client?.logo)}
@@ -81,7 +82,7 @@ const Navbar = (props: Props) => {
             <ActionIcon onClick={props.onLogout}
               m={10}
               variant="transparent">
-              <IconLogout size={18} color={'#c92a2a'} />
+              <IconLogout size={18} color={'#c92a2a'} aria-label="Logout icon" />
             </ActionIcon>
           </Tooltip>
         </Group>
