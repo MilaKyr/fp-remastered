@@ -6,6 +6,7 @@ var jwt = require('jsonwebtoken');
 var jwksClient = require('jwks-rsa');
 const crypto = require('crypto');
 require('dotenv').config();
+const querystring = require('querystring')
 
 let users;
 
@@ -71,7 +72,7 @@ app.get('/api/data', (req, res) => {
 app.get("/redirect", async (req, res) => {
   // Extract the code from the query parameters
   if (req.query.error) {
-    const redirectUrl = `${process.env.FRONTEND_URL}/${req.query}`;
+    const redirectUrl = `${process.env.FRONTEND_URL}?${querystring.stringify(req.query)}`;
       return res.redirect(redirectUrl);
   }
   const code = req.query.code;
