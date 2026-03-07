@@ -17,7 +17,7 @@ pub struct Model {
     pub secret: Option<String>,
     #[sea_orm(column_type = "Text", nullable)]
     pub public_key: Option<String>,
-    #[sea_orm(default_value = "client_secret_basic")]
+    #[sea_orm(default_value = "private_jwt")]
     pub auth_method: OidcAuthMethod,
     pub contact_email: String,
     pub created_at: TimeDateTime,
