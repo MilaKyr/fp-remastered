@@ -127,8 +127,8 @@ pub async fn redirect(
         .authorised_client(&q.client_id, &q.redirect_uri)
         .await?
     {
-        state.save_auth_request(&q).await?;
         if let Some(consent_id) = state.get_consent_if_exists(&user_id, &q.client_id).await {
+            state.save_auth_request(&q).await?;
             let code = state.get_auth_code(consent_id).await?;
             let url_params = vec![("code", &*code), ("state", &*q.state), ("iss", &*iss)];
             return Ok(get_appropriate_response_frontend(

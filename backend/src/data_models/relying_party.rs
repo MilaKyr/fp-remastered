@@ -37,9 +37,9 @@ impl From<ClientAuthorisation> for OidcAuthMethod {
 )]
 #[sea_orm(entity = "entity::relying_party::Entity")]
 pub struct RelyingPartyUserBrief {
-    id: Uuid,
-    name: String,
-    logo: String,
+    pub id: Uuid,
+    pub name: String,
+    pub logo: String,
 }
 
 impl From<&relying_party::Model> for RelyingPartyUserBrief {

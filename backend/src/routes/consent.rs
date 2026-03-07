@@ -25,15 +25,11 @@ pub async fn create_consent(
     user: Option<Identity>,
 ) -> actix_web::Result<impl Responder, ApiError> {
     let user_id = verify_user(&user, &state).await?;
-    let consent_id = state
+    state
         .create_consent(&user_id, &*payload)
         .await
         .map_err(|err| Into::<ApiError>::into(err))?;
-    let auth_code = state
-        .get_auth_code(consent_id)
-        .await
-        .map_err(|err| Into::<ApiError>::into(err))?;
-    Ok(Json(auth_code))
+    Ok(Json("success"))
 }
 
 #[utoipa::path(

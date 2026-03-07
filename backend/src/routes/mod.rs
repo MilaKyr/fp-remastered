@@ -24,7 +24,6 @@ pub use sso::*;
 pub use user::*;
 pub use business::*;
 
-use crate::data_models::FlatProfile;
 use crate::errors::ApiError;
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
@@ -82,11 +81,5 @@ async fn dashboard(
         .get_profiles_for(&user_id)
         .await
         .map_err(|_| ApiError::Unauthorized)?;
-    let mut flat_profiles = vec![];
-    for profile in profiles.into_iter() {
-        if let Ok(flat_profile) = FlatProfile::try_from(profile) {
-            flat_profiles.push(flat_profile);
-        }
-    }
-    Ok(Json(json!({"user": user, "profiles": flat_profiles})))
+    Ok(Json(json!({"user": user, "profiles": profiles})))
 }

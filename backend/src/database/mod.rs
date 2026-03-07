@@ -175,6 +175,14 @@ impl Database {
     pub async fn get_consent_if_exists(&self, user_id: &Uuid, client_id: &Uuid) -> Option<Uuid> {
         self.sql_db.get_consent_if_exists(user_id, client_id).await
     }
+    
+    pub async fn get_tokens(&self, consent_id: &Uuid) -> Result<Option<(String, String)>, DatabaseError> {
+        self.sql_db.get_tokens(consent_id).await
+    }
+    
+    pub async fn get_full_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentFull>, DatabaseError> {
+        self.sql_db.get_full_consents_for(user_id).await
+    }
 
     pub async fn validate_auth_code(
         &self,

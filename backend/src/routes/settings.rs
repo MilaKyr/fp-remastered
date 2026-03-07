@@ -1,9 +1,9 @@
-use crate::data_models::{LoginSettings, SessionSettings};
+use crate::data_models::{DataType, LoginSettings, SessionSettings};
 use crate::errors::ApiError;
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
-use actix_web::web::{Data, Json};
+use actix_web::web::{Data, Json, Path};
 use actix_web::{get, patch, Responder};
 
 #[utoipa::path(
@@ -103,3 +103,31 @@ async fn get_login(
         .map_err(|_| ApiError::InternalError)?;
     Ok(Json(history))
 }
+
+
+
+#[utoipa::path(
+    get,
+    path = "/login",
+    tag="Settings",
+    context_path = "api/user/settings",
+    request_body = SessionSettings,
+    params(("user_id" = Uuid, Cookie,)),
+    responses(
+        (status = 200, description = "Get session duration")
+    )
+)]
+#[get("/gdpr/{data_type}")]
+async fn data_request(
+    state: Data<AppState>,
+    user: Option<Identity>,
+    data_type: Path<DataType>
+) -> actix_web::Result<impl Responder, ApiError> {
+    let user_id = verify_user(&user, &state).await?;
+    let data = state
+        .get_requested_data(&user_id, data_type.into_inner())
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    Ok(Json(data))
+}
+

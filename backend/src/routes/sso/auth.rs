@@ -34,16 +34,64 @@ fn extract_client(auth_query: &HashMap<String, String>) -> Option<AuthClientCred
     let client_uuid = Uuid::from_str(&client_id).ok()?;
     let redirect_uri = auth_query.get(&"redirect_uri".to_string())?;
     let redirect_url = Url::parse(&*decode_from_urlencoded(redirect_uri)).ok()?;
+    // if redirect_url.scheme() != "https" {
+    //     return None;
+    // }
     Some(AuthClientCredentials {
         id: client_uuid,
         redirect_url,
     })
 }
 
+fn shannon_entropy(s: &String) -> f32 {
+    let n = s.len() as f32;
+    if n == 0.0 {
+        return 0.0;
+    }
+    let mut hm = HashMap::new();
+    for c in s.chars() {
+        hm.entry(c).and_modify(|v| *v += 1).or_insert(1);
+    }
+    if hm.len() == 1 {
+        return 0.0;
+    }
+    let mut entropy = 0.0;
+    for cnt in hm.values() {
+        let prob = *cnt as f32 / n;
+        entropy -= prob * prob.log2();
+    }
+    entropy
+}
+
+fn max_shannon_entropy(n: f32) -> f32 {
+    let prob = 1.0 / n;
+    prob * prob.log2() * n * -1.0
+}
+
+fn entropy_average_up(value: &String) -> bool {
+    let max_entropy = max_shannon_entropy(value.len() as f32);
+    let current_entropy = shannon_entropy(value);
+    current_entropy >= max_entropy / 2.0
+}
+
 fn get_state(auth_query: &HashMap<String, String>) -> Option<String> {
     let state = auth_query.get(&"state".to_string())?;
-    // TODO check for entropy
+    if state.is_empty() || state == &"state".to_string() || state.len() < 4 || !entropy_average_up(state) {
+        return None;
+    }
     Some(state.clone())
+}
+
+fn check_nonce(auth_query: &HashMap<String, String>) -> Option<String> {
+    let scopes = auth_query.get(&"scope".to_string())?;
+    if scopes.contains("open_id") {
+        let nonce = auth_query.get(&"nonce".to_string())?;
+        if nonce.is_empty() || nonce == &"nonce".to_string() || nonce.len() < 4 || !entropy_average_up(nonce) {
+            return None;
+        }
+        return Some(nonce.clone())
+    }
+    Some("nonce not required".to_string())
 }
 
 fn get_prompts(auth_query: &HashMap<String, String>) -> Result<Vec<PromptType>, SSOError> {
@@ -71,6 +119,11 @@ fn get_prompts(auth_query: &HashMap<String, String>) -> Result<Vec<PromptType>, 
 fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOError> {
     for (key, value) in auth_query.iter() {
         match key.as_str() {
+            "id_scope" => {
+                if !is_validate_scope(value) {
+                    return Err(SSOError::InvalidScope);
+                }
+            }
             "scope" => {
                 if !is_validate_scope(value) {
                     return Err(SSOError::InvalidScope);
@@ -90,6 +143,9 @@ fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOErr
             _ => {}
         }
     }
+    if let None = auth_query.get("code_challenge") {
+        return Err(SSOError::InvalidRequest)
+    };
     Ok(())
 }
 
@@ -133,6 +189,13 @@ async fn handle_auth_request(
             ));
         }
     };
+    if let None = check_nonce(&auth_query) {
+        return Ok(get_appropriate_response(
+                auth_query.get("response_mode").cloned(),
+                &client.redirect_url.to_string(),
+                &[("error", "invalid_request"), ("iss", &*iss), ("state", &*state)],
+            ));
+    }
     let mut prompt = match get_prompts(&auth_query) {
         Ok(prompts) => prompts,
         Err(_) => {
@@ -234,7 +297,7 @@ async fn handle_auth_request(
                         Ok(Redirect::to(url).see_other())
                     }
                 } else {
-                    // user is logged in, but not consent exists
+                    // user is logged in, but consent wasn't given
                     if prompt.contains(&PromptType::None) {
                         // user has no consent, but RP asks not to ask for it
                         return Ok(get_appropriate_response(

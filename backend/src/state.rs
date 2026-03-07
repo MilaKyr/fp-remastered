@@ -3,7 +3,7 @@ use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::{LoggedUserResponse, PartialUserUpload};
-use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse, FlatSharedProfile};
+use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse, FlatSharedProfile, DataType, RequestedData, AllData, FlatProfile, GdprProfile};
 use crate::database::postgres::partial_models::ClientKeys;
 use crate::database::Database;
 use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenError};
@@ -74,8 +74,9 @@ impl AppState {
             .map_err(|err| StateError::DatabaseError(err))
     }
 
-    pub async fn save_auth_request(&self, auth_request: &AuthGetRequest) -> Result<(), StateError> {
+    pub async fn save_auth_request(&self, auth_request: &AuthGetRequest) -> Result<String, StateError> {
         let value = serde_json::to_string(&auth_request.pkce())?;
+        let auth_code = Crypto::generate_auth_code();
         self.db
             .save_auth_request(
                 &auth_request.client_id,
@@ -83,10 +84,10 @@ impl AppState {
                 value,
                 auth_request.nonce.clone(),
                 auth_request.oidc_scope(),
-                auth_request.is_openid(),
+                auth_request.is_openid()
             )
-            .await
-            .map_err(StateError::from)
+            .await?;
+        Ok(auth_code)
     }
 
     pub async fn validate_redirect_uri_from_auth(&self, client: &Client) -> Result<(), StateError> {
@@ -266,8 +267,9 @@ impl AppState {
         consent_id: &Uuid,
     ) -> Result<TokenResponse, StateError> {
         let consent_key = self.db.get_consent_key(consent_id).await?;
-        let access_token = Crypto::generate_token(32);
-        let refresh_token = Crypto::generate_token(48);
+        let (access_token, refresh_token) = self.db.get_tokens(consent_id).await?.unwrap_or_else(|| {
+            (Crypto::generate_token(32), Crypto::generate_token(48))
+        });
         let granted_scope = self.match_scopes(&consent_id, &HashSet::new()).await?;
         let requested_oidc_scope = self.db.get_oidc_requested_scopes(client).await?;
         let granted_oidc_scope = self
@@ -316,11 +318,17 @@ impl AppState {
         self.db.delete_user(user_id).await.map_err(StateError::from)
     }
 
-    pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, StateError> {
-        self.db
+    pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<FlatProfile>, StateError> {
+        let profiles = self.db
             .get_profiles_for(user_id)
-            .await
-            .map_err(StateError::from)
+            .await?;
+        let mut flat_profiles = vec![];
+        for profile in profiles.into_iter() {
+            if let Ok(flat_profile) = FlatProfile::try_from(profile) {
+                flat_profiles.push(flat_profile);
+            }
+        }
+        Ok(flat_profiles)
     }
 
     fn get_secret(&self) -> Result<Vec<u8>, StateError> {
@@ -479,6 +487,7 @@ impl AppState {
             .await
             .map_err(StateError::from)
     }
+    
 
     pub async fn get_user_name(&self, user: &User) -> Result<String, StateError> {
         if user.name.is_some() && user.name != Some("".to_string()) {
@@ -906,5 +915,35 @@ impl AppState {
     pub fn get_directory(&self, client_id: &Uuid) -> Result<PathBuf, StateError> {
         let current_dir = current_dir()?;
         Ok(current_dir.join("uploads").join(format!("{client_id}")))
+    }
+    
+    async fn get_gdpr_profiles(&self, user_id: &Uuid) -> Result<Vec<GdprProfile>, StateError> {
+        let profiles = self.db.get_profiles_for(user_id).await?;
+        let mut gdpr_profiles = vec![];
+        for profile in profiles.into_iter() {
+            let final_profile = GdprProfile::try_from(profile)?;
+            gdpr_profiles.push(final_profile);
+        }
+        Ok(gdpr_profiles)
+    }
+    pub async fn get_requested_data(&self, user_id: &Uuid, data_type: DataType) -> Result<RequestedData, StateError> {
+        let data = match data_type {
+            DataType::All => {
+                let profiles = self.get_gdpr_profiles(user_id).await?;
+                let consents = self.db.get_full_consents_for(user_id).await?;
+                let gdpr_consents = consents.into_iter().map(|c| c.into()).collect();
+                RequestedData::All(AllData { profiles, consents: gdpr_consents })
+            }
+            DataType::Profiles => {
+                let profiles = self.get_gdpr_profiles(user_id).await?;
+                RequestedData::Profiles(profiles)
+            }
+            DataType::Consents => {
+                let consents = self.db.get_full_consents_for(user_id).await?;
+                let gdpr_consents = consents.into_iter().map(|c| c.into()).collect();
+                RequestedData::Consents(gdpr_consents)
+            }
+        };
+        Ok(data)
     }
 }

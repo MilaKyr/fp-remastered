@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use uuid::Uuid;
 
-const JWKS_EXPIRATION_SEC: u64 = 2 * 86400;
+const JWKS_EXPIRATION_SEC: u64 = 86400;
 const JWKS_KEY: &'static str = "jwks";
 const OLD_JWKS_KEY: &'static str = "old_jwks";
 const JWK_KID_KEY: &'static str = "jwk_kid";

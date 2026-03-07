@@ -1,14 +1,14 @@
 use crate::data_models::scope::ScopeType;
-use crate::data_models::{AccessHistory, FlatSharedProfile, RelyingPartyUserBrief};
+use crate::data_models::{AccessHistory, FlatSharedProfile, GdprConsentProfile, RelyingPartyUserBrief};
 use crate::database::postgres::partial_models::SharedProfileClaimsPartialModel;
-use crate::errors::DatabaseError;
+use crate::errors::{DatabaseError};
 use entity::shared_profile_claims;
 use serde::{Deserialize, Serialize};
 use time::{Date};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub enum ConsentStatus {
     #[default]
     Accepted,
@@ -94,6 +94,35 @@ pub struct ConsentFull {
     pub original_profile: FlatSharedProfile,
     #[serde(rename(serialize = "accessHistory"))]
     pub access_history: Vec<AccessHistory>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct GdprConsent {
+    pub status: ConsentStatus,
+    #[serde(rename(serialize = "rp"))]
+    pub shared_with: String,
+    #[serde(rename(serialize = "createdAt"))]
+    pub created_at: Date,
+    #[serde(rename(serialize = "expiresAt"))]
+    pub expires_at: Date,
+    #[serde(rename(serialize = "originalProfile"))]
+    pub original_profile: GdprConsentProfile,
+    #[serde(rename(serialize = "accessHistory"))]
+    pub access_history: Vec<AccessHistory>,
+}
+
+
+impl From<ConsentFull> for GdprConsent {
+    fn from(value: ConsentFull) -> Self {
+        Self {
+            status: value.status,
+            shared_with: value.relying_party.name.clone(),
+            created_at: value.created_at.clone(),
+            expires_at: value.expires_at.clone(),
+            original_profile: GdprConsentProfile::from(value.original_profile.clone()),
+            access_history: value.access_history.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

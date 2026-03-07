@@ -665,6 +665,25 @@ impl SQLDb {
             .map_err(DatabaseError::from)
     }
 
+    pub async fn get_tokens(&self, consent_id: &Uuid) -> Result<Option<(String, String)>, DatabaseError> {
+        let access_token = issued_token::Entity::find()
+            .left_join(token_type::Entity)
+            .filter(Condition::all()
+                .add(issued_token::Column::ConsentId.eq(consent_id.clone()))
+                .add(token_type::Column::Name.eq(IssuedTokenType::Access))
+                .add(issued_token::Column::ExpireAt.gt(get_time()))
+            ).one(&self.conn)
+            .await?;
+        if let Some(access_token) = access_token {
+            if let Some(refresh_token_id) = access_token.associated_refresh_token_id {
+                let refresh_token = issued_token::Entity::find_by_id(refresh_token_id.clone())
+                    .one(&self.conn).await?.ok_or(DatabaseError::NotFound("Refresh token".to_string()))?;
+                return Ok(Some((access_token.token.clone(), refresh_token.token.clone())));
+            }
+        }
+        Ok(None)
+    }
+
     pub async fn delete_profile(
         &self,
         user_id: &Uuid,
@@ -980,6 +999,16 @@ impl SQLDb {
         FlatSharedProfile::new_from_claims(
             shared_profile_claims,
             optional.into_iter().collect())
+    }
+
+    pub async fn get_full_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentFull>, DatabaseError> {
+        let mut full_consents = vec![];
+        for consent in consent::Entity::find().filter(consent::Column::UserId.eq(user_id.clone())).all(&self.conn).await? {
+            full_consents.push(
+                self.get_consent(user_id, &consent.id).await?
+            )
+        }
+        Ok(full_consents)
     }
 
     pub async fn get_consent(

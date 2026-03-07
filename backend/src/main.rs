@@ -93,6 +93,7 @@ fn init(cfg: &mut web::ServiceConfig) {
                     .service(update_credentials)
                     .service(partial_update_user)
                     .service(delete_user)
+                    .service(data_request)
                     .service(
                         scope("/settings")
                             .service(set_session)

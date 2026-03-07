@@ -53,13 +53,7 @@ async fn profiles_for(
         .get_profiles_for(&user_id)
         .await
         .map_err(|_| ApiError::InternalError)?;
-    let mut flat_profiles = vec![];
-    for profile in profiles.into_iter() {
-        if let Ok(flat_profile) = FlatProfile::try_from(profile) {
-            flat_profiles.push(flat_profile);
-        }
-    }
-    Ok(Json(flat_profiles))
+    Ok(Json(profiles))
 }
 
 #[utoipa::path(

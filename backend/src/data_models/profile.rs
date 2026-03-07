@@ -183,6 +183,120 @@ pub struct FlatProfile {
     pub shared_with: Option<Vec<RelyingPartyUserBrief>>,
 }
 
+
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+pub struct GdprProfile {
+    pub category: ProfileCategory,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surname: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gender: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub occupation: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub company: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date_of_birth: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub username: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename(serialize = "sharedWith"))]
+    pub shared_with: Option<Vec<String>>,
+}
+
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+pub struct GdprConsentProfile {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surname: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gender: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub occupation: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub company: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date_of_birth: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub username: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<ClaimValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address: Option<ClaimValue>,
+}
+
+impl TryFrom<Profile> for GdprProfile {
+    type Error = StateError;
+    fn try_from(value: Profile) -> Result<Self, Self::Error> {
+        let mut res = GdprProfile::default();
+        res.category = value.category;
+        res.shared_with = value.shared_with.and_then(|v|
+            Some(v.iter().map(|company| company.name.clone()).collect::<Vec<String>>())
+        );
+        for detail in value.details.into_iter() {
+            let detail_type = detail.name;
+            if let Ok(flat_profile_detail) = FlatProfileDetail::try_from(detail) {
+                let detail = flat_profile_detail.value.clone();
+                match detail_type {
+                    ClaimName::Photo => res.photo = Some(detail),
+                    ClaimName::Title => res.title = Some(detail),
+                    ClaimName::Gender => res.gender = Some(detail),
+                    ClaimName::Name => res.name = Some(detail),
+                    ClaimName::Surname => res.surname = Some(detail),
+                    ClaimName::Occupation => res.occupation = Some(detail),
+                    ClaimName::DateOfBirth => res.date_of_birth = Some(detail),
+                    ClaimName::Company => res.company = Some(detail),
+                    ClaimName::Username => res.username = Some(detail),
+                    ClaimName::Address => res.address = Some(detail),
+                    ClaimName::Email => res.email = Some(detail),
+                    ClaimName::Phone => res.phone = Some(detail),
+                }
+            }
+        }
+        Ok(res)
+    }
+}
+
+impl From<FlatSharedProfile> for GdprConsentProfile {
+    fn from(value: FlatSharedProfile) -> Self {
+        Self {
+            photo: value.photo.and_then(|v| Some(v.value.clone())),
+            title: value.title.and_then(|v| Some(v.value.clone())),
+            name: value.name.and_then(|v| Some(v.value.clone())),
+            surname: value.surname.and_then(|v| Some(v.value.clone())),
+            gender: value.gender.and_then(|v| Some(v.value.clone())),
+            phone: value.phone.and_then(|v| Some(v.value.clone())),
+            occupation: value.occupation.and_then(|v| Some(v.value.clone())),
+            company: value.company.and_then(|v| Some(v.value.clone())),
+            date_of_birth: value.date_of_birth.and_then(|v| Some(v.value.clone())),
+            username: value.username.and_then(|v| Some(v.value.clone())),
+            email: value.email.and_then(|v| Some(v.value.clone())),
+            address: value.address.and_then(|v| Some(v.value.clone())),
+        }
+    }
+}
+
 impl TryFrom<Profile> for FlatProfile {
     type Error = StateError;
     fn try_from(value: Profile) -> Result<Self, Self::Error> {
