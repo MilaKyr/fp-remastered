@@ -103,7 +103,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isLoading, setLoading] = React.useState<boolean>(true);
   const [started, { open, close }] = useDisclosure(false);
   const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
-  const [desktopOpened, { toggle: toggleDesktop }] = useDisclosure(true);
 
   React.useEffect(() => {
     async function decryptUser() {
@@ -161,7 +160,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               navbar={{
                 width: 300,
                 breakpoint: 'sm',
-                collapsed: { mobile: !mobileOpened, desktop: !desktopOpened },
+                collapsed: { mobile: !mobileOpened },
               }}
             >
               <header>

@@ -16,7 +16,7 @@ import { getClientData } from "../requests";
 
 export default function ClientDashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [opened] = useDisclosure();
+  const [opened, {toggle}] = useDisclosure();
   const [client, setClient] = React.useState<Client | undefined>();
   const [isLoading, setLoading] = React.useState<boolean>(false);
 
@@ -61,7 +61,7 @@ export default function ClientDashboardLayout({ children }: { children: React.Re
               collapsed: { mobile: !opened },
             }}
           >
-            <Header />
+            <Header opened={opened} toggle={toggle}/>
             <Navbar client={client} onLogout={logoutClient} />
             <AppShell.Main>
                 <ScrollArea>

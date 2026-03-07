@@ -1,12 +1,9 @@
 'use client'
 
-import Link from 'next/link'
-import { Container, Stack, Title, Image, Text, useComputedColorScheme } from '@mantine/core'
+import { useComputedColorScheme } from '@mantine/core'
+import { NotFound } from '@/app/components/NotFound';
 
-export default function NotFound() {
-
-  const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
-
+export default function NotFoundPage() {
   return (
     <main>
       <NotFound />

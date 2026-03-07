@@ -1,5 +1,6 @@
 import { Avatar, Stack, Table, Text, Title, useComputedColorScheme } from "@mantine/core"
-import { ClaimStructure, Client, getSharedClaims, SharedProfileAPI } from "@/app/(auth)/utils"
+import { getSharedClaims  } from "@/app/(auth)/utils"
+import { ClaimStructure, Client,SharedProfileAPI } from "@/app/components/types";
 import { base64Image } from "@/app/components/utils";
 import React from "react";
 import { decryptSharedProfile } from "@/app/actions/crypto";
