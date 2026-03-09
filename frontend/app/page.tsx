@@ -24,7 +24,7 @@ export default function Home() {
     async function init() {
       try {
         const loggedin = await cookieStore.get("id")
-        setLoggedIn(loggedin !== undefined);
+        setLoggedIn(loggedin !== null);
       } finally {
         setLoading(false);
       }
