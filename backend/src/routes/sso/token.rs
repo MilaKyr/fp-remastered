@@ -57,6 +57,7 @@ pub async fn get_token(
     let grant_type = payload
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest)?;
+    println!("{grant_type:?}");
     let response = match GrantType::from_str(grant_type)? {
         GrantType::AuthorizationCode => {
             data.validate_redirect_uri_from_auth(&client)
@@ -68,25 +69,32 @@ pub async fn get_token(
                         _ => TokenError::ServerError,
                     }
                 )?;
+            println!("validate_redirect_uri_from_auth");
             let code_verifier = payload
                 .get("code_verifier")
                 .ok_or(TokenError::InvalidRequest)?;
+            println!("code_verifier");
             data.validate_pkce(&client, code_verifier)
                 .await
                 .map_err(|_| TokenError::InvalidRequest)?;
             let code = payload.get("code").ok_or(TokenError::InvalidRequest)?;
+            println!("code");
             let consent_id = data
                 .validate_code(&client.id, code)
                 .await
                 .map_err(|_| TokenError::InvalidGrant)?;
+            println!("consent_id");
             let response = data
                 .get_tokens(&client, &consent_id)
                 .await
                 .map_err(|_| TokenError::ServerError)?;
+            println!("response");
             data.delete_after_token(&client, code.to_string())
                 .await
                 .map_err(|_| TokenError::ServerError)?;
+            println!("delete_after_token");
             let _ = data.save_access(&consent_id).await;
+            println!("save_access");
             response
         }
         GrantType::RefreshToken => {
