@@ -264,7 +264,9 @@ impl AppState {
         consent_id: &Uuid,
     ) -> Result<TokenResponse, StateError> {
         let consent_key = self.db.get_consent_key(consent_id).await?;
+        let mut tokens_exist = true;
         let (access_token, refresh_token) = self.db.get_tokens(consent_id).await?.unwrap_or_else(|| {
+            tokens_exist = false;
             (Crypto::generate_token(32), Crypto::generate_token(48))
         });
         let granted_scope = self.match_scopes(&consent_id, &HashSet::new()).await?;
@@ -276,14 +278,17 @@ impl AppState {
             .iter()
             .map(|asc| asc.scope_type)
             .collect::<HashSet<ScopeType>>();
-        self.db
-            .save_oauth_tokens(
-                &consent_id,
-                access_token.clone(),
-                refresh_token.clone(),
-                &granted_scope_type,
-            )
-            .await?;
+        if !tokens_exist {
+            self.db
+                .save_oauth_tokens(
+                    &consent_id,
+                    access_token.clone(),
+                    refresh_token.clone(),
+                    &granted_scope_type,
+                )
+                .await?;
+        }
+
         let oidc_token = self
             .create_id_token_if_requested(client, consent_id, &granted_oidc_scope, &access_token)
             .await?;

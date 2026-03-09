@@ -34,9 +34,9 @@ fn extract_client(auth_query: &HashMap<String, String>) -> Option<AuthClientCred
     let client_uuid = Uuid::from_str(&client_id).ok()?;
     let redirect_uri = auth_query.get(&"redirect_uri".to_string())?;
     let redirect_url = Url::parse(&*decode_from_urlencoded(redirect_uri)).ok()?;
-    // if redirect_url.scheme() != "https" {
-    //     return None;
-    // }
+    if redirect_url.scheme() != "https" {
+        return None;
+    }
     Some(AuthClientCredentials {
         id: client_uuid,
         redirect_url,
