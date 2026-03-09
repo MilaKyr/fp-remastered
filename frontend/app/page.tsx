@@ -14,7 +14,6 @@ import { Footer } from "./components/Footer";
 import { HeaderMain } from "./components/header/HeaderMain";
 import Link from "next/link";
 import React from 'react';
-import { getUser } from './(auth)/utils';
 import LoadingOverlay from './components/LoadingOverlay';
 
 export default function Home() {
@@ -24,8 +23,8 @@ export default function Home() {
   React.useEffect(() => {
     async function init() {
       try {
-        const loggedin = await getUser();
-        setLoggedIn(loggedin !== undefined && cookieStore.get("id") !== undefined);
+        const loggedin = await cookieStore.get("id")
+        setLoggedIn(loggedin !== undefined);
       } finally {
         setLoading(false);
       }

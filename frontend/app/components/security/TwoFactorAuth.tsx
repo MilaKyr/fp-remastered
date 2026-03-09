@@ -33,7 +33,7 @@ const CodesModal = (props: {
             opened={props.opened}
             onClose={props.onClose}
             children={
-                <ScrollArea>
+                    <>
                     <Alert my={18} radius="md" variant="light" color="red" title="Important" icon={<IconInfoTriangle aria-label="information icon"/>}>
                         Please, save the recovery codes you see below. This is the only time you will be able to do that. <br />
                         <strong>Those codes are single-use only.</strong>
@@ -47,7 +47,7 @@ const CodesModal = (props: {
                         <CopyButton value={props.codes.join("\n")}/>
                         <Button onClick={downloadFile} > Download .txt</Button>
                     </Group>
-                </ScrollArea>
+                </>
             }
         />
     )

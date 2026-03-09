@@ -4,10 +4,6 @@ use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use crate::data_models::{GdprConsent, GdprProfile};
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema, Default)]
-pub struct SessionSettings {
-    pub duration: i64,
-}
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema, Default)]
 pub struct LoginSettings {

@@ -58,7 +58,7 @@ pub async fn client_login_code(
         (status = 200, description = "Logged in user", body = String)
     )
 )]
-#[get("/whoami")]
+#[get("/")]
 pub async fn whoami_client(
     client: Option<Identity>,
     state: Data<AppState>

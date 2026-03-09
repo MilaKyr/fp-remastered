@@ -105,31 +105,8 @@ export async function apiLogout() {
   api.get("/api/logout");
 };
 
-
-const profileCategories = () => {
-  return api.get("/api/config/profile_categories");
-};
-
-
-export async function getDashboard(): Promise<any> {
-  return api.get("/api/dashboard")
-    .unauthorized((err) => {
-      throw new UnauthorisedError(err.message);
-    })
-    .notFound((err) => {
-      throw new ResourceNotFoundError(err.message);
-    })
-    .badRequest((err) => {
-      throw new ServerError(err.message);
-    })
-    .internalError((err) => {
-      throw new ServerError(err.message);
-    })
-    .json();
-};
-
 export async function getUser(): Promise<DashboardUser> {
-  return api.get("/api/whoami")
+  return api.get("/api/user/")
     .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -152,16 +129,8 @@ export async function getMyProfiles(): Promise<ApiProfile[]> {
   return api.get(`/api/profiles/`).json();
 };
 
-export async function getProfileCompanies(id: string): Promise<ApiProfile[]> {
-  return api.get(`/api/profile/companies/${id}`).json();
-};
-
-export async function getScopes(id: string, scope: string): Promise<ApiProfile> {
-  return api.post({ scopes: scope }, `/api/client/${id}/scopes`).json();
-};
-
 export async function getClient(id: string, scope: string): Promise<Client> {
-  return api.post({ scopes: scope }, `/api/client/${id}`)
+  return api.post({ scopes: scope }, `/api/client/scopes/${id}`)
     .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -176,8 +145,6 @@ export async function getClient(id: string, scope: string): Promise<Client> {
     })
     .json()
 };
-
-
 
 export async function getClientBasic(id: string): Promise<ClientInfo> {
   return api.get(`/api/client/${id}`)
@@ -255,20 +222,6 @@ export async function requestProfiles(): Promise<ApiGdprProfile[]> {
 
 export async function requestConsents(): Promise<ApiGdprConsent[]> {
   return api.get(`/api/user/gdpr/consents`)
-    .notFound((err) => {
-      throw new ResourceNotFoundError(err.message);
-    })
-    .badRequest((err) => {
-      throw new ServerError(err.message);
-    })
-    .internalError((err) => {
-      throw new ServerError(err.message);
-    })
-    .json()
-}
-
-export async function getCodes(): Promise<string[]> {
-  return api.get('/api/user/otp/codes')
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
@@ -488,7 +441,7 @@ export async function getSharedClaims(id: string): Promise<any> {
 
 
 export async function getLoginHistory(): Promise<LoginHistory> {
-  return api.get(`/api/user/settings/login`)
+  return api.get(`/api/user/auth/login`)
     .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -505,15 +458,6 @@ export async function getLoginHistory(): Promise<LoginHistory> {
 
 export async function setLoginHistory(on: boolean): Promise<any> {
   return api.patch({ on }, `/api/user/settings/login`);
-}
-
-
-export async function updateSessionDuration(sessionDur: number): Promise<any> {
-  return api.patch({ duration: sessionDur }, `/api/user/settings/session`);
-}
-
-export async function getSessionDuration(): Promise<SessionDuration> {
-  return api.get(`/api/user/settings/session`).json();
 }
 
 export async function updateUser(values: { username?: string, name?: string, photo?: string }): Promise<any> {
@@ -566,7 +510,6 @@ export const AuthActions = () => {
   return {
     login,
     register,
-    logout,
-    profileCategories,
+    logout
   };
 };

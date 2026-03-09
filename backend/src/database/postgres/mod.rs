@@ -186,27 +186,6 @@ impl SQLDb {
                 user_id.to_string()
             )))
     }
-    pub async fn set_session(&self, user_id: &Uuid, duration: i64) -> Result<(), DatabaseError> {
-        let model = self.get_settings_model_for(user_id).await?;
-        let mut active: user_setting::ActiveModel = model.into();
-        active.session_duration_sec = ActiveValue::Set(duration);
-        active.save(&self.conn).await?;
-        Ok(())
-    }
-
-    pub async fn get_session(&self, user_id: &Uuid) -> Result<i64, DatabaseError> {
-        user_setting::Entity::find()
-            .filter(user_setting::Column::UserId.eq(user_id.clone()))
-            .select_only()
-            .column(user_setting::Column::SessionDurationSec)
-            .into_tuple()
-            .one(&self.conn)
-            .await?
-            .ok_or(DatabaseError::NotFound(format!(
-                "Settings for {}",
-                user_id.to_string()
-            )))
-    }
 
     pub async fn set_login(&self, user_id: &Uuid, on: bool) -> Result<(), DatabaseError> {
         let model = self.get_settings_model_for(user_id).await?;

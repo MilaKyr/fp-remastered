@@ -14,7 +14,7 @@ export const AuthHeader = () => {
         "/business/register" : "/business/login") : path.endsWith("login") ? "/register" : "/login";
     return (
         <Header >
-            <Group px={20} justify="space-between" hiddenFrom="sm">
+            <Group px={20} my={10} justify="space-between" hiddenFrom="sm">
                 <Link href="/" >
                     <NooneLogoMini hiddenFrom='sm' size={56} aria-label="Noon.click logo" />
                 </Link>

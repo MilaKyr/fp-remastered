@@ -4,7 +4,6 @@ import React from "react";
 import {
     Stack, Space, Container,
     Group, Button, Divider,
-    Title,
     Alert
 } from "@mantine/core";
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
@@ -20,7 +19,6 @@ import { DataSelection } from "@/app/components/consent/SelectData";
 import { BluredModal } from "@/app/components/BluredModal";
 import { ProfileForm } from "@/app/components/profiles/ProfileForm";
 import { notifications } from "@mantine/notifications";
-import Header from "@/app/components/dashboard/Header";
 import { IconInfoCircle } from "@tabler/icons-react";
 
 
@@ -57,6 +55,7 @@ export default function OAuth() {
 
     const [client, setClient] = React.useState<Client>();
     const [isLoading, setLoading] = React.useState(true);
+    const [submitLoading, setSubmitLoading] = React.useState(false);
 
     const [selectedClaims, setSelectedClaims] = React.useState<Set<string>>(new Set());
 
@@ -137,11 +136,14 @@ export default function OAuth() {
 
     const submitConsent = async () => {
         if (client && selectedProfile) {
+            setSubmitLoading(true);
             const toSend = await encryptConsent(client.rp.id, client.rp.key,
                 selectedProfile, client.scopes, selectedClaims);
             let success = await newConsent(toSend);
             if (success === "success") {
                 await getRedirect();
+            } else {
+                setSubmitLoading(false);
             }
         }
     }
@@ -250,7 +252,7 @@ export default function OAuth() {
 
                     <Group justify="center" pt={25}>
                         <Button variant="outline" color="gray" onClick={cancel}>Cancel</Button>
-                        <Button disabled={!selectedProfile} onClick={submitConsent}>I agree</Button>
+                        <Button loading={submitLoading} disabled={!selectedProfile} onClick={submitConsent}>I agree</Button>
                     </Group>
                 </Stack>
             </Container>

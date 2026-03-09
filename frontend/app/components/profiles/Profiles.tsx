@@ -183,7 +183,7 @@ export default function Profiles() {
                     Are you sure you want to delete your profile? This action is destructive.
                 </Text>
             ),
-            labels: { confirm: 'Delete profile', cancel: "No don't delete it" },
+            labels: { confirm: 'Delete profile', cancel: "Cancel" },
             confirmProps: { color: 'red' },
             onConfirm: async () => {
                 nprogress.start()
@@ -252,24 +252,24 @@ export default function Profiles() {
                                             setPage(value);
                                             setVisibleProfiles(filteredProfiles![value - 1])
                                         }} mt="sm" >
-                                    <Group gap={7} mt="xl">
-                                             <Pagination.First icon={IconChevronLeft}  aria-label="To the start" />
-                                             <Pagination.Items dotsIcon={IconGripHorizontal} aria-label="Current page" />
-                                             <Pagination.Last icon={IconChevronRight} aria-label="To the end"/>
-                                         </Group>
+                                        <Group gap={7} mt="xl">
+                                            <Pagination.First icon={IconChevronLeft} aria-label="To the start" />
+                                            <Pagination.Items dotsIcon={IconGripHorizontal} aria-label="Current page" />
+                                            <Pagination.Last icon={IconChevronRight} aria-label="To the end" />
+                                        </Group>
 
                                     </Pagination.Root>
                                 ) : profiles ? (
                                     <Pagination.Root total={profiles!.length} size={"xs"} value={activePage} onChange={(value) => {
-                                            setPage(value);
-                                            setVisibleProfiles(profiles![value - 1])
-                                        }} mt="sm">
-                                            <Group gap={7} mt="xl">
+                                        setPage(value);
+                                        setVisibleProfiles(profiles![value - 1])
+                                    }} mt="sm">
+                                        <Group gap={7} mt="xl">
                                             <Pagination.First icon={IconChevronLeft} aria-label="To the start" />
                                             <Pagination.Items dotsIcon={IconGripHorizontal} aria-label="Current page" />
-                                            <Pagination.Last icon={IconChevronRight} aria-label="To the end"/>
+                                            <Pagination.Last icon={IconChevronRight} aria-label="To the end" />
                                         </Group>
-                                           </Pagination.Root>
+                                    </Pagination.Root>
                                 ) : null}
                             </Stack>
 

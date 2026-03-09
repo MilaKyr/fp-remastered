@@ -19,9 +19,6 @@ export default function AuthLayout({
                     {children}
                 </Stack>
             </main>
-            <Stack style={{ position: "fixed", bottom: 0, width: '100%' }}>
-                <Footer />
-            </Stack>
         </>
     );
 }

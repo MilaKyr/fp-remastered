@@ -9,7 +9,7 @@ const api = wretch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/api/business`)
 ;
 
 export async function getClientData(): Promise<Client> {
-    return api.get('/whoami')
+    return api.get('/')
       .unauthorized((err) => {
          throw new UnauthorisedError(err.message);
         })

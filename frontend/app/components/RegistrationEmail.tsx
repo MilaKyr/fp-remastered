@@ -1,18 +1,27 @@
-import { Stack, Group, Text, Title, Image, useComputedColorScheme } from "@mantine/core";
+import { Stack, Group, Text, Title, Image, useComputedColorScheme, AspectRatio } from "@mantine/core";
 
 export const RegistrationEmail = (props: { email: string }) => {
 
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
     return (
-        <Stack align="center" justify="center" px={64} py={120}>
+        <Stack align="center" justify="center" px={64} py={{base: 24, xs: 24, sm: 70, lg: 120, xl: 120}}>
             <Stack align="flex-start" justify="flex-start">
                 <Group gap={80} align="center" justify="flex-start">
                     <Image
-                        alt="Opened email"
+                        visibleFrom="sm"
                         w="auto"
+                        alt="Opened email"
                         src={computedColorScheme === "light" ? "/email-light.png" : "/email-dark.png"}
                     />
+
+                    <Image
+                        hiddenFrom="sm"
+                        w={300}
+                        alt="Opened email"
+                        src={computedColorScheme === "light" ? "/email-light.png" : "/email-dark.png"}
+                    />
+
                     <Stack gap={32}>
                         <Stack gap={24}>
                             <Title>Activate Your Account</Title>

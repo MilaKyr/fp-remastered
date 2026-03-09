@@ -10,8 +10,6 @@ pub struct Model {
     #[serde(skip_deserializing)]
     pub id: i32,
     pub user_id: Uuid,
-    #[sea_orm(default_value = "900")]
-    pub session_duration_sec: i64,
     #[sea_orm(default_value = "light")]
     pub theme: ThemeType,
     #[sea_orm(default_value = "false")]

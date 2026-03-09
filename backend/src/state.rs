@@ -3,7 +3,7 @@ use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::scope::ScopeType;
 use crate::data_models::user::{LoggedUserResponse, PartialUserUpload};
-use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, SessionSettings, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse, FlatSharedProfile, DataType, RequestedData, AllData, FlatProfile, GdprProfile};
+use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse, FlatSharedProfile, DataType, RequestedData, AllData, FlatProfile, GdprProfile};
 use crate::database::postgres::partial_models::ClientKeys;
 use crate::database::Database;
 use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenError};
@@ -118,10 +118,7 @@ impl AppState {
         self.db
             .delete_after_token(client, auth_code)
             .await
-            .map_err(|err| {
-                println!("{err:?}");
-                StateError::DatabaseError(err)
-            })
+            .map_err(StateError::from)
     }
 
     pub async fn get_client(&self, client_id: &Uuid) -> Result<RelyingPartyEncrypted, StateError> {
@@ -594,10 +591,7 @@ impl AppState {
     pub async fn save_access(&self, consent_id: &Uuid) -> Result<(), StateError> {
         self.db
             .save_access(&consent_id)
-            .await.map_err(|err| {
-            println!("{err:?}");
-            StateError::DatabaseError(err)
-        })
+            .await.map_err(StateError::from)
     }
 
     pub async fn delete_token(&self, client_id: &Uuid, token: &String) -> Result<(), StateError> {
@@ -745,22 +739,6 @@ impl AppState {
         Ok(result)
     }
 
-    pub async fn update_session(
-        &self,
-        user_id: &Uuid,
-        setting: SessionSettings,
-    ) -> Result<(), StateError> {
-        self.db
-            .update_session(user_id, setting.duration)
-            .await
-            .map_err(StateError::from)
-    }
-
-    pub async fn get_session(&self, user_id: &Uuid) -> Result<SessionSettings, StateError> {
-        let duration = self.db.get_session(user_id).await?;
-        Ok(SessionSettings { duration })
-    }
-
     pub async fn set_login(
         &self,
         user_id: &Uuid,
@@ -792,7 +770,6 @@ impl AppState {
     pub async fn check_client_email(&self, client_email: ClientEmail) -> Result<(), StateError> {
         self.db.check_client_email(&client_email.email).await?;
         let code = Crypto::generate_login_code();
-        println!("{code:?}");
         SMTP::business_login(&client_email.email, &code).await?;
         let hash = Crypto::hash_password(code.as_bytes())?;
         self.db.save_login_code(&client_email.email, &hash).await?;
@@ -870,7 +847,6 @@ impl AppState {
         let redirects: Vec<_> = redirects.into_iter().map(|v| v.to_string()).collect();
         let new_redirects = find_new(&redirects, &saved_redirects);
         let delete_redirects = find_new(&saved_redirects, &redirects);
-        println!("{new_redirects:?}, {delete_redirects:?}");
         self.db.update_redirects(client_id, new_redirects, delete_redirects).await.map_err(StateError::from)
     }
 

@@ -1,5 +1,4 @@
 use crate::errors::ApiError;
-use crate::routes::utils::verify_user;
 use crate::routes::{LoginCredentials, RegistrationCredentials};
 use crate::state::AppState;
 use actix_identity::Identity;
@@ -33,20 +32,6 @@ pub async fn login(
     Identity::login(&req.extensions(), logged_user.id.to_string())
         .map_err(|_| ApiError::InternalError)?;
     Ok(HttpResponse::Ok().json(logged_user))
-}
-
-
-#[get("/whoami")]
-pub async fn who_am_i(
-    user: Option<Identity>,
-    state: Data<AppState>,
-) -> Result<impl Responder, ApiError> {
-    let user_id = verify_user(&user, &state).await?;
-    let me = state
-        .get_user(&user_id)
-        .await
-        .map_err(|_| ApiError::Unauthorized)?;
-    Ok(Json(me))
 }
 
 #[utoipa::path(

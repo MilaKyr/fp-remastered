@@ -143,7 +143,6 @@ impl MigrationTrait for Migration {
             users_settings.push(entity::user_setting::ActiveModel {
                 id: ActiveValue::NotSet,
                 user_id: Set(user_id.clone()),
-                session_duration_sec: Default::default(),
                 modified_at: Set(PrimitiveDateTime::new(Date::parse("2025-01-02", &date_format).unwrap(), Time::parse("12:00:00", &time_format).unwrap())),
                 ..Default::default()
             });

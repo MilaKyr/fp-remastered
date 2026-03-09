@@ -230,6 +230,9 @@ export function ProfileForm(props: {
         {!props.id && <Button onClick={setRandomValues} variant="outline">Fill with random data</Button>}
       </Group>
       <form onSubmit={form.onSubmit(submit)}>
+        <Group justify="flex-end" mt={10} hiddenFrom="sm">
+            <Button loading={loadingBtn} variant="filled" type={"submit"}>{props.submitLabel}</Button>
+          </Group>
         <Stack gap={10}>
           <Select
             required
@@ -408,7 +411,7 @@ export function ProfileForm(props: {
 
           </Stack>
 
-          <Group justify="flex-end" mt={10}>
+          <Group justify="flex-end" mt={10} visibleFrom="sm">
             <Button loading={loadingBtn} variant="filled" type={"submit"}>{props.submitLabel}</Button>
           </Group>
 

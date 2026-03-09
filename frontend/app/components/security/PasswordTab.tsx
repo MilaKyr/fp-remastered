@@ -149,7 +149,7 @@ const PasswordTab = () => {
                         key={form.key('current')}
                         {...form.getInputProps('current')} />
                     <PasswordInput required label="New password"
-                        description={<Text c={dimmed} size="xs">Minimum 16 characters</Text>}
+                        description={<Text component="span" c={dimmed} size="xs">Minimum 16 characters</Text>}
                         mt="md"
                         onMouseLeave={() => estimatePassStrength()}
                         key={form.key('new')}
@@ -189,7 +189,7 @@ const PasswordTab = () => {
                         key={form.key('current')}
                         {...form.getInputProps('current')} />
                     <PasswordInput required label="New password"
-                        description={<Text c={dimmed} size="xs">Minimum 16 characters</Text>}
+                        description={<Text  component="span" c={dimmed} size="xs">Minimum 16 characters</Text>}
                         mt="md"
                         onMouseLeave={() => estimatePassStrength()}
                         key={form.key('new')}

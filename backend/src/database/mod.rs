@@ -109,14 +109,6 @@ impl Database {
             .await
     }
 
-    pub async fn update_session(&self, user_id: &Uuid, duration: i64) -> Result<(), DatabaseError> {
-        self.sql_db.set_session(user_id, duration).await
-    }
-
-    pub async fn get_session(&self, user_id: &Uuid) -> Result<i64, DatabaseError> {
-        self.sql_db.get_session(user_id).await
-    }
-
     pub async fn set_login(&self, user_id: &Uuid, on: bool) -> Result<(), DatabaseError> {
         self.sql_db.set_login(user_id, on).await
     }

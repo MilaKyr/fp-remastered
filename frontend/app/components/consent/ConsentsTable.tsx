@@ -214,8 +214,8 @@ export default function ConsentsTable() {
             </Table.Tr>
 
             <Table.Tr key={`${consent.id}-action`}>
-                <Table.Td>
-                    <Button component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View </Button>
+                <Table.Td colSpan={2}>
+                    <Button fullWidth component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View </Button>
                 </Table.Td>
             </Table.Tr>
         </>

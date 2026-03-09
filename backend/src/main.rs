@@ -16,7 +16,7 @@ use crate::state::AppState;
 use actix_cors::Cors;
 use actix_identity::IdentityMiddleware;
 use actix_session::{storage::RedisSessionStore, SessionMiddleware};
-use actix_web::{cookie::Key, error, web, web::scope, App, HttpResponse, HttpServer};
+use actix_web::{cookie::Key, error, web, web::scope, App, HttpResponse, HttpServer, http::header};
 use dotenv::dotenv;
 use migration::{Migrator, MigratorTrait};
 use sea_orm::{ConnectOptions, Database};
@@ -31,10 +31,8 @@ fn init(cfg: &mut web::ServiceConfig) {
         scope("/.well-known")
             .wrap(
                 Cors::default()
-                    .allow_any_method()
-                    .allow_any_header()
+                    .allowed_methods(["GET"])
                     .allow_any_origin()
-                    .supports_credentials(),
             )
             .service(jwks)
             .service(get_oidc_config)
@@ -42,6 +40,12 @@ fn init(cfg: &mut web::ServiceConfig) {
     )
     .service(
         scope("/oauth")
+            .wrap(
+                Cors::default()
+                    .allowed_methods(["GET", "POST"])
+                    .allowed_header(header::AUTHORIZATION)
+                    .allow_any_origin()
+            )
             .service(authorize_client)
             .service(authorize_client_get)
             .service(get_token)
@@ -50,17 +54,7 @@ fn init(cfg: &mut web::ServiceConfig) {
             .service(redirect)
             .service(redirect_canceled)
             .service(redirect_to_rp)
-            .service(
-                web::resource("/userinfo")
-                    .wrap(
-                        Cors::default()
-                            .allow_any_method()
-                            .allow_any_header()
-                            .allow_any_origin()
-                            .supports_credentials(),
-                    )
-                    .route(web::get().to(user_info)),
-            ),
+            .service(user_info)
     )
     .service(
         scope("/api")
@@ -81,7 +75,6 @@ fn init(cfg: &mut web::ServiceConfig) {
             .service(login)
             .service(register)
             .service(logout)
-            .service(dashboard)
             .service(
                 scope("/config")
                     .service(profile_categories)
@@ -89,18 +82,13 @@ fn init(cfg: &mut web::ServiceConfig) {
             )
             .service(
                 scope("/user")
-                    .service(user_detail)
+                    .service(who_am_i)
                     .service(update_credentials)
                     .service(partial_update_user)
                     .service(delete_user)
                     .service(data_request)
-                    .service(
-                        scope("/settings")
-                            .service(set_session)
-                            .service(get_session)
-                            .service(set_login)
-                            .service(get_login),
-                    )
+                    .service(get_login_history)
+                    .service(set_login_history)
                     .service(
                         scope("/otp")
                             .service(generate_otp)
@@ -118,7 +106,6 @@ fn init(cfg: &mut web::ServiceConfig) {
                     .service(delete_profile)
                     .service(create_profile),
             )
-            .service(who_am_i)
             .service(
                 scope("/profiles")
                     .service(delete_profiles)
@@ -132,11 +119,11 @@ fn init(cfg: &mut web::ServiceConfig) {
             .service(
                 scope("/business")
                     .service(delete_client)
+                    .service(whoami_client)
                     .service(preregister_client)
                     .service(create_client)
                     .service(client_login)
                     .service(client_login_code)
-                    .service(whoami_client)
                     .service(scopes)
                     .service(create_scopes)
                     .service(redirects)
@@ -262,8 +249,6 @@ async fn main() -> std::io::Result<()> {
                     .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
                     .allowed_origin("https://noone.click")
-                    .allowed_origin("https://rp-example-backend.onrender.com")
-                    .allowed_origin("http://127.0.0.1:3000")
                     .supports_credentials()
                     .expose_headers(["content-Disposition", "Content-Disposition", "CONTENT-DISPOSITION"]),
             )

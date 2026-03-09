@@ -7,26 +7,17 @@ use actix_identity::Identity;
 use actix_web::web::Json;
 use actix_web::{delete, get, patch, put, web::Data, Responder};
 
-#[utoipa::path(get,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get user's details", body = User)
-    )
-)]
 #[get("/")]
-async fn user_detail(
-    state: Data<AppState>,
+pub async fn who_am_i(
     user: Option<Identity>,
-) -> actix_web::Result<impl Responder> {
+    state: Data<AppState>,
+) -> Result<impl Responder, ApiError> {
     let user_id = verify_user(&user, &state).await?;
-    let user = state
+    let me = state
         .get_user(&user_id)
         .await
         .map_err(|_| ApiError::Unauthorized)?;
-    Ok(Json(user))
+    Ok(Json(me))
 }
 
 #[utoipa::path(

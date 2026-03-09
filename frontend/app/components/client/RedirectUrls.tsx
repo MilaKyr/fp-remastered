@@ -15,7 +15,6 @@ export const RedirectUrls = (props: {
     return (
         <>
             <Stack gap={5}>
-                <Title order={2}>Redirect URLs</Title>
                 <Stack gap={0}>
                     <Text size="sm" c={dimmed}>These URL's will be used to redirect users to during authorisation with authorisation code</Text>
                     <Text size="sm" c={dimmed}>Provide at least one!</Text>
@@ -25,6 +24,7 @@ export const RedirectUrls = (props: {
 
             {props.addresses.map((id, index) => (
                 <Group
+                 py={12}
                     w={"100%"}
                     gap={4} key={id} justify="space-between" align="center">
                     <ActionIcon

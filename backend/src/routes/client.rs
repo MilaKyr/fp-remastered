@@ -32,7 +32,7 @@ pub struct ScopeResponse {
         (status = 200, description = "Get client info", body = ScopeResponse)
     )
 )]
-#[post("/{client_id}")]
+#[post("/scopes/{client_id}")]
 pub async fn check_client_scopes(
     client_id: Path<Uuid>,
     payload: Json<ScopeToCheck>,
@@ -52,9 +52,6 @@ pub async fn check_client_scopes(
     };
     Ok(Json(response))
 }
-
-
-
 
 #[utoipa::path(
     get,

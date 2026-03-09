@@ -35,9 +35,7 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
             </Menu.Target>
             <Menu.Dropdown>
 
-              <Menu.Item leftSection={<IconTie size={14} />}  component='a' href="/business/login">
-              Business
-              </Menu.Item>
+             
               {props.loggedIn ? (
                 <>
                   <Menu.Item leftSection={<IconLogin2 size={14} aria-label="Login icon"/>} component='a' href="/login">
@@ -52,6 +50,10 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
                 </Menu.Item>
               )}
 
+              <Divider />
+               <Menu.Item leftSection={<IconTie size={14} />}  component='a' href="/business/login">
+              Business
+              </Menu.Item>
               <Divider />
               <Menu.Item leftSection={<IconBrandGithub size={14} />} component='a' href="/">
               Github

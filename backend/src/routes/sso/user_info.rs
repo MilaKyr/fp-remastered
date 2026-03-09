@@ -1,14 +1,14 @@
 use crate::errors::ApiError;
 use crate::state::AppState;
 use actix_web::web::Json;
-use actix_web::{web, Responder};
+use actix_web::{get, web, Responder};
 use actix_web_httpauth::extractors::bearer::BearerAuth;
 
 #[utoipa::path(
     get,
     path = "userinfo/",
     tag="Single Sign-On",
-    context_path = "api/sso/",
+    context_path = "aouth/",
     security(
         ("bearerAuth" = [])
     ),
@@ -16,6 +16,7 @@ use actix_web_httpauth::extractors::bearer::BearerAuth;
         (status = 200, description = "Requested user scopes", body=UserInfoResponse)
     )
 )]
+#[get("/userinfo")]
 pub async fn user_info(
     access_token: BearerAuth,
     data: web::Data<AppState>,

@@ -187,7 +187,7 @@ export default function ConsentPage() {
                                             <Text>Expires {consent?.expiresAt ? dayjs(consent?.expiresAt).from(dayjs()) : ''} ({new Date(consent?.expiresAt).toLocaleDateString()})</Text>
                                         </Group>
                                         {consent.status === "Accepted" && (
-                                            <Group gap={0} justify="flex-start">
+                                            <Group gap={0} py={24} justify="flex-start">
                                                 <UnstyledButton onClick={() => setExpirationDate(!expirationDate)} p={10}>
                                                     <Group gap={3}>
                                                         <IconPencil color="#228be6" size={16} aria-label="Icon pencil" />

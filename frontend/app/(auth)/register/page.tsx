@@ -13,6 +13,7 @@ import {
   Title,
   Stack,
   useComputedColorScheme,
+  Highlight
 } from '@mantine/core';
 import * as crypto from 'node:crypto';
 import { useForm, isEmail, hasLength, matchesField } from '@mantine/form';
@@ -196,9 +197,9 @@ export default function RegistrationForm() {
       title: 'Important!',
       centered: true,
       children: (
-        <Text size="sm">
+        <Text >
           Please make sure you store the password securely, either in a password manager or elsewhere.
-          This password is used to <Text component="span" fw={700}>encrypt and decrypt</Text> your data, so if you lose it, you won't be able to recover your data.
+          This password is used to <Text component="span" fw={700}>encrypt and decrypt</Text> your data, <Highlight size="sm" color="red" highlight="if you lose it, you won't be able to recover your data">so if you lose it, you won't be able to recover your data.</Highlight>
         </Text>
       ),
       labels: { confirm: 'I understand, sign me up!', cancel: "Cancel" },
