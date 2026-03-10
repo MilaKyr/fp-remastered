@@ -1257,6 +1257,14 @@ impl SQLDb {
             )))
     }
 
+    pub async fn revoke_tokens(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
+        issued_token::Entity::delete_many()
+            .filter(issued_token::Column::ConsentId.eq(consent_id.clone()))
+            .exec(&self.conn)
+            .await?;
+        Ok(())
+    }
+
     pub async fn check_refresh_token_exists(
         &self,
         client: &Client,

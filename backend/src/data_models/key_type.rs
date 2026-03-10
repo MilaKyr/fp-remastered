@@ -5,7 +5,7 @@ use jwk_kit::generator::ecdsa::{extract_es256_coordinates, generate_es256_keypai
 use jwk_kit::generator::rsa::{extract_rsa_n_e, generate_rsa_keypair_pem};
 use jwk_kit::jwk::{Jwk, JwkBuilder};
 use rand::distr::Alphanumeric;
-use rand::Rng;
+use rand::{RngExt};
 use std::fmt::{Display, Formatter};
 use std::fs;
 use std::path::PathBuf;

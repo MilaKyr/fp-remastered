@@ -8,7 +8,7 @@ use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use utoipa::ToSchema;
 use uuid::Uuid;
-use crate::errors::{RequestError, SSOError, TokenError};
+use crate::errors::{SSOError};
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub enum ResponseType {

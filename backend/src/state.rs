@@ -10,13 +10,11 @@ use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenErro
 use crate::jwt::Jwt;
 use crate::routes::{LoginCredentials, RegistrationCredentials, UploadForm};
 use jwk_kit::jwk::Jwks;
-use rand::Rng;
 use sea_orm::DatabaseConnection;
 use std::collections::HashSet;
 use std::env::current_dir;
 use std::fs;
 use std::path::PathBuf;
-use rand_core::SeedableRng;
 use time::OffsetDateTime;
 use totp_rs::{Algorithm, Secret, TOTP};
 use url::Url;
@@ -333,15 +331,6 @@ impl AppState {
         Ok(flat_profiles)
     }
 
-    fn get_secret(&self) -> Result<Vec<u8>, StateError> {
-        let mut rng = rand::rngs::StdRng::from_os_rng();
-        let data_byte: [u8; 21] = rng.random();
-        let base32_string =
-            base32::encode(base32::Alphabet::Rfc4648 { padding: false }, &data_byte);
-        Secret::Encoded(base32_string)
-            .to_bytes()
-            .map_err(StateError::from)
-    }
     pub async fn generate_otp(&self, user_id: &Uuid) -> Result<Otp, StateError> {
         let user = self.db.get_user(user_id).await?;
         let totp = TOTP::new(
@@ -349,7 +338,7 @@ impl AppState {
             6,
             1,
             30,
-            self.get_secret()?,
+            Crypto::get_secret()?,
             Some("Noone".to_string()),
             user.email.to_string(),
         )?;

@@ -191,6 +191,7 @@ impl Database {
             .await?
         {
             if self.sso_db.used_auth_code(code).await? {
+                self.sql_db.revoke_tokens(&consent_uuid).await?;
                 return Err(DatabaseError::NotFound("UUID".to_string()));
             }
             return Ok(consent_uuid);

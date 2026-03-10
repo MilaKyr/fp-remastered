@@ -1,7 +1,7 @@
 use crate::data_models::is_validate_scope;
 use crate::data_models::requsts::{AuthGetRequest, PromptType, ResponseType};
 use crate::errors::{ApiError, SSOError};
-use crate::routes::sso::utils::{construct_url, get_appropriate_response};
+use crate::routes::sso::utils::{construct_url, duplicated_params, get_appropriate_response};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
@@ -144,8 +144,13 @@ fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOErr
     if let None = auth_query.get("code_challenge") {
         return Err(SSOError::InvalidRequest)
     };
+    if let None = auth_query.get("response_type") {
+        return Err(SSOError::InvalidRequest)
+    };
     Ok(())
 }
+
+
 
 async fn handle_auth_request(
     auth_query: &HashMap<String, String>,
@@ -187,6 +192,13 @@ async fn handle_auth_request(
             ));
         }
     };
+    if duplicated_params(&auth_query) {
+        return Ok(get_appropriate_response(
+            auth_query.get("response_mode").cloned(),
+            &client.redirect_url.to_string(),
+            &[("error", "invalid_request"), ("iss", &*iss)],
+        ));
+    }
     // if let None = check_nonce(&auth_query) {
     //     return Ok(get_appropriate_response(
     //             auth_query.get("response_mode").cloned(),

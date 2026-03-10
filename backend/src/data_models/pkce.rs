@@ -18,6 +18,9 @@ pub struct PKCE {
 
 impl PKCE {
     pub fn verify(&self, code_verifier: &String) -> Result<(), SSOError> {
+        if code_verifier.len() < 16 {
+            return Err(SSOError::InvalidRequest);
+        }
         let is_match = match self.code_challenge_method {
             PKCEMethod::S256 => {
                 let hash = Sha256::digest(code_verifier);

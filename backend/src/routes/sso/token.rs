@@ -1,4 +1,4 @@
-use super::utils::{token_client};
+use super::utils::{duplicated_params, token_client};
 use crate::data_models::{GrantType, ScopeType};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
@@ -57,6 +57,9 @@ pub async fn get_token(
     let grant_type = payload
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest)?;
+    if duplicated_params(&payload) {
+        return Err(TokenError::InvalidRequest);
+    }
     let response = match GrantType::from_str(grant_type)? {
         GrantType::AuthorizationCode => {
             data.validate_redirect_uri_from_auth(&client)

@@ -2,7 +2,7 @@ use crate::data_models::{IdToken, KeyType};
 use crate::errors::JwtError;
 use jsonwebtoken::{encode, Header};
 use jwk_kit::jwk::{create_jwks, Jwk, Jwks};
-use rand::{rng, Rng};
+use rand::{rng, RngExt};
 use std::collections::HashMap;
 use std::env::current_dir;
 use std::fs;

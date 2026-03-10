@@ -250,3 +250,14 @@ pub fn get_appropriate_response_frontend(
     let redirect_uri = construct_url(uri, params);
     Json(FrontendRedirect { redirect_uri })
 }
+
+pub fn duplicated_params(values: &HashMap<String, String>) -> bool {
+    let mut cnts = HashMap::new();
+    for val in values.keys() {
+        match cnts.get(val) {
+            Some(_) => return true,
+            None => { let _ = cnts.insert(val.clone(), 1); },
+        }
+    }
+    false
+}

@@ -6,9 +6,9 @@ use argon2::{
 use base64::engine::general_purpose;
 use base64::Engine;
 use rand::distr::Uniform;
-use rand::Rng;
-use rand_core::SeedableRng;
 use sha2::Digest;
+use rand::{rngs::ChaCha12Rng, rngs::SysRng, RngExt, SeedableRng};
+use totp_rs::Secret;
 
 pub const URLSAFE_BASE64: &[u8] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -62,7 +62,7 @@ impl Crypto {
     }
 
     pub fn generate_token(len: usize) -> String {
-        let mut rng = rand::rngs::StdRng::from_os_rng();
+        let mut rng = ChaCha12Rng::try_from_rng (&mut SysRng).unwrap();
         let uniform = Uniform::new(0, URLSAFE_BASE64.len()).unwrap();
         (0..len)
             .map(|_| {
@@ -72,12 +72,22 @@ impl Crypto {
             .collect()
     }
 
+    pub fn get_secret() -> Result<Vec<u8>, StateError> {
+        let mut rng = rand::rngs::ChaCha12Rng::try_from_rng(&mut SysRng).unwrap();
+        let data_byte: [u8; 21] = rng.random();
+        let base32_string =
+            base32::encode(base32::Alphabet::Rfc4648 { padding: false }, &data_byte);
+        Secret::Encoded(base32_string)
+            .to_bytes()
+            .map_err(StateError::from)
+    }
+
     pub fn generate_auth_code() -> String {
         Self::generate_token(15)
     }
 
     pub fn generate_login_code() -> String {
-        let mut rng = rand::rngs::StdRng::from_os_rng();
+        let mut rng = rand::rngs::StdRng::try_from_rng(&mut SysRng).unwrap();
         let uniform = Uniform::new(0, ALPHANUMERIC.len()).unwrap();
         (0..8)
             .map(|_| {

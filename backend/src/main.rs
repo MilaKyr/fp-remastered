@@ -67,7 +67,7 @@ fn init(cfg: &mut web::ServiceConfig) {
                 Cors::default()
                     .allowed_methods(["GET", "POST"])
                     .allowed_header(header::AUTHORIZATION)
-                    .expose_headers([ "X-Frame-Options"])
+                    .expose_headers([ "x-frame-options"])
                     .allow_any_origin()
             )
             .wrap(HelmetMiddleware::try_from(Helmet::new()
