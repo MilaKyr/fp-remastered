@@ -3,7 +3,7 @@ use crate::data_models::{GrantType, ScopeType};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
 use actix_web::http::header::{CacheControl, CacheDirective, PRAGMA};
-use actix_web::web::{Data, Json};
+use actix_web::web::{Data, Form, Json};
 use actix_web::{post, HttpResponse};
 use actix_web_httpauth::extractors::basic::BasicAuth;
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, To
 )]
 #[post("/token")]
 pub async fn get_token(
-    payload: Json<HashMap<String, String>>,
+    payload: Form<HashMap<String, String>>,
     data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
