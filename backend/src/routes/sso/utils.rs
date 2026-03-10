@@ -12,6 +12,7 @@ use std::str::FromStr;
 use actix_web::{HttpRequest, HttpResponse, Responder};
 use actix_web::body::EitherBody;
 use actix_web::http::header;
+use actix_web::http::header::{CacheControl, CacheDirective, HeaderValue, PRAGMA};
 use url::Url;
 use uuid::Uuid;
 
@@ -234,6 +235,9 @@ pub fn redirect_to(request: &HttpRequest, url: &String) -> HttpResponse<EitherBo
     Redirect::to(url.to_string())
         .see_other()
         .customize()
-        .append_header((header::X_FRAME_OPTIONS, "deny"))
+        .append_header((header::X_FRAME_OPTIONS, HeaderValue::from_static("deny")))
+        .append_header((header::REFERRER_POLICY, HeaderValue::from_static("no-referrer")))
+        .append_header(CacheControl(vec![CacheDirective::NoStore]))
+        .append_header((PRAGMA, HeaderValue::from_static("no_store")))
         .respond_to(request)
 }

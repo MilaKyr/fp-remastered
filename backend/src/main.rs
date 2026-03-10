@@ -63,14 +63,6 @@ fn init(cfg: &mut web::ServiceConfig) {
     )
     .service(
         scope("/oauth")
-            .wrap(
-                Cors::default()
-                    .allowed_methods(["GET", "POST"])
-                    .allowed_header(header::AUTHORIZATION)
-                    .expose_headers([header::X_FRAME_OPTIONS,
-                    header::PRAGMA, header::CACHE_CONTROL, header::CONTENT_SECURITY_POLICY])
-                    .allow_any_origin()
-            )
             .wrap(HelmetMiddleware::try_from(Helmet::new()
                 .add(ReferrerPolicy::NoReferrer)
                 .add(CacheControlHeader)
@@ -88,6 +80,14 @@ fn init(cfg: &mut web::ServiceConfig) {
                     .style_src(vec!["'self'", "https:", "'unsafe-inline'"])
                     .upgrade_insecure_requests()))
                 .expect("invalid headers"))
+            .wrap(
+                Cors::default()
+                    .allowed_methods(["GET", "POST"])
+                    .allowed_header(header::AUTHORIZATION)
+                    .expose_headers([header::X_FRAME_OPTIONS,
+                        header::PRAGMA, header::CACHE_CONTROL, header::CONTENT_SECURITY_POLICY])
+                    .allow_any_origin()
+            )
             .service(authorize_client)
             .service(authorize_client_get)
             .service(get_token)
