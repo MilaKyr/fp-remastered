@@ -76,7 +76,9 @@ fn entropy_average_up(value: &String) -> bool {
 
 fn get_state(auth_query: &HashMap<String, String>) -> Option<String> {
     let state = auth_query.get(&"state".to_string())?;
-    if state.is_empty() || state == &"state".to_string() || state.len() < 4 || !entropy_average_up(state) {
+    if state.is_empty() || state == &"state".to_string()
+        //  || state.len() < 4 || !entropy_average_up(state)
+    {
         return None;
     }
     Some(state.clone())
@@ -189,13 +191,13 @@ async fn handle_auth_request(
             ));
         }
     };
-    if let None = check_nonce(&auth_query) {
-        return Ok(get_appropriate_response(
-                auth_query.get("response_mode").cloned(),
-                &client.redirect_url.to_string(),
-                &[("error", "invalid_request"), ("iss", &*iss), ("state", &*state)],
-            ));
-    }
+    // if let None = check_nonce(&auth_query) {
+    //     return Ok(get_appropriate_response(
+    //             auth_query.get("response_mode").cloned(),
+    //             &client.redirect_url.to_string(),
+    //             &[("error", "invalid_request"), ("iss", &*iss), ("state", &*state)],
+    //         ));
+    // }
     let mut prompt = match get_prompts(&auth_query) {
         Ok(prompts) => prompts,
         Err(_) => {
