@@ -32,7 +32,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: "connect-src https://backend.noone.click ws://noone.click"
+            value: "connect-src https://backend.noone.click ws://noone.click https://noone.click"
           }
         ],
       },
@@ -57,7 +57,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: "connect-src https://backend.noone.click ws://noone.click"
+            value: "connect-src https://backend.noone.click ws://noone.click https://noone.click"
           }
         ],
       },
@@ -82,7 +82,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: "connect-src https://backend.noone.click ws://noone.click"
+            value: "connect-src https://backend.noone.click ws://noone.click https://noone.click"
           }
         ],
       },
