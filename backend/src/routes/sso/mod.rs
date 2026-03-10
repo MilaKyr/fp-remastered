@@ -6,20 +6,16 @@ mod utils;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::TokenType;
 use crate::errors::{ApiError, TokenError};
-use crate::routes::sso::utils::{
-    client, get_appropriate_response, get_appropriate_response_frontend, FrontendRedirect,
-};
+use crate::routes::sso::utils::{client, get_appropriate_response, redirect_to};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
-use actix_web::web::{Data, Json, Query, Redirect};
+use actix_web::web::{Data, Form, Json, Query};
 use actix_web::{get, post, HttpRequest, HttpResponse, Responder, Result};
 use actix_web_httpauth::extractors::basic::BasicAuth;
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::{env, fs};
 use actix_web::body::EitherBody;
-use actix_web::http::header;
 
 #[get("/openid-configuration")]
 pub async fn get_oidc_config() -> HttpResponse {
@@ -117,10 +113,11 @@ pub async fn jwks(data: Data<AppState>) -> Result<impl Responder, ApiError> {
 
 #[get("/redirect")]
 pub async fn redirect(
+    request: HttpRequest,
     query: Query<AuthGetRequest>,
     state: Data<AppState>,
     user: Option<Identity>,
-) -> std::result::Result<impl Responder, ApiError> {
+) -> std::result::Result<HttpResponse<EitherBody<()>>, ApiError> {
     let user_id = verify_user(&user, &state).await?;
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
@@ -133,24 +130,24 @@ pub async fn redirect(
             state.save_auth_request(&q).await?;
             let code = state.get_auth_code(consent_id).await?;
             let url_params = vec![("code", &*code), ("state", &*q.state), ("iss", &*iss)];
-            return Ok(get_appropriate_response_frontend(
-                q.response_mode,
+            return Ok(get_appropriate_response(
+                &request,
+                q.response_mode.and_then(|v| Some(v.to_string())),
                 &q.redirect_uri,
                 &url_params,
             ));
         }
     }
-    Ok(Json(FrontendRedirect::new(
-        format!("{frontend_url}/notFound"),
-    )))
+    Ok(redirect_to(&request, &format!("{frontend_url}/notFound")))
 }
 
 #[get("/redirect/cancel")]
 pub async fn redirect_canceled(
-    query: Query<AuthGetRequest>,
+    request: HttpRequest,
+    query: Form<AuthGetRequest>,
     state: Data<AppState>,
     user: Option<Identity>,
-) -> std::result::Result<impl Responder, ApiError> {
+) -> std::result::Result<HttpResponse<EitherBody<()>>, ApiError> {
     let _ = verify_user(&user, &state).await?;
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
@@ -164,15 +161,14 @@ pub async fn redirect_canceled(
             ("state", &*q.state),
             ("iss", &*iss),
         ];
-        return Ok(get_appropriate_response_frontend(
-            q.response_mode,
+        return Ok(get_appropriate_response(
+            &request,
+            q.response_mode.and_then(|v| Some(v.to_string())),
             &q.redirect_uri,
             &url_params,
         ));
     }
-    Ok(Json(FrontendRedirect::new(
-        format!("{frontend_url}/notFound"),
-    )))
+    Ok(redirect_to(&request, &format!("{frontend_url}/notFound")))
 }
 
 #[get("/redirect/default")]
@@ -202,7 +198,5 @@ pub async fn redirect_to_rp(
         }
     }
     let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
-    let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-    Ok(Redirect::to(not_found_url).see_other().customize()
-        .append_header((header::X_FRAME_OPTIONS, "deny")).respond_to(&request))
+    Ok(redirect_to(&request, &format!("{frontend_url}/notFound")))
 }

@@ -11,7 +11,7 @@ use rand::{rngs::ChaCha12Rng, rngs::SysRng, RngExt, SeedableRng};
 use totp_rs::Secret;
 
 pub const URLSAFE_BASE64: &[u8] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
 
 pub const ALPHANUMERIC: &[u8] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -83,7 +83,7 @@ impl Crypto {
     }
 
     pub fn generate_auth_code() -> String {
-        Self::generate_token(10)
+        Self::generate_token(32)
     }
 
     pub fn generate_login_code() -> String {

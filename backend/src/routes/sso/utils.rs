@@ -3,11 +3,10 @@ use crate::data_models::Client;
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::routes::token::AuthClaims;
 use crate::state::AppState;
-use actix_web::web::{Data, Json, Redirect};
+use actix_web::web::{Data, Redirect};
 use actix_web_httpauth::extractors::basic::BasicAuth;
 use entity::sea_orm_active_enums::OidcAuthMethod;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::str::FromStr;
 use actix_web::{HttpRequest, HttpResponse, Responder};
@@ -218,33 +217,6 @@ pub fn get_appropriate_response(
         }
     }
     redirect_to(request, &construct_url(uri, params))
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone)]
-pub struct FrontendRedirect {
-    redirect_uri: String,
-}
-
-impl FrontendRedirect {
-    pub fn new(redirect_uri: String) -> Self {
-        Self { redirect_uri }
-    }
-}
-
-pub fn get_appropriate_response_frontend(
-    response_mode: Option<ResponseMode>,
-    uri: &String,
-    params: &[(&str, &str)],
-) -> Json<FrontendRedirect> {
-    if let Some(response_mode) = response_mode {
-        if response_mode == ResponseMode::Fragment {
-            let url = construct_url(uri, params);
-            let redirect_uri = url.replace("?", "#");
-            return Json(FrontendRedirect { redirect_uri });
-        }
-    }
-    let redirect_uri = construct_url(uri, params);
-    Json(FrontendRedirect { redirect_uri })
 }
 
 pub fn duplicated_params(values: &Vec<(String, String)>) -> bool {

@@ -1,6 +1,6 @@
 'use client';
 
-import React from "react";
+import React, { useCallback } from "react";
 import {
     Stack, Space, Container,
     Group, Button, Divider,
@@ -134,12 +134,20 @@ export default function OAuth() {
         router.push(data.redirect_uri);
     }
 
+    function cleanSearchParams(searchParams: string): string {
+        const params = new URLSearchParams(searchParams)
+        params.delete("prompt");
+        return params.toString()
+    }
+
+    const createQueryString = useCallback(() => cleanSearchParams(searchParams.toString()), [searchParams])
+
     const submitConsent = async () => {
         if (client && selectedProfile) {
             setSubmitLoading(true);
             const toSend = await encryptConsent(client.rp.id, client.rp.key,
                 selectedProfile, client.scopes, selectedClaims);
-            let success = await newConsent(toSend);
+            const success = await newConsent(toSend);
             if (success === "success") {
                 await getRedirect();
             } else {
@@ -149,9 +157,9 @@ export default function OAuth() {
     }
 
     async function getRedirect() {
-        const data: { redirect_uri: string, data?: { code: string, iss: string, none?: string } } = await getOauthRedirect(searchParams.toString());
+        const data = `${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/redirect?${createQueryString()}`;
         const link = document.createElement("a");
-        link.href = data.redirect_uri;
+        link.href = data;
         link.click();
     }
 
