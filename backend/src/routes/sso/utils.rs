@@ -251,12 +251,12 @@ pub fn get_appropriate_response_frontend(
     Json(FrontendRedirect { redirect_uri })
 }
 
-pub fn duplicated_params(values: &HashMap<String, String>) -> bool {
+pub fn duplicated_params(values: &Vec<(String, String)>) -> bool {
     let mut cnts = HashMap::new();
-    for val in values.keys() {
-        match cnts.get(val) {
+    for val in values.iter() {
+        match cnts.get(&val.0) {
             Some(_) => return true,
-            None => { let _ = cnts.insert(val.clone(), 1); },
+            None => { let _ = cnts.insert(val.0.clone(), 1); },
         }
     }
     false

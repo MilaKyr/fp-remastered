@@ -192,13 +192,6 @@ async fn handle_auth_request(
             ));
         }
     };
-    if duplicated_params(&auth_query) {
-        return Ok(get_appropriate_response(
-            auth_query.get("response_mode").cloned(),
-            &client.redirect_url.to_string(),
-            &[("error", "invalid_request"), ("iss", &*iss)],
-        ));
-    }
     // if let None = check_nonce(&auth_query) {
     //     return Ok(get_appropriate_response(
     //             auth_query.get("response_mode").cloned(),
@@ -409,11 +402,17 @@ async fn handle_auth_request(
 )]
 #[get("/authorise")]
 pub async fn authorize_client_get(
-    auth_query: Query<HashMap<String, String>>,
+    auth_query: Query<Vec<(String, String)>>,
     data: Data<AppState>,
     user: Option<Identity>,
 ) -> Result<Redirect, ApiError> {
-    handle_auth_request(&auth_query.into_inner(), &data, user).await
+    let queries = auth_query.into_inner();
+    if duplicated_params(&queries) {
+        let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
+        let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
+        return Ok(Redirect::to(not_found_url).see_other());
+    }
+    handle_auth_request(&queries.into_iter().collect(), &data, user).await
 }
 
 #[utoipa::path(

@@ -171,7 +171,7 @@ impl SSODb {
 
     pub async fn save_used_codes(
         &self,
-        client_id: &Uuid,
+        consent_id: &Uuid,
         auth_code: &String,
     ) -> Result<(), DatabaseError> {
         let mut conn = self.new_connection().await?;
@@ -179,17 +179,17 @@ impl SSODb {
         let options = SetOptions::default().with_expiration(SetExpiry::EX(60 * 60 * 24 * 60));
         conn.set_options(
             key,
-            client_id.to_string(),
+            consent_id.to_string(),
             options,
         )
         .await
         .map_err(|err| DatabaseError::RedisError(err))
     }
 
-    pub async fn used_auth_code(&self, auth_code: &String) -> Result<bool, DatabaseError> {
+    pub async fn used_auth_code(&self, auth_code: &String) -> Result<Option<String>, DatabaseError> {
         let mut conn = self.new_connection().await?;
         let key = format!("{}:{}",USED_AUTH_CODES, auth_code.to_string());
-        conn.exists(key)
+        conn.get(key)
             .await
             .map_err(|err| DatabaseError::RedisError(err))
     }

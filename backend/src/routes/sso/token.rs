@@ -47,19 +47,21 @@ fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, To
 )]
 #[post("/token")]
 pub async fn get_token(
-    payload: Form<HashMap<String, String>>,
+    payload: Form<Vec<(String, String)>>,
     data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
-    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
     let payload = payload.into_inner();
-    let client = token_client(&payload, &data, auth, &iss).await?;
-    let grant_type = payload
-        .get("grant_type")
-        .ok_or(TokenError::InvalidRequest)?;
     if duplicated_params(&payload) {
         return Err(TokenError::InvalidRequest);
     }
+    let queries: HashMap<String, String> =  payload.into_iter().collect();
+    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
+    let client = token_client(&queries, &data, auth, &iss).await?;
+    let grant_type = queries
+        .get("grant_type")
+        .ok_or(TokenError::InvalidRequest)?;
+    
     let response = match GrantType::from_str(grant_type)? {
         GrantType::AuthorizationCode => {
             data.validate_redirect_uri_from_auth(&client)
@@ -71,13 +73,13 @@ pub async fn get_token(
                         _ => TokenError::ServerError,
                     }
                 )?;
-            let code_verifier = payload
+            let code_verifier = queries
                 .get("code_verifier")
                 .ok_or(TokenError::InvalidRequest)?;
             data.validate_pkce(&client, code_verifier)
                 .await
                 .map_err(|_| TokenError::InvalidRequest)?;
-            let code = payload.get("code").ok_or(TokenError::InvalidRequest)?;
+            let code = queries.get("code").ok_or(TokenError::InvalidRequest)?;
             let consent_id = data
                 .validate_code(&client.id, code)
                 .await
@@ -86,14 +88,14 @@ pub async fn get_token(
                 .get_tokens(&client, &consent_id)
                 .await
                 .map_err(|_| TokenError::ServerError)?;
-            data.delete_after_token(&client, code.to_string())
+            data.delete_after_token(&consent_id, &client, code.to_string())
                 .await
                 .map_err(|_| TokenError::ServerError)?;
             let _ = data.save_access(&consent_id).await;
             response
         }
         GrantType::RefreshToken => {
-            let token = payload
+            let token = queries
                 .get("refresh_token")
                 .ok_or(TokenError::InvalidGrant)?;
             let consent_id = data.validate_token(&client, &token).await?;
@@ -101,7 +103,7 @@ pub async fn get_token(
                 .get_consent_key(&consent_id)
                 .await
                 .map_err(|_| TokenError::ServerError)?;
-            let scopes = get_scope(&payload)?;
+            let scopes = get_scope(&queries)?;
             let _ = data.save_access(&consent_id).await;
             data.renew_tokens(consent_id, &scopes, consent_key)
                 .await

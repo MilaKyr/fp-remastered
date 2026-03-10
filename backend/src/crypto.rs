@@ -73,7 +73,7 @@ impl Crypto {
     }
 
     pub fn get_secret() -> Result<Vec<u8>, StateError> {
-        let mut rng = rand::rngs::ChaCha12Rng::try_from_rng(&mut SysRng).unwrap();
+        let mut rng = ChaCha12Rng::try_from_rng(&mut SysRng).unwrap();
         let data_byte: [u8; 21] = rng.random();
         let base32_string =
             base32::encode(base32::Alphabet::Rfc4648 { padding: false }, &data_byte);
@@ -83,7 +83,7 @@ impl Crypto {
     }
 
     pub fn generate_auth_code() -> String {
-        Self::generate_token(15)
+        Self::generate_token(10)
     }
 
     pub fn generate_login_code() -> String {

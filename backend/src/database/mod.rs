@@ -182,6 +182,11 @@ impl Database {
         code: &String,
     ) -> Result<Uuid, DatabaseError> {
         // get consent_id
+        if let Some(consent_id) = self.sso_db.used_auth_code(code).await? {
+            let consent_uuid = Uuid::from_str(&consent_id)?;
+            self.sql_db.revoke_tokens(&consent_uuid).await?;
+            return Err(DatabaseError::NotFound("UUID".to_string()));
+        }
         let saved_consent_id = self.sso_db.get_auth_code(&code).await?;
         // check if client matches RP from consent
         let consent_uuid = Uuid::from_str(&saved_consent_id)?;
@@ -190,10 +195,6 @@ impl Database {
             .check_consent_exists(client_id, &consent_uuid)
             .await?
         {
-            if self.sso_db.used_auth_code(code).await? {
-                self.sql_db.revoke_tokens(&consent_uuid).await?;
-                return Err(DatabaseError::NotFound("UUID".to_string()));
-            }
             return Ok(consent_uuid);
         }
         Err(DatabaseError::NotFound("UUID".to_string()))
@@ -249,10 +250,11 @@ impl Database {
 
     pub async fn delete_after_token(
         &self,
+        consent_id: &Uuid,
         client: &ClientModel,
         auth_code: String,
     ) -> Result<(), DatabaseError> {
-        self.sso_db.save_used_codes(&client.id, &auth_code).await?;
+        self.sso_db.save_used_codes(&consent_id, &auth_code).await?;
         self.sso_db.delete_all_for(client, auth_code).await
     }
 

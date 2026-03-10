@@ -110,11 +110,12 @@ impl AppState {
 
     pub async fn delete_after_token(
         &self,
+        consent_id: &Uuid,
         client: &Client,
         auth_code: String,
     ) -> Result<(), StateError> {
         self.db
-            .delete_after_token(client, auth_code)
+            .delete_after_token(consent_id, client, auth_code)
             .await
             .map_err(StateError::from)
     }
@@ -265,7 +266,7 @@ impl AppState {
         let mut tokens_exist = true;
         let (access_token, refresh_token) = self.db.get_tokens(consent_id).await?.unwrap_or_else(|| {
             tokens_exist = false;
-            (Crypto::generate_token(32), Crypto::generate_token(48))
+            (Crypto::generate_token(16), Crypto::generate_token(32))
         });
         let granted_scope = self.match_scopes(&consent_id, &HashSet::new()).await?;
         let requested_oidc_scope = self.db.get_oidc_requested_scopes(client).await?;
@@ -690,8 +691,8 @@ impl AppState {
         key: String,
     ) -> Result<TokenResponse, StateError> {
         self.db.delete_oauth_tokens(&consent_id).await?;
-        let access_token = Crypto::generate_token(32);
-        let refresh_token = Crypto::generate_token(20);
+        let access_token = Crypto::generate_token(16);
+        let refresh_token = Crypto::generate_token(32);
         let scopes = self.match_scopes(&consent_id, requested_scopes).await?;
         let scope_types = scopes
             .iter()
