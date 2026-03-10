@@ -1289,7 +1289,9 @@ impl SQLDb {
         token: &String,
     ) -> Result<Option<Uuid>, DatabaseError> {
         let model = issued_token::Entity::find()
-            .filter(issued_token::Column::Token.eq(token.clone()))
+            .filter(Condition::all()
+                .add(issued_token::Column::Token.eq(token.clone()))
+                .add(issued_token::Column::ExpireAt.gt(get_time())))
             .left_join(token_type::Entity)
             .filter(token_type::Column::Name.eq(IssuedTokenType::Access))
             .one(&self.conn)

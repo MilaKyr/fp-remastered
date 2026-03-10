@@ -13,11 +13,13 @@ use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
 use actix_web::web::{Data, Json, Query, Redirect};
-use actix_web::{get, post, HttpResponse, Responder, Result};
+use actix_web::{get, post, HttpRequest, HttpResponse, Responder, Result};
 use actix_web_httpauth::extractors::basic::BasicAuth;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::{env, fs};
+use actix_web::body::EitherBody;
+use actix_web::http::header;
 
 #[get("/openid-configuration")]
 pub async fn get_oidc_config() -> HttpResponse {
@@ -175,10 +177,11 @@ pub async fn redirect_canceled(
 
 #[get("/redirect/default")]
 pub async fn redirect_to_rp(
+    request: HttpRequest,
     query: Query<AuthGetRequest>,
     state: Data<AppState>,
     user: Option<Identity>,
-) -> std::result::Result<Redirect, ApiError> {
+) -> std::result::Result<HttpResponse<EitherBody<()>>, ApiError> {
     let user_id = verify_user(&user, &state).await?;
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let q = query.into_inner();
@@ -191,6 +194,7 @@ pub async fn redirect_to_rp(
             let code = state.get_auth_code(consent_id).await?;
             let url_params = vec![("code", &*code), ("state", &*q.state), ("iss", &*iss)];
             return Ok(get_appropriate_response(
+                &request,
                 q.response_mode.and_then(|p| Some(p.to_string())),
                 &q.redirect_uri,
                 &url_params,
@@ -199,5 +203,6 @@ pub async fn redirect_to_rp(
     }
     let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
     let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-    Ok(Redirect::to(not_found_url).see_other())
+    Ok(Redirect::to(not_found_url).see_other().customize()
+        .append_header((header::X_FRAME_OPTIONS, "deny")).respond_to(&request))
 }

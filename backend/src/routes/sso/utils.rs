@@ -10,6 +10,9 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::str::FromStr;
+use actix_web::{HttpRequest, HttpResponse, Responder};
+use actix_web::body::EitherBody;
+use actix_web::http::header;
 use url::Url;
 use uuid::Uuid;
 
@@ -33,23 +36,16 @@ pub(crate) async fn token_client(
         return Err(TokenError::InvalidClient);
     }
     let id = body_param.unwrap_or_else(|| auth_param.unwrap());
-    let client_id = Uuid::from_str(&id).map_err(|_| TokenError::InvalidClient).map_err(|err| {
-        println!("error {err:?}");
-        err
-    })?;
+    let client_id = Uuid::from_str(&id).map_err(|_| TokenError::InvalidClient)?;
     let client_keys = data
         .get_client_keys(&client_id)
         .await
         .map_err(|err| {
-            println!("keys error {err:?}");
             match err {
                 StateError::DatabaseError(DatabaseError::NotFound(_)) => TokenError::InvalidClient,
                 _ => TokenError::ServerError,
             }
-        }).map_err(|err| {
-        println!("error {err:?}");
-        err
-    })?;
+        })?;
     match client_keys.auth_method {
         OidcAuthMethod::ClientSecretBasic => {
             if let Some(auth_value) = auth {
@@ -206,10 +202,11 @@ pub fn construct_url(host: &String, params: &[(&str, &str)]) -> String {
 }
 
 pub fn get_appropriate_response(
+    request: &HttpRequest,
     response_mode: Option<String>,
     uri: &String,
     params: &[(&str, &str)],
-) -> Redirect {
+) -> HttpResponse<EitherBody<()>> {
     let response_mode_type = response_mode
         .and_then(|v| Some(ResponseMode::from_str(&v).ok()))
         .flatten();
@@ -217,11 +214,10 @@ pub fn get_appropriate_response(
         if response_mode == ResponseMode::Fragment {
             let url = construct_url(uri, params);
             let fragment_url = url.replace("?", "#");
-            return Redirect::to(fragment_url).see_other();
+            return redirect_to(request, &fragment_url);
         }
     }
-    let url = construct_url(uri, params);
-    Redirect::to(url).see_other()
+    redirect_to(request, &construct_url(uri, params))
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -260,4 +256,12 @@ pub fn duplicated_params(values: &Vec<(String, String)>) -> bool {
         }
     }
     false
+}
+
+pub fn redirect_to(request: &HttpRequest, url: &String) -> HttpResponse<EitherBody<()>> {
+    Redirect::to(url.to_string())
+        .see_other()
+        .customize()
+        .append_header((header::X_FRAME_OPTIONS, "deny"))
+        .respond_to(request)
 }

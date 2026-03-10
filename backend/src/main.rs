@@ -28,7 +28,7 @@ use std::time::Duration;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 use utoipauto::utoipauto;
-use actix_web_helmet::{Helmet, HelmetMiddleware, XFrameOptions, ReferrerPolicy};
+use actix_web_helmet::{Helmet, HelmetMiddleware, XFrameOptions, ReferrerPolicy, ContentSecurityPolicy};
 use helmet_core::Header;
 
 struct CacheControlHeader;
@@ -68,14 +68,25 @@ fn init(cfg: &mut web::ServiceConfig) {
                     .allowed_methods(["GET", "POST"])
                     .allowed_header(header::AUTHORIZATION)
                     .expose_headers([header::X_FRAME_OPTIONS,
-                    header::PRAGMA, header::CACHE_CONTROL])
+                    header::PRAGMA, header::CACHE_CONTROL, header::CONTENT_SECURITY_POLICY])
                     .allow_any_origin()
             )
             .wrap(HelmetMiddleware::try_from(Helmet::new()
                 .add(ReferrerPolicy::NoReferrer)
                 .add(CacheControlHeader)
                 .add(PragmaHeader)
-                .add(XFrameOptions::deny()))
+                .add(XFrameOptions::deny())
+                .add(ContentSecurityPolicy::new().default_src(vec!["'self'"])
+                    .base_uri(vec!["'self'"])
+                    .font_src(vec!["'self'", "https:", "data:"])
+                    .form_action(vec!["'self'"])
+                    .frame_ancestors(vec!["'self'"])
+                    .img_src(vec!["'self'", "data:"])
+                    .object_src(vec!["'none'"])
+                    .script_src(vec!["'self'"])
+                    .script_src_attr(vec!["'none'"])
+                    .style_src(vec!["'self'", "https:", "'unsafe-inline'"])
+                    .upgrade_insecure_requests()))
                 .expect("invalid headers"))
             .service(authorize_client)
             .service(authorize_client_get)

@@ -1,18 +1,19 @@
 use crate::data_models::is_validate_scope;
 use crate::data_models::requsts::{AuthGetRequest, PromptType, ResponseType};
 use crate::errors::{ApiError, SSOError};
-use crate::routes::sso::utils::{construct_url, duplicated_params, get_appropriate_response};
+use crate::routes::sso::utils::{construct_url, duplicated_params, get_appropriate_response, redirect_to};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
-use actix_web::web::{Data, Form, Query, Redirect};
-use actix_web::{get, post};
+use actix_web::web::{Data, Form, Query};
+use actix_web::{get, post, HttpRequest, HttpResponse};
 use base64::engine::general_purpose;
 use base64::Engine;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::env;
 use std::str::FromStr;
+use actix_web::body::EitherBody;
 use time::PrimitiveDateTime;
 use url::Url;
 use uuid::Uuid;
@@ -153,10 +154,11 @@ fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOErr
 
 
 async fn handle_auth_request(
+    request: &HttpRequest,
     auth_query: &HashMap<String, String>,
     data: &Data<AppState>,
     user: Option<Identity>,
-) -> Result<Redirect, ApiError> {
+) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
     let backend_url = env::var("BACKEND_URL").map_err(|_| ApiError::InternalError)?;
@@ -164,7 +166,7 @@ async fn handle_auth_request(
         Some(client) => client,
         None => {
             let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-            return Ok(Redirect::to(not_found_url).see_other());
+            return Ok(redirect_to(request, &not_found_url));
         }
     };
     match data
@@ -173,12 +175,12 @@ async fn handle_auth_request(
     {
         Err(_) => {
             let url = Cow::Owned(format!("{frontend_url}/Error"));
-            return Ok(Redirect::to(url).see_other());
+            return Ok(redirect_to(request, &url))
         }
         Ok(exists) => {
             if !exists {
                 let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-                return Ok(Redirect::to(not_found_url).see_other());
+                return Ok(redirect_to(request, &not_found_url));
             }
         }
     }
@@ -186,6 +188,7 @@ async fn handle_auth_request(
         Some(state) => state,
         None => {
             return Ok(get_appropriate_response(
+                request,
                 auth_query.get("response_mode").cloned(),
                 &client.redirect_url.to_string(),
                 &[("error", "invalid_request"), ("iss", &*iss)],
@@ -203,6 +206,7 @@ async fn handle_auth_request(
         Ok(prompts) => prompts,
         Err(_) => {
             return Ok(get_appropriate_response(
+                request,
                 auth_query.get("response_mode").cloned(),
                 &client.redirect_url.to_string(),
                 &[
@@ -237,6 +241,7 @@ async fn handle_auth_request(
                     && prompt.contains(&PromptType::None)
                 {
                     return Ok(get_appropriate_response(
+                        request,
                         auth_query.get("response_mode").cloned(),
                         &client.redirect_url.to_string(),
                         &[
@@ -263,6 +268,7 @@ async fn handle_auth_request(
                             ("iss", &*iss),
                         ];
                         Ok(get_appropriate_response(
+                            request,
                             auth_query.get("response_mode").cloned(),
                             &auth_req.redirect_uri,
                             &url_params,
@@ -277,7 +283,7 @@ async fn handle_auth_request(
                             query,
                         )
                         .map_err(|_| ApiError::InternalError)?;
-                        Ok(Redirect::to(frontend_url.to_string()).see_other())
+                        Ok(redirect_to(request, &frontend_url.to_string()))
                     } else if prompt.contains(&PromptType::Consent) {
                         // user is logged in and consent exists, but RP asks for consent
                         let frontend_url = Url::parse_with_params(
@@ -285,7 +291,7 @@ async fn handle_auth_request(
                             query,
                         )
                         .map_err(|_| ApiError::InternalError)?;
-                        Ok(Redirect::to(frontend_url.to_string()).see_other())
+                        Ok(redirect_to(request, &frontend_url.to_string()))
                     } else {
                         // user is logged in, consent exists, but RP asks for login
                         let url = construct_url(
@@ -297,13 +303,14 @@ async fn handle_auth_request(
                                 .map(|(k, v)| (k.as_str(), v.as_str()))
                                 .collect::<Vec<(&str, &str)>>(),
                         );
-                        Ok(Redirect::to(url).see_other())
+                        Ok(redirect_to(request, &url))
                     }
                 } else {
                     // user is logged in, but consent wasn't given
                     if prompt.contains(&PromptType::None) {
                         // user has no consent, but RP asks not to ask for it
                         return Ok(get_appropriate_response(
+                            request,
                             auth_query.get("response_mode").cloned(),
                             &client.redirect_url.to_string(),
                             &[
@@ -320,7 +327,7 @@ async fn handle_auth_request(
                         query,
                     )
                     .map_err(|_| ApiError::InternalError)?;
-                    Ok(Redirect::to(frontend_url.to_string()).see_other())
+                    Ok(redirect_to(request, &frontend_url.to_string()))
                 }
             } else {
                 if prompt.contains(&PromptType::None) {
@@ -330,6 +337,7 @@ async fn handle_auth_request(
                         ("iss", &*iss),
                     ];
                     return Ok(get_appropriate_response(
+                        request,
                         auth_query.get("response_mode").cloned(),
                         &client.redirect_url.to_string(),
                         &url_params,
@@ -350,7 +358,7 @@ async fn handle_auth_request(
                     query,
                 )
                 .map_err(|_| ApiError::InternalError)?;
-                Ok(Redirect::to(frontend_url.to_string()).see_other())
+                Ok(redirect_to(request, &frontend_url.to_string()))
             }
         }
         Err(err) => {
@@ -359,16 +367,12 @@ async fn handle_auth_request(
                 SSOError::RegistrationNotSupported => {
                     query_params.insert(0, ("error", "registration_not_supported"));
                 }
-                SSOError::InvalidScope => {
+                SSOError::InvalidScope | SSOError::UnsupportedResponseType => {
                     let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-                    return Ok(Redirect::to(not_found_url).see_other());
+                    return Ok(redirect_to(request, &not_found_url));
                 }
                 SSOError::InvalidRequest => {
                     query_params.insert(0, ("error", "invalid_request"));
-                }
-                SSOError::UnsupportedResponseType => {
-                    let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-                    return Ok(Redirect::to(not_found_url).see_other());
                 }
                 SSOError::UnauthorizedClient => {
                     query_params.insert(0, ("error", "unauthorized_client"));
@@ -382,6 +386,7 @@ async fn handle_auth_request(
                 _ => unreachable!(),
             }
             Ok(get_appropriate_response(
+                request,
                 auth_query.get("response_mode").cloned(),
                 &client.redirect_url.to_string(),
                 &query_params,
@@ -402,17 +407,18 @@ async fn handle_auth_request(
 )]
 #[get("/authorise")]
 pub async fn authorize_client_get(
+    request: HttpRequest,
     auth_query: Query<Vec<(String, String)>>,
     data: Data<AppState>,
     user: Option<Identity>,
-) -> Result<Redirect, ApiError> {
+) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
     let queries = auth_query.into_inner();
     if duplicated_params(&queries) {
         let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
         let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-        return Ok(Redirect::to(not_found_url).see_other());
+        return Ok(redirect_to(&request, &not_found_url));
     }
-    handle_auth_request(&queries.into_iter().collect(), &data, user).await
+    handle_auth_request(&request, &queries.into_iter().collect(), &data, user).await
 }
 
 #[utoipa::path(
@@ -427,9 +433,16 @@ pub async fn authorize_client_get(
 )]
 #[post("/authorise")]
 pub async fn authorize_client(
-    payload: Form<HashMap<String, String>>,
+    request: HttpRequest,
+    payload: Form<Vec<(String, String)>>,
     data: Data<AppState>,
     user: Option<Identity>,
-) -> Result<Redirect, ApiError> {
-    handle_auth_request(&payload.into_inner(), &data, user).await
+) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
+    let queries = payload.into_inner();
+    if duplicated_params(&queries) {
+        let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
+        let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
+        return Ok(redirect_to(&request, &not_found_url));
+    }
+    handle_auth_request(&request, &queries.into_iter().collect(), &data, user).await
 }
