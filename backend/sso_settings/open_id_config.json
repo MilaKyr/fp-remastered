@@ -15,7 +15,7 @@
   "userinfo_endpoint":"https://backend.noone.click/oauth/userinfo",
   "jwks_uri":"https://backend.noone.click/.well-known/jwks",
   "scopes_supported":[
-	"open_id",
+	"openid",
 	"photo",
 	"gender",
 	"title",

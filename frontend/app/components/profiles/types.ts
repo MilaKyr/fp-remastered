@@ -167,7 +167,7 @@ export interface ScopeIds {
     company: number;
     photo: number;
     address: number;
-    open_id: number;
+    openid: number;
     auth_time: number;
     offline_access: number;
 }

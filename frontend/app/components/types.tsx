@@ -140,7 +140,7 @@ export interface ScopeIds {
     company: number;
     photo: number;
     address: number;
-    open_id: number;
+    openid: number;
     auth_time: number;
     offline_access: number;
 }
@@ -278,7 +278,7 @@ export interface ScopeIDs {
   email: number,
   address: number,
   phone: number,
-  open_id: number,
+  openid: number,
   auth_time: number,
 }
 

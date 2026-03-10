@@ -160,6 +160,7 @@
 		"service_description_example.pdf"
 	  ],
 	  "redirect_uri": [
+		"https://rp-example-backend.onrender.com/redirect",
 		"https://snoopcorp.com/redirect"
 	  ],
 	  "claims": [

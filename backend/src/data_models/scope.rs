@@ -97,7 +97,7 @@ impl ConsentScope {
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy, ToSchema, Hash)]
 pub enum ScopeType {
-    #[serde(alias = "open_id", rename(serialize = "open_id"))]
+    #[serde(alias = "openid", rename(serialize = "openid"))]
     OpenId,
     #[serde(alias = "auth_time", rename(serialize = "auth_time"))]
     AuthTime,
@@ -110,7 +110,7 @@ impl FromStr for ScopeType {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "open_id" => Ok(ScopeType::OpenId),
+            "openid" => Ok(ScopeType::OpenId),
             _ => ClaimName::from_str(s).map(ScopeType::Profile),
         }
     }
@@ -119,7 +119,7 @@ impl FromStr for ScopeType {
 impl Display for ScopeType {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            ScopeType::OpenId => write!(f, "open_id"),
+            ScopeType::OpenId => write!(f, "openid"),
             ScopeType::Profile(claim) => write!(f, "{}", claim.to_string()),
             ScopeType::AuthTime => write!(f, "auth_time"),
         }
@@ -355,7 +355,7 @@ pub struct ProfileScopeIds {
     pub email: i32,
     pub address: i32,
     pub phone: i32,
-    pub open_id: i32,
+    pub openid: i32,
     pub auth_time: i32,
 }
 
@@ -380,7 +380,7 @@ impl From<Vec<Model>> for ProfileScopeIds {
                 entity::sea_orm_active_enums::ScopeType::ProfilePhone => out.phone = model.id,
                 entity::sea_orm_active_enums::ScopeType::ProfileUsername => out.username = model.id,
                 entity::sea_orm_active_enums::ScopeType::ProfileGender => out.gender = model.id,
-                entity::sea_orm_active_enums::ScopeType::OpenId => out.open_id = model.id,
+                entity::sea_orm_active_enums::ScopeType::OpenId => out.openid = model.id,
                 entity::sea_orm_active_enums::ScopeType::AuthTime => out.auth_time = model.id,
             }
         }
@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     fn test_scope_name_open_id_to_str() {
-        assert_eq!(ScopeType::OpenId.to_string(), "open_id");
+        assert_eq!(ScopeType::OpenId.to_string(), "openid");
     }
 
     #[test]
@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn test_deserialize_scope() {
-        let scopes_str = "[\"occupation\",\"email\",\"open_id\"]";
+        let scopes_str = "[\"occupation\",\"email\",\"openid\"]";
         let scopes = vec![
             ScopeType::Profile(ClaimName::Occupation),
             ScopeType::Profile(ClaimName::Email),

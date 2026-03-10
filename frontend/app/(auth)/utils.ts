@@ -30,7 +30,7 @@ export interface ScopeIDs {
   email: number,
   address: number,
   phone: number,
-  open_id: number,
+  openid: number,
   auth_time: number,
 }
 

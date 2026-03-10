@@ -225,8 +225,8 @@ export default function BusinessDashboard() {
             let seen = new Set();
             let scopes = claims.flatMap((claim) => {
                 let id;
-                if (claim.name === "open_id") {
-                    id = scopesId.open_id;
+                if (claim.name === "openid") {
+                    id = scopesId.openid;
                 } else if (claim.name === "auth_time") {
                     id = scopesId.auth_time;
                 } else if (claim.name === "photo") {

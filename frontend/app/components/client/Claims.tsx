@@ -63,7 +63,7 @@ const claims: ClaimsGroup[] = [
     },
     {
         group: 'Open ID Connect', items: [
-            { label: 'Open ID', value: "open_id", disabled: false },
+            { label: 'Open ID', value: "openid", disabled: false },
             { label: "Authorisation Time", value: "auth_time", disabled: false },
         ]
     },

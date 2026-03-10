@@ -8,6 +8,9 @@ mod state;
 mod smtp;
 mod utils;
 
+
+
+
 use crate::routes::sso::auth::{authorize_client, authorize_client_get};
 use crate::routes::token::get_token;
 use crate::routes::user_info::user_info;
@@ -25,6 +28,26 @@ use std::time::Duration;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 use utoipauto::utoipauto;
+use actix_web_helmet::{Helmet, HelmetMiddleware, XFrameOptions, ReferrerPolicy};
+use helmet_core::Header;
+
+struct CacheControlHeader;
+
+impl Into<Header> for CacheControlHeader {
+    fn into(self) -> Header {
+        ("Cache-Control", "no-cache, no-store".to_owned())
+    }
+}
+
+struct PragmaHeader;
+
+impl Into<Header> for PragmaHeader {
+    fn into(self) -> Header {
+        ("Pragma", "no-cache".to_owned())
+    }
+}
+
+
 
 fn init(cfg: &mut web::ServiceConfig) {
     cfg.service(
@@ -44,8 +67,15 @@ fn init(cfg: &mut web::ServiceConfig) {
                 Cors::default()
                     .allowed_methods(["GET", "POST"])
                     .allowed_header(header::AUTHORIZATION)
+                    .expose_headers([ "X-Frame-Options"])
                     .allow_any_origin()
             )
+            .wrap(HelmetMiddleware::try_from(Helmet::new()
+                .add(ReferrerPolicy::NoReferrer)
+                .add(CacheControlHeader)
+                .add(PragmaHeader)
+                .add(XFrameOptions::deny()))
+                .expect("invalid headers"))
             .service(authorize_client)
             .service(authorize_client_get)
             .service(get_token)
@@ -223,6 +253,7 @@ async fn main() -> std::io::Result<()> {
         }
     });
 
+
     HttpServer::new(move || {
         let json_config = web::JsonConfig::default()
             .limit(6_000_000)
@@ -249,6 +280,7 @@ async fn main() -> std::io::Result<()> {
                     .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
                     .allowed_origin("https://noone.click")
+                    .allowed_origin("http://127.0.0.1:3000")
                     .supports_credentials()
                     .expose_headers(["content-Disposition", "Content-Disposition", "CONTENT-DISPOSITION"]),
             )

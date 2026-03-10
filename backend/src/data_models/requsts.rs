@@ -8,6 +8,7 @@ use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use crate::errors::{RequestError, SSOError, TokenError};
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub enum ResponseType {
@@ -17,12 +18,12 @@ pub enum ResponseType {
 }
 
 impl FromStr for ResponseType {
-    type Err = ();
+    type Err = SSOError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "code" => Ok(ResponseType::Code),
-            _ => Err(()),
+            _ => Err(SSOError::UnsupportedResponseType),
         }
     }
 }
@@ -224,7 +225,7 @@ impl AuthGetRequest {
     pub fn is_openid(&self) -> bool {
         match &self.scope {
             None => false,
-            Some(scope) => scope.contains("open_id"),
+            Some(scope) => scope.contains("openid"),
         }
     }
 

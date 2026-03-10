@@ -34,9 +34,9 @@ fn extract_client(auth_query: &HashMap<String, String>) -> Option<AuthClientCred
     let client_uuid = Uuid::from_str(&client_id).ok()?;
     let redirect_uri = auth_query.get(&"redirect_uri".to_string())?;
     let redirect_url = Url::parse(&*decode_from_urlencoded(redirect_uri)).ok()?;
-    if redirect_url.scheme() != "https" {
-        return None;
-    }
+    // if redirect_url.scheme() != "https" {
+    //     return None;
+    // }
     Some(AuthClientCredentials {
         id: client_uuid,
         redirect_url,
@@ -86,7 +86,7 @@ fn get_state(auth_query: &HashMap<String, String>) -> Option<String> {
 
 fn check_nonce(auth_query: &HashMap<String, String>) -> Option<String> {
     let scopes = auth_query.get(&"scope".to_string())?;
-    if scopes.contains("open_id") {
+    if scopes.contains("openid") {
         let nonce = auth_query.get(&"nonce".to_string())?;
         if nonce.is_empty() || nonce == &"nonce".to_string() || nonce.len() < 4 || !entropy_average_up(nonce) {
             return None;
@@ -131,11 +131,7 @@ fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOErr
                     return Err(SSOError::InvalidScope);
                 }
             }
-            "response_type" => {
-                if let Err(_) = ResponseType::from_str(value) {
-                    return Err(SSOError::UnsupportedResponseType);
-                }
-            }
+            "response_type" => { let _ = ResponseType::from_str(value)?; },
             "code_challenge_method" => {
                 if value != &"S256".to_string() {
                     return Err(SSOError::InvalidRequest);
@@ -359,13 +355,15 @@ async fn handle_auth_request(
                     query_params.insert(0, ("error", "registration_not_supported"));
                 }
                 SSOError::InvalidScope => {
-                    query_params.insert(0, ("error", "invalid_scope"));
+                    let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
+                    return Ok(Redirect::to(not_found_url).see_other());
                 }
                 SSOError::InvalidRequest => {
                     query_params.insert(0, ("error", "invalid_request"));
                 }
                 SSOError::UnsupportedResponseType => {
-                    query_params.insert(0, ("error", "unsupported_response_type"));
+                    let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
+                    return Ok(Redirect::to(not_found_url).see_other());
                 }
                 SSOError::UnauthorizedClient => {
                     query_params.insert(0, ("error", "unauthorized_client"));

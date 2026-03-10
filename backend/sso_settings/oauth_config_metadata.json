@@ -7,7 +7,7 @@
   "revocation_endpoint": "https://backend.noone.click/oauth/revoke",
   "ui_locales_supported": ["en-US", "en-GB"],
   "scopes_supported":[
-	"open_id",
+	"openid",
 	"photo",
 	"title",
 	"gender",
