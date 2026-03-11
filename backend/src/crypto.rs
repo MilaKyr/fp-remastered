@@ -83,7 +83,7 @@ impl Crypto {
     }
 
     pub fn generate_auth_code() -> String {
-        Self::generate_token(48)
+        Self::generate_token(64)
     }
 
     pub fn generate_login_code() -> String {
