@@ -6,11 +6,11 @@ import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "./DevIcons";
 import { isNotEmpty, useForm } from "@mantine/form";
 import { ClientContext } from "@/app/contexts";
 import * as jose from 'jose'
+import { notifications } from "@mantine/notifications";
 
 export const RevokeTabs = (props: {
     secret: string | undefined,
     authMethod: string
-    onCheck: (response: string) => void,
 }) => {
     const me = React.useContext(ClientContext);
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
@@ -23,10 +23,9 @@ export const RevokeTabs = (props: {
     };
 
     const onRevoke = async () => {
-        form.validate();
-        if (form.errors !== undefined) {
-            return;
-        };
+        const validResults = form.validate();
+        if (validResults.hasErrors) {
+        }
         const values = form.getValues();
         if (me && props.secret) {
             if (props.authMethod === "Secret Basic") {
@@ -45,8 +44,21 @@ export const RevokeTabs = (props: {
                         }),
                     }
                 );
-                let response = await req.json();
-                props.onCheck(JSON.stringify(response, null, 2));
+                if (req.status === 200) {
+                    notifications.show({
+                        title: "Done!",
+                        message: "Token revoked successfuly",
+                        color: "teal"
+                    });
+                    return;
+                   
+                }
+                notifications.show({
+                        title: "Oops!",
+                        message: "Something went wrong. Try again in a few minutes...",
+                        color: "red"
+                    });
+                return;
             } else if (props.authMethod === "Secret POST") {
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
@@ -63,8 +75,21 @@ export const RevokeTabs = (props: {
                     }
                 );
 
-                let response = await req.json();
-                props.onCheck(JSON.stringify(response, null, 2));
+                 if (req.status === 200) {
+                    notifications.show({
+                        title: "Done!",
+                        message: "Token revoked successfuly",
+                        color: "teal"
+                    });
+                    return;
+                   
+                }
+                notifications.show({
+                        title: "Oops!",
+                        message: "Something went wrong. Try again in a few minutes...",
+                        color: "red"
+                    });
+                return;
             } else if (props.authMethod === "Secret JWT") {
                 const jwt = await new jose.SignJWT({ 'jti': (Math.random() + 1).toString(36).substring(7) })
                     .setProtectedHeader({ alg: 'HS256' })
@@ -89,8 +114,20 @@ export const RevokeTabs = (props: {
                         }),
                     }
                 );
-                let response = await req.json();
-                props.onCheck(JSON.stringify(response, null, 2));
+                if (req.status === 200) {
+                    notifications.show({
+                        title: "Done!",
+                        message: "Token revoked successfuly",
+                        color: "teal"
+                    });
+                    return;
+                   
+                }
+                notifications.show({
+                        title: "Oops!",
+                        message: "Something went wrong. Try again in a few minutes...",
+                        color: "red"
+                    });
             }
         }
 

@@ -5,6 +5,7 @@ import { Stack, Overlay, Tabs, } from "@mantine/core"
 import { VerificationStatus } from "@/app/business/types"
 import { IntrospectTabs } from "../IntrospectTabs"
 import { RevokeTabs } from "../RevokeTabs"
+import { RefreshTabs } from "../RefreshTabs"
 
 
 
@@ -52,6 +53,11 @@ export function DevTools(props: {
                             Introspect
                         </Tabs.Tab>
                         <Tabs.Tab
+                             color="blue"
+                            value="refresh" ref={setControlRef('refresh')}>
+                            Refresh
+                        </Tabs.Tab>
+                        <Tabs.Tab
                             color="red"
                             value="revoke" ref={setControlRef('revoke')}>
                             Revoke
@@ -64,9 +70,14 @@ export function DevTools(props: {
                             authMethod={props.authMethod}
                             onCheck={props.onCheck} />
                     </Tabs.Panel>
+                     <Tabs.Panel value="refresh">
+                        <RefreshTabs
+                            secret={props.secret}
+                            authMethod={props.authMethod}
+                            onCheck={props.onCheck} />
+                    </Tabs.Panel>
                     <Tabs.Panel value="revoke">
-                        <RevokeTabs secret={props.secret} authMethod={props.authMethod} onCheck={props.onCheck} />
-
+                        <RevokeTabs secret={props.secret} authMethod={props.authMethod} />
                     </Tabs.Panel>
 
                 </Tabs>

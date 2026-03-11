@@ -1,4 +1,4 @@
-use super::utils::{duplicated_params, token_client};
+use super::utils::{client, duplicated_params, token_client};
 use crate::data_models::{GrantType, ScopeType};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
@@ -56,14 +56,13 @@ pub async fn get_token(
         return Err(TokenError::InvalidRequest);
     }
     let queries: HashMap<String, String> =  payload.into_iter().collect();
-    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = token_client(&queries, &data, auth, &iss).await?;
+    let backend_url = env::var("BACKEND_URL").map_err(|_| TokenError::ServerError)?;
     let grant_type = queries
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest)?;
-    
     let response = match GrantType::from_str(grant_type)? {
         GrantType::AuthorizationCode => {
+            let client = token_client(&queries, &data, auth, &backend_url).await?;
             data.validate_redirect_uri_from_auth(&client)
                 .await
                 .map_err(|err| match err {
@@ -95,10 +94,11 @@ pub async fn get_token(
             response
         }
         GrantType::RefreshToken => {
+            let client_id = client(&queries, &data, auth, &backend_url).await?;
             let token = queries
                 .get("refresh_token")
                 .ok_or(TokenError::InvalidGrant)?;
-            let consent_id = data.validate_token(&client, &token).await?;
+            let consent_id = data.validate_token(&client_id, &token).await?;
             let consent_key = data
                 .get_consent_key(&consent_id)
                 .await

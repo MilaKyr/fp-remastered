@@ -1,6 +1,6 @@
 'use client'
 import React from "react";
-import { Stack, Select, Title, Group, Tabs, Button, TextInput, FloatingIndicator, useComputedColorScheme } from "@mantine/core";
+import { Stack, Select, Title, Group, Tabs, Button, TextInput, useComputedColorScheme } from "@mantine/core";
 import { CodeHighlight } from "@mantine/code-highlight";
 import { pythonCode, rustCode, jsCode, curlCode } from "../../business/dashboard/codeExamples";
 import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "./DevIcons";
@@ -26,8 +26,8 @@ export function IntrospectTabs(props: {
 
 
     const onIntrospect = async () => {
-        form.validate();
-        if (form.errors !== undefined) {
+        const validResults = form.validate();
+        if (validResults.hasErrors) {
             return;
         };
         const values = form.getValues();

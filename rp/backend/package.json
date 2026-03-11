@@ -20,7 +20,8 @@
     "jwks-rsa": "^3.2.2",
     "jws": "^4.0.1",
     "react-router-dom": "^7.13.0",
-    "urlsafe-base64": "^1.0.0"
+    "urlsafe-base64": "^1.0.0",
+    "uuid": "^13.0.0"
   },
   "devDependencies": {
     "tailwindcss": "^3.4.19"

@@ -15,19 +15,48 @@ use actix_web::http::header;
 use actix_web::http::header::{CacheControl, CacheDirective, HeaderValue, PRAGMA};
 use url::Url;
 use uuid::Uuid;
+use crate::database::postgres::partial_models::ClientKeys;
+
+fn get_decoding_key(client_keys: &String, auth_method: &OidcAuthMethod) -> Result<DecodingKey, TokenError> {
+    if auth_method == &OidcAuthMethod::ClientSecretJwt {
+        return Ok(DecodingKey::from_secret(client_keys.as_ref()))
+    } 
+    DecodingKey::from_rsa_pem(client_keys.as_bytes()).map_err(|_| TokenError::ServerError)
+}
+
+fn validate_jwt_authentication(backend_url: &String, client_keys: &ClientKeys, 
+                               client_id: &String, client_assertion: &String) -> Result<(), TokenError> {
+    let alg = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
+        Algorithm::HS256
+    } else {
+        Algorithm::RS256
+    };
+    let mut validation = Validation::new(alg);
+    validation.set_audience(&[format!("{backend_url}/oauth/token")]);
+    validation.set_issuer(&[client_id.to_string()]);
+    validation.set_required_spec_claims(&["sub", &client_id.to_string()]);
+    let key_value = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
+        client_keys.secret.clone()
+    } else {client_keys.public_key.clone() };
+    let decoding_key = get_decoding_key(&key_value, &client_keys.auth_method)?;
+    let _ =
+        jsonwebtoken::decode::<AuthClaims>(client_assertion, &decoding_key, &validation)
+            .map_err(|_| TokenError::InvalidClient)?;
+    Ok(())
+}
 
 pub(crate) async fn token_client(
     payload: &HashMap<String, String>,
     data: &Data<AppState>,
     auth: Option<BasicAuth>,
-    iss: &String,
+    backend_url: &String,
 ) -> Result<Client, TokenError> {
     let redirect_uri = payload
         .get("redirect_uri")
         .ok_or(TokenError::InvalidRequest)?;
     let body_param = payload.get("client_id").cloned();
     let auth_param = auth.as_ref().and_then(|value| Some(value.user_id().to_string()));
-    // if both are empty, client is bot authorised
+    // if both are empty, client is not authorised
     if body_param.is_none() && auth_param.is_none() {
         return Err(TokenError::InvalidClient);
     }
@@ -67,32 +96,7 @@ pub(crate) async fn token_client(
             let client_assertion = payload
                 .get("client_assertion")
                 .ok_or(TokenError::InvalidClient)?;
-            let alg = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
-                Algorithm::HS256
-            } else {
-                Algorithm::RS256
-            };
-            let mut validation = Validation::new(alg);
-            validation.set_audience(&[format!("{iss}/oauth/token")]);
-            validation.set_issuer(&[client_id.to_string()]);
-            validation.set_required_spec_claims(&["sub", &client_id.to_string()]);
-            let decoding_key = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
-                DecodingKey::from_secret(client_keys.secret.as_ref())
-            } else {
-                DecodingKey::from_rsa_pem(
-                    format!(
-                        "-----BEGIN PUBLIC KEY-----\
-                 {}\
-                 -----END PUBLIC KEY-----",
-                        client_keys.public_key
-                    )
-                    .as_bytes(),
-                )
-                .map_err(|_| TokenError::ServerError)?
-            };
-            let _ =
-                jsonwebtoken::decode::<AuthClaims>(client_assertion, &decoding_key, &validation)
-                    .map_err(|_| TokenError::InvalidClient)?;
+            validate_jwt_authentication(backend_url, &client_keys, &client_id.to_string(), client_assertion)?;
         }
     }
     let client = Client {
@@ -156,33 +160,7 @@ pub(crate) async fn client(
             let client_assertion = payload
                 .get("client_assertion")
                 .ok_or(TokenError::InvalidClient)?;
-            let alg = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
-                Algorithm::HS256
-            } else {
-                Algorithm::RS256
-            };
-            let mut validation = Validation::new(alg);
-            validation.set_audience(&[format!("{backend_url}/oauth/token")]);
-            validation.set_issuer(&[client_id.to_string()]);
-            validation.set_required_spec_claims(&["sub"]);
-            let decoding_key = if client_keys.auth_method == OidcAuthMethod::ClientSecretJwt {
-                DecodingKey::from_secret(client_keys.secret.as_ref())
-            } else {
-                DecodingKey::from_rsa_pem(
-                    format!(
-                        "-----BEGIN PUBLIC KEY-----\
-                 {}\
-                 -----END PUBLIC KEY-----",
-                        client_keys.public_key
-                    )
-                        .as_bytes(),
-                )
-                    .map_err(|_| TokenError::ServerError)?
-            };
-            let _ =
-                jsonwebtoken::decode::<AuthClaims>(client_assertion, &decoding_key, &validation)
-                    .map_err(|_|TokenError::InvalidClient)?;
-
+            validate_jwt_authentication(backend_url, &client_keys, &client_id.to_string(), client_assertion)?;
         }
     }
     Ok(client_id)
@@ -232,7 +210,7 @@ pub fn duplicated_params(values: &Vec<(String, String)>) -> bool {
 }
 
 pub fn redirect_to(request: &HttpRequest, url: &String) -> HttpResponse<EitherBody<()>> {
-    Redirect::to(url.to_string())
+    Redirect::to(format!("{}#_", url.to_string()))
         .see_other()
         .customize()
         .append_header((header::X_FRAME_OPTIONS, HeaderValue::from_static("deny")))

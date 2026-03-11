@@ -1267,13 +1267,15 @@ impl SQLDb {
 
     pub async fn check_refresh_token_exists(
         &self,
-        client: &Client,
+        client_id: &Uuid,
         token: &String,
     ) -> Result<Option<Uuid>, DatabaseError> {
         let model = issued_token::Entity::find()
-            .filter(issued_token::Column::Token.eq(token.clone()))
+            .filter(Condition::all()
+                .add(issued_token::Column::Token.eq(token.clone()))
+                .add(issued_token::Column::ExpireAt.gt(get_time())))
             .left_join(consent::Entity)
-            .filter(consent::Column::RpId.eq(client.id.clone()))
+            .filter(consent::Column::RpId.eq(client_id.clone()))
             .left_join(token_type::Entity)
             .filter(token_type::Column::Name.eq(IssuedTokenType::Refresh))
             .one(&self.conn)

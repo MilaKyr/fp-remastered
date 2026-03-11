@@ -1,4 +1,4 @@
-import { Stack, Title, Text, ActionIcon, Group, Button, TextInput, useComputedColorScheme } from "@mantine/core";
+import { Stack, Text, ActionIcon, Group, Button, TextInput, useComputedColorScheme } from "@mantine/core";
 import { UseFormReturnType } from "@mantine/form";
 import { randomId } from "@mantine/hooks";
 import { IconTrash } from "@tabler/icons-react";

@@ -11,9 +11,12 @@ import { BorderAnimate, } from '@gfazioli/mantine-border-animate';
 import { InformationSection } from "@/app/components/client/dashboard/InformationSection";
 import { getAuthorisation } from "../requests";
 import { ClientCredentials } from "../types";
+import { useRouter } from "next/navigation";
+import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
 
 export default function BusinessDashboard() {
     const me = React.useContext(ClientContext);
+    const router = useRouter();
     const [opened, { open, close }] = useDisclosure();
     const [response, setResponse] = React.useState<string>('');
     const [authInfo, setAuthInfo] = React.useState<ClientCredentials | undefined>();
@@ -21,23 +24,34 @@ export default function BusinessDashboard() {
 
     React.useState(() => {
         async function init() {
-            let authInfo = await getAuthorisation();
-            setAuthInfo(authInfo);
-            setLoading(false);
+            try {
+                let authInfo = await getAuthorisation();
+                setAuthInfo(authInfo);
+                setLoading(false);
+            } catch (error) {
+                if (error instanceof UnauthorisedError) {
+                    router.replace(`/business/login?callbackUrl=/business/dashboard`);
+                } else if (error instanceof ResourceNotFoundError) {
+                    router.replace("/notFound")
+                } else if (error instanceof ServerError) {
+                    router.replace("/Error")
+                }
+            }
+
         }
         init();
     })
-    
+
 
     const showModal = (response: string) => {
         setResponse(response);
         open();
     }
 
-    
+
 
     if (isLoading) return <LoadingOverlay />
-    
+
     return (
         <>
             <BluredModal
@@ -55,21 +69,21 @@ export default function BusinessDashboard() {
             <Stack align="center">
                 <Stack maw={1260}>
                     {authInfo && (<><InformationSection secret={authInfo.secret || "Unavailable yet ..."} authMethod={authInfo.authMethod} />
-                    <DevTools
-                        authMethod={authInfo?.authMethod}
-                        secret={authInfo.secret}
-                        onCheck={showModal}
-                        children={
-                            <BorderAnimate variant="glow" size="sm" w={"auto"} h={200}>
-                                <Flex flex={1} gap={10} direction="column" align="center" justify="center" style={{ backgroundColor: "#343a40", borderRadius: 10 }}>
-                                    <Title>Welcome, {me?.name}!</Title>
-                                    <Text size="lg">Go to the <Text component="a" td="underline" href="/business/dashboard/authorisation" inherit>Authorisation</Text> tab to kick-off the verification process.</Text>
+                        <DevTools
+                            authMethod={authInfo?.authMethod}
+                            secret={authInfo.secret}
+                            onCheck={showModal}
+                            children={
+                                <BorderAnimate variant="glow" size="sm" w={"auto"} h={200}>
+                                    <Flex flex={1} gap={10} direction="column" align="center" justify="center" style={{ backgroundColor: "#343a40", borderRadius: 10 }}>
+                                        <Title>Welcome, {me?.name}!</Title>
+                                        <Text size="lg">Go to the <Text component="a" td="underline" href="/business/dashboard/authorisation" inherit>Authorisation</Text> tab to kick-off the verification process.</Text>
 
-                                </Flex>
-                            </BorderAnimate>
-                        }
-                        verificationStatus={authInfo.verificationStatus}
-                    /></>) }
+                                    </Flex>
+                                </BorderAnimate>
+                            }
+                            verificationStatus={authInfo.verificationStatus}
+                        /></>)}
                 </Stack>
             </Stack>
         </>

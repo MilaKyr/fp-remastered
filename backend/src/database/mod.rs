@@ -357,10 +357,10 @@ impl Database {
 
     pub async fn check_refresh_token_exists(
         &self,
-        client: &ClientModel,
+        client_id: &Uuid,
         token: &String,
     ) -> Result<Option<Uuid>, DatabaseError> {
-        self.sql_db.check_refresh_token_exists(client, token).await
+        self.sql_db.check_refresh_token_exists(client_id, token).await
     }
 
     pub async fn check_access_token_exists(

@@ -631,12 +631,12 @@ impl AppState {
 
     pub async fn validate_token(
         &self,
-        client: &Client,
+        client_id: &Uuid,
         token: &String,
     ) -> Result<Uuid, TokenError> {
         let refresh_token_op = self
             .db
-            .check_refresh_token_exists(client, token)
+            .check_refresh_token_exists(client_id, token)
             .await
             .map_err(|_| TokenError::ServerError)?;
         match refresh_token_op {

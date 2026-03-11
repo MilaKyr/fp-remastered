@@ -6,6 +6,7 @@ var jwt = require('jsonwebtoken');
 var jwksClient = require('jwks-rsa');
 const crypto = require('crypto');
 require('dotenv').config();
+var uuid = require('uuid');
 
 let users;
 
@@ -67,6 +68,22 @@ app.get('/api/data', (req, res) => {
 });
 
 
+// code source: https://stackoverflow.com/questions/75635389/secretorprivatekey-must-be-an-asymmetric-key-when-using-rs256
+const formatKey = (key) => {
+  return (
+    '-----BEGIN PRIVATE KEY-----\n' +
+    key
+      .replace(/\\n/g, '\n')
+      .replace(/-----BEGIN PRIVATE KEY-----/, '')
+      .replace(/-----END PRIVATE KEY-----/, '')
+      .replace(/\s+/g, '')
+      .match(/.{1,64}/g)
+      .join('\n') +
+    '\n-----END PRIVATE KEY-----'
+  );
+};
+
+
 
 app.get("/redirect", async (req, res) => {
   // Extract the code from the query parameters
@@ -75,13 +92,23 @@ app.get("/redirect", async (req, res) => {
     const redirectUrl = `${process.env.FRONTEND_URL}?${querystring.stringify(req.query)}`;
     return res.redirect(redirectUrl);
   }
+  const privateKey = formatKey(process.env.PRIVATE_KEY);
+
+  var jwt_token = jwt.sign({jti: uuid.v4()}, privateKey, {
+    algorithm: 'RS256',
+    expiresIn: '1h',
+    audience: `${process.env.TOKEN_URL}`,
+    issuer: process.env.CLIENT_ID,
+    subject: process.env.CLIENT_ID,
+});
 
   const body = new URLSearchParams();
   body.set("code", req.query.code);
   body.set("client_id", process.env.CLIENT_ID);
-  body.set("client_secret", process.env.CLIENT_SECRET);
-  body.set("redirect_uri", process.env.REDIRECT_URI);
   body.set("grant_type", "authorization_code");
+  body.set("client_assertion", jwt_token);
+  body.set("redirect_uri", process.env.REDIRECT_URI);
+  body.set("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
   body.set("code_verifier", process.env.PKCE_ORIGINAL);
 
   const response = await fetch(`${process.env.TOKEN_URL}`, {

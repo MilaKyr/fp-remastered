@@ -52,8 +52,8 @@ pub async fn revoke_token(
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
     let payload = payload.into_inner();
-    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client_id = client(&payload, &data, auth, &iss).await?;
+    let backend_url = env::var("BACKEND_URL").map_err(|_| TokenError::ServerError)?;
+    let client_id = client(&payload, &data, auth, &backend_url).await?;
     let token = payload.get("token").ok_or(TokenError::InvalidRequest)?;
     if let Some(val) = payload.get("token_token") {
         let token_type: TokenType =
