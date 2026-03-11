@@ -14,6 +14,8 @@ const OLD_JWKS_KEY: &'static str = "old_jwks";
 const JWK_KID_KEY: &'static str = "jwk_kid";
 const USED_AUTH_CODES: &'static str = "used_auth_codes";
 
+const USED_CRED: &'static str = "used_credentials";
+
 #[derive(Debug, Clone)]
 pub struct SSODb {
     conn: redis::Client,
@@ -169,26 +171,26 @@ impl SSODb {
             .map_err(|err| DatabaseError::RedisError(err))
     }
 
-    pub async fn save_used_codes(
+    pub async fn save_used_credentials(
         &self,
         consent_id: &Uuid,
-        auth_code: &String,
+        data: &String,
     ) -> Result<(), DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let key = format!("{}:{}",USED_AUTH_CODES, auth_code.to_string());
+        let key = format!("{}:{}",USED_CRED, data.to_string());
         let options = SetOptions::default().with_expiration(SetExpiry::EX(60 * 60 * 24 * 60));
         conn.set_options(
             key,
             consent_id.to_string(),
             options,
         )
-        .await
-        .map_err(|err| DatabaseError::RedisError(err))
+            .await
+            .map_err(|err| DatabaseError::RedisError(err))
     }
 
-    pub async fn used_auth_code(&self, auth_code: &String) -> Result<Option<String>, DatabaseError> {
+    pub async fn used_credentials(&self, data: &String) -> Result<Option<String>, DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let key = format!("{}:{}",USED_AUTH_CODES, auth_code.to_string());
+        let key = format!("{}:{}",USED_CRED, data.to_string());
         conn.get(key)
             .await
             .map_err(|err| DatabaseError::RedisError(err))

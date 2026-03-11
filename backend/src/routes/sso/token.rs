@@ -104,10 +104,11 @@ pub async fn get_token(
                 .await
                 .map_err(|_| TokenError::ServerError)?;
             let scopes = get_scope(&queries)?;
-            let _ = data.save_access(&consent_id).await;
-            data.renew_tokens(consent_id, &scopes, consent_key)
+            let response = data.renew_tokens(consent_id, &scopes, consent_key)
                 .await
-                .map_err(|_| TokenError::ServerError)?
+                .map_err(|_| TokenError::ServerError)?;
+            let _ = data.save_access(&consent_id).await;
+            response
         }
     };
     Ok(HttpResponse::Ok()
