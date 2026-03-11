@@ -32,37 +32,29 @@ export function IntrospectTabs(props: {
         };
         const values = form.getValues();
         if (me && props.secret) {
+            const body = new URLSearchParams();
+            body.set("token", values.token);
+            body.set("token_type", values.token_type);
             if (props.authMethod === "Secret Basic") {
-
                 const auth = Buffer.from(`${me.id}:${props.secret}`, 'binary').toString('base64');
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/introspect`,
                     {
                         method: "POST",
                         headers: {
-                            "Content-Type": "application/json",
                             "Authorization": `Basic ${auth}`,
                         },
-                        body: JSON.stringify({
-                            token: values.token,
-                            token_type: values.token_type,
-                        }),
+                        body: body
                     }
                 );
                 let response = await req.json();
                 props.onCheck(JSON.stringify(response, null, 2));
             } else if (props.authMethod === "Secret POST") {
+                body.set("client_id", me.id);
+                body.set("client_secret", props.secret);
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/introspect`,
                     {
                         method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({
-                            token: values.token,
-                            token_type: values.token_type,
-                            client_id: me.id,
-                            client_secret: props.secret
-                        }),
+                        body: body
                     }
                 );
 
@@ -77,19 +69,13 @@ export function IntrospectTabs(props: {
                     .setSubject(me.id)
                     .sign(new TextEncoder().encode(props.secret))
 
+                body.set("client_id", me.id);
+                body.set("client_assertion", jwt);
+                body.set("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/introspect`,
                     {
                         method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({
-                            token: values.token,
-                            token_type: values.token_type,
-                            client_assertion: jwt,
-                            client_id: me.id,
-                            client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-                        }),
+                        body: body
                     }
                 );
                 let response = await req.json();

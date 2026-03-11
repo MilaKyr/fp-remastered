@@ -28,20 +28,18 @@ export const RevokeTabs = (props: {
         }
         const values = form.getValues();
         if (me && props.secret) {
+            const body = new URLSearchParams();
+            body.set("token", values.token);
+            body.set("token_type", values.token_type);
             if (props.authMethod === "Secret Basic") {
-
                 const auth = Buffer.from(`${me.id}:${props.secret}`, 'binary').toString('base64');
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
                         method: "POST",
                         headers: {
-                            "Content-Type": "application/json",
                             "Authorization": `Basic ${auth}`,
                         },
-                        body: JSON.stringify({
-                            token: values.token,
-                            token_type: values.token_type,
-                        }),
+                        body: body
                     }
                 );
                 if (req.status === 200) {
@@ -51,44 +49,38 @@ export const RevokeTabs = (props: {
                         color: "teal"
                     });
                     return;
-                   
+
                 }
                 notifications.show({
-                        title: "Oops!",
-                        message: "Something went wrong. Try again in a few minutes...",
-                        color: "red"
-                    });
+                    title: "Oops!",
+                    message: "Something went wrong. Try again in a few minutes...",
+                    color: "red"
+                });
                 return;
             } else if (props.authMethod === "Secret POST") {
+                body.set("client_id", me.id);
+                body.set("client_secret", props.secret);
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
                         method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({
-                            token: values.token,
-                            token_type: values.token_type,
-                            client_id: me.id,
-                            client_secret: props.secret
-                        }),
+                        body: body
                     }
                 );
 
-                 if (req.status === 200) {
+                if (req.status === 200) {
                     notifications.show({
                         title: "Done!",
                         message: "Token revoked successfuly",
                         color: "teal"
                     });
                     return;
-                   
+
                 }
                 notifications.show({
-                        title: "Oops!",
-                        message: "Something went wrong. Try again in a few minutes...",
-                        color: "red"
-                    });
+                    title: "Oops!",
+                    message: "Something went wrong. Try again in a few minutes...",
+                    color: "red"
+                });
                 return;
             } else if (props.authMethod === "Secret JWT") {
                 const jwt = await new jose.SignJWT({ 'jti': (Math.random() + 1).toString(36).substring(7) })
@@ -99,19 +91,16 @@ export const RevokeTabs = (props: {
                     .setSubject(me.id)
                     .sign(new TextEncoder().encode(props.secret))
 
+                body.set("client_id", me.id);
+                body.set("client_assertion", jwt);
+                body.set("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json",
                         },
-                        body: JSON.stringify({
-                            token: values.token,
-                            token_type: values.token_type,
-                            client_assertion: jwt,
-                            client_id: me.id,
-                            client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-                        }),
+                        body: body
                     }
                 );
                 if (req.status === 200) {
@@ -121,13 +110,13 @@ export const RevokeTabs = (props: {
                         color: "teal"
                     });
                     return;
-                   
+
                 }
                 notifications.show({
-                        title: "Oops!",
-                        message: "Something went wrong. Try again in a few minutes...",
-                        color: "red"
-                    });
+                    title: "Oops!",
+                    message: "Something went wrong. Try again in a few minutes...",
+                    color: "red"
+                });
             }
         }
 

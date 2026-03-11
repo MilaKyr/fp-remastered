@@ -47,7 +47,7 @@ pub async fn get_oauth_config() -> HttpResponse {
 )]
 #[post("/revoke")]
 pub async fn revoke_token(
-    payload: Json<HashMap<String, String>>,
+    payload: Form<HashMap<String, String>>,
     data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
@@ -80,7 +80,7 @@ pub async fn revoke_token(
 )]
 #[post("/introspect")]
 pub async fn introspect(
-    payload: Json<HashMap<String, String>>,
+    payload: Form<HashMap<String, String>>,
     data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<impl Responder, TokenError> {
