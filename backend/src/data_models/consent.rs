@@ -44,7 +44,7 @@ impl From<&SharedProfileClaimsPartialModel> for AcceptedScope {
     fn from(value: &SharedProfileClaimsPartialModel) -> Self {
         Self {
             scope_type_id: value.claim.id.clone(),
-            scope_type: value.claim.name.into(),
+            scope_type: ScopeType::from(&value.claim.name),
             value: value.value.clone(),
             original_value: value.original_value.clone()
         }
@@ -62,7 +62,7 @@ impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
             .ok_or(DatabaseError::NotFound(
                 "claims for shared profile".to_string(),
             ))?;
-        let scope_type: ScopeType = claim_model.name.clone().into();
+        let scope_type: ScopeType = ScopeType::from(&claim_model.name);
         Ok(AcceptedScope {
             scope_type_id: value.claim_id.clone(),
             scope_type,
@@ -148,4 +148,85 @@ pub struct ExpireAfter {
 pub struct SharedProfileUpdate {
     pub consent_id: Uuid,
     pub rp_key: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::data_models::{ClaimName, ClaimValue, FlatSharedProfileDetail};
+    use crate::database::postgres::partial_models::ClaimPartialModel;
+    use super::*;
+
+    #[test]
+    fn test_consent_full_to_gdpr_conversion() {
+        let consent_id = Uuid::new_v4();
+        let rp_id: Uuid = Uuid::new_v4();
+        let consent_full = ConsentFull {
+            id: consent_id,
+            status: ConsentStatus::Accepted,
+            relying_party: RelyingPartyUserBrief {
+                id: rp_id,
+                name: "name".to_string(),
+                logo: "logo".to_string(),
+            },
+            created_at: Date::MIN,
+            expires_at: Date::MAX,
+            original_profile: FlatSharedProfile {
+                title: Some(FlatSharedProfileDetail {
+                    id: 1,
+                    value: ClaimValue::String("title".to_string()),
+                    optional: false,
+                }),
+                ..Default::default()
+            },
+            access_history: vec![],
+        };
+        let expected = GdprConsent {
+            status: ConsentStatus::Accepted,
+            shared_with: "name".to_string(),
+            created_at: Date::MIN,
+            expires_at: Date::MAX,
+            original_profile: GdprConsentProfile {
+                title: Some(ClaimValue::String("title".to_string())),
+                ..Default::default()
+            },
+            access_history: vec![],
+        };
+        let result: GdprConsent = GdprConsent::from(consent_full.clone());
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_model_to_accepted_scope() {
+        let model = SharedProfileClaimsPartialModel {
+            claim: ClaimPartialModel { id: 0, name: entity::sea_orm_active_enums::ScopeType::ProfileName },
+            value: "value".to_string(),
+            original_value: "original_value".to_string(),
+        };
+        let expected = AcceptedScope {
+            scope_type_id: 0,
+            scope_type: ScopeType::Profile(ClaimName::Name),
+            value: "value".to_string(),
+            original_value: "original_value".to_string(),
+        };
+        let result = AcceptedScope::from(&model);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_consent_status_denied_conversion() {
+        let consent = ConsentStatus::from(entity::sea_orm_active_enums::ConsentStatus::Denied);
+        assert_eq!(ConsentStatus::Denied, consent);
+    }
+
+    #[test]
+    fn test_consent_status_accepted_conversion() {
+        let consent = ConsentStatus::from(entity::sea_orm_active_enums::ConsentStatus::Accepted);
+        assert_eq!(ConsentStatus::Accepted, consent);
+    }
+
+    #[test]
+    fn test_consent_status_revoked_conversion() {
+        let consent = ConsentStatus::from(entity::sea_orm_active_enums::ConsentStatus::Revoked);
+        assert_eq!(ConsentStatus::Revoked, consent);
+    }
 }

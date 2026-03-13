@@ -1,4 +1,4 @@
-use crate::data_models::is_validate_scope;
+use crate::data_models::is_valid_scope;
 use crate::data_models::requsts::{AuthGetRequest, PromptType, ResponseType};
 use crate::errors::{ApiError, SSOError};
 use crate::routes::sso::utils::{construct_url, duplicated_params, get_appropriate_response, redirect_to};
@@ -123,12 +123,12 @@ fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOErr
     for (key, value) in auth_query.iter() {
         match key.as_str() {
             "id_scope" => {
-                if !is_validate_scope(value) {
+                if !is_valid_scope(value) {
                     return Err(SSOError::InvalidScope);
                 }
             }
             "scope" => {
-                if !is_validate_scope(value) {
+                if !is_valid_scope(value) {
                     return Err(SSOError::InvalidScope);
                 }
             }
@@ -362,12 +362,14 @@ async fn handle_auth_request(
             }
         }
         Err(err) => {
+
             let mut query_params = vec![("iss", &*iss), ("state", &*state)];
             match err {
                 SSOError::RegistrationNotSupported => {
                     query_params.insert(0, ("error", "registration_not_supported"));
                 }
                 SSOError::InvalidScope | SSOError::UnsupportedResponseType => {
+
                     let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
                     return Ok(redirect_to(request, &not_found_url));
                 }
@@ -438,11 +440,13 @@ pub async fn authorize_client(
     data: Data<AppState>,
     user: Option<Identity>,
 ) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
+    println!(":here!");
     let queries = payload.into_inner();
     if duplicated_params(&queries) {
         let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
         let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
         return Ok(redirect_to(&request, &not_found_url));
     }
+    println!("{:?}", &queries);
     handle_auth_request(&request, &queries.into_iter().collect(), &data, user).await
 }

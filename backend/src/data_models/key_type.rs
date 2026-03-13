@@ -123,3 +123,142 @@ impl KeyType {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::jwt::Jwt;
+    use super::*;
+
+    #[test]
+    fn test_rsa_to_string() {
+        assert_eq!(KeyType::RSA.to_string(), "RSA");
+        let key= KeyType::from_str("RSA");
+        assert!(key.is_ok());
+        assert_eq!(key.unwrap(), KeyType::RSA);
+    }
+
+    #[test]
+    fn test_ecdsa_to_string() {
+        assert_eq!(KeyType::ECDSA.to_string(), "EC");
+        let key= KeyType::from_str("EC");
+        assert!(key.is_ok());
+        assert_eq!(key.unwrap(), KeyType::ECDSA);
+    }
+
+    #[test]
+    fn test_ecdsa_from_string_fails() {
+        let key= KeyType::from_str("Unknown");
+        assert!(key.is_err());
+    }
+
+    #[test]
+    fn test_rsa_from_jwk() {
+        let jwk = Jwt::generate_key(KeyType::RSA);
+        assert!(jwk.is_ok());
+        let keytype = KeyType::try_from(&jwk.unwrap());
+        assert!(keytype.is_ok());
+        assert_eq!(keytype.unwrap(), KeyType::RSA);
+    }
+
+    #[test]
+    fn test_ecdsa_from_jwk() {
+        let jwk = Jwt::generate_key(KeyType::ECDSA);
+        assert!(jwk.is_ok());
+        let keytype = KeyType::try_from(&jwk.unwrap());
+        assert!(keytype.is_ok());
+        assert_eq!(keytype.unwrap(), KeyType::ECDSA);
+    }
+
+    #[test]
+    fn test_rsa_new_keypair() {
+        let pair = KeyType::RSA.new_keypair();
+        assert!(pair.is_ok());
+        let unwrapped = pair.unwrap();
+        assert!(!unwrapped.0.is_empty());
+        assert!(!unwrapped.1.is_empty());
+    }
+
+    #[test]
+    fn test_ecdsa_new_keypair() {
+        let pair = KeyType::ECDSA.new_keypair();
+        assert!(pair.is_ok());
+        let unwrapped = pair.unwrap();
+        assert!(!unwrapped.0.is_empty());
+        assert!(!unwrapped.1.is_empty());
+    }
+
+    #[test]
+    fn test_rsa_path() {
+        let pair = KeyType::RSA.path();
+        assert_eq!(pair, "rsa/rsa-access".to_string());
+    }
+
+    #[test]
+    fn test_ecdsa_path() {
+        let pair = KeyType::ECDSA.path();
+        assert_eq!(pair, "ecdsa/ecdsa-access".to_string());
+    }
+
+    #[test]
+    fn test_rsa_algorithm_name() {
+        let name = KeyType::RSA.algorithm_name();
+        assert_eq!(name, "RS256".to_string());
+    }
+
+    #[test]
+    fn test_ecdsa_algorithm_name() {
+        let name = KeyType::ECDSA.algorithm_name();
+        assert_eq!(name, "ES256".to_string());
+    }
+
+    #[test]
+    fn test_rsa_algorithm() {
+        assert_eq!(KeyType::RSA.algorithm(), Algorithm::RS256);
+    }
+
+    #[test]
+    fn test_ecdsa_algorithm() {
+        assert_eq!(KeyType::ECDSA.algorithm(), Algorithm::ES256);
+    }
+
+    #[test]
+    fn test_rsa_kid() {
+        assert_eq!(KeyType::RSA.kid().len(), 7);
+    }
+
+    #[test]
+    fn test_ecdsa_kid() {
+        assert_eq!(KeyType::ECDSA.kid().len(), 7);
+    }
+
+    #[test]
+    fn test_rsa_build() {
+        let pair = KeyType::RSA.new_keypair().unwrap();
+        let key = KeyType::RSA;
+        let key = key.build(pair.1);
+        assert!(key.is_ok());
+    }
+
+    #[test]
+    fn test_rsa_build_fails() {
+        let key = KeyType::RSA;
+        let key = key.build("Unknown".to_string());
+        assert!(key.is_err());
+    }
+
+    #[test]
+    fn test_ecdsa_build() {
+        let pair = KeyType::ECDSA.new_keypair().unwrap();
+        let key = KeyType::ECDSA;
+        let key = key.build(pair.1);
+        assert!(key.is_ok());
+    }
+
+    #[test]
+    fn test_ecdsa_build_fails() {
+        let key = KeyType::ECDSA;
+        let key = key.build("Unknown".to_string());
+        assert!(key.is_err());
+    }
+
+}

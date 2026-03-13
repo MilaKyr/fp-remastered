@@ -4,8 +4,8 @@ mod utils;
 
 use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::scope::ScopeType;
-use crate::data_models::user::PartialUserUpload;
-use crate::data_models::{AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType, LoggedUserModel, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenType, UploadProfile, User, PKCE, FlatSharedProfile};
+use crate::data_models::user::{LoggedUserModel, PartialUserUpload};
+use crate::data_models::{AcceptedScope, Client as ClientModel, Client, Consent, ConsentFull, ConsentItem, KeyType, LoginHistory, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenType, UploadProfile, User, PKCE, FlatSharedProfile};
 use crate::database::postgres::partial_models::{ClientCredentials, ClientKeys, TokenInfoModel};
 use crate::errors::DatabaseError;
 use jwk_kit::jwk::Jwks;
@@ -38,13 +38,17 @@ impl Database {
         self.sql_db.get_user(user_id).await
     }
 
+    pub async fn verify_user(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
+        self.sql_db.verify_user(user_id).await
+    }
+
     pub async fn set_last_auth(
         &self,
-        user_id: &Uuid,
+        auth_id: &Uuid,
         time: OffsetDateTime,
     ) -> Result<(), DatabaseError> {
         let primitive = PrimitiveDateTime::new(time.date(), time.time());
-        self.sql_db.set_last_auth(user_id, primitive).await
+        self.sql_db.set_last_auth(auth_id, primitive).await
     }
 
     pub async fn get_last_auth(
@@ -272,14 +276,15 @@ impl Database {
         &self,
         client_id: &Uuid,
     ) -> Result<RelyingPartyEncrypted, DatabaseError> {
-        let client = self.sql_db.get_client(client_id).await?;
-        Ok(RelyingPartyEncrypted::try_from(&client)?)
+        let client = self.sql_db.get_client_partial_info(client_id).await
+            .map_err(|err| {println!("{err:?}"); err})?;
+        Ok(RelyingPartyEncrypted::from(&client))
     }
     pub async fn get_client_basic(
         &self,
         client_id: &Uuid,
     ) -> Result<RelyingPartyUserBrief, DatabaseError> {
-        let client = self.sql_db.get_client(client_id).await?;
+        let client = self.sql_db.get_client_partial_info(client_id).await?;
         Ok(RelyingPartyUserBrief::from(&client))
     }
 
@@ -299,7 +304,7 @@ impl Database {
         token: &String,
     ) -> Result<Vec<ScopeType>, DatabaseError> {
         let assigned_tokens = self.sql_db.get_assigned_scopes(token).await?;
-        Ok(assigned_tokens.into_iter().map(|t| t.into()).collect())
+        Ok(assigned_tokens.into_iter().map(|t| ScopeType::from(&t)).collect())
     }
 
     pub async fn get_granted_scopes(
@@ -487,6 +492,7 @@ impl Database {
     ) -> Result<(), DatabaseError> {
         self.sql_db.delete_profile(user_id, profile_id).await
     }
+
     pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
         self.sql_db.get_profiles_for(user_id).await
     }

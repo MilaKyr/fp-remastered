@@ -154,6 +154,24 @@ mod tests {
     #[test]
     fn test_generate_auth_code() {
         let token = Crypto::generate_auth_code();
-        assert_eq!(token.len(), 15);
+        assert_eq!(token.len(), 64);
+    }
+
+    #[test]
+    fn test_generate_login_code() {
+        let code = Crypto::generate_login_code();
+        assert_eq!(code.len(), 8);
+    }
+
+    #[test]
+    fn test_get_secret() {
+        let code = Crypto::get_secret();
+        assert!(code.is_ok());
+    }
+
+    #[test]
+    fn test_at_hash() {
+        let at_hash = Crypto::at_hash(&"access_token".to_string());
+        assert_eq!(at_hash, "hrOQHuo3oE6FR82RIiX1SA".to_string());
     }
 }

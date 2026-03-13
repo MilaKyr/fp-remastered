@@ -1,12 +1,10 @@
 use crate::data_models::RegisteredScope;
 use crate::database::postgres::partial_models::RelyingPartyPartialModel;
-use entity::relying_party;
 use entity::sea_orm_active_enums::OidcAuthMethod;
 use sea_orm::DerivePartialModel;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
-use crate::errors::DatabaseError;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub enum ClientAuthorisation {
@@ -42,26 +40,6 @@ pub struct RelyingPartyUserBrief {
     pub logo: String,
 }
 
-impl From<&relying_party::Model> for RelyingPartyUserBrief {
-    fn from(value: &relying_party::Model) -> Self {
-        Self {
-            id: value.id.clone(),
-            name: value.name.clone(),
-            logo: value.logo.clone(),
-        }
-    }
-}
-
-impl From<&relying_party::ModelEx> for RelyingPartyUserBrief {
-    fn from(value: &relying_party::ModelEx) -> Self {
-        Self {
-            id: value.id.clone(),
-            name: value.name.clone(),
-            logo: value.logo.clone(),
-        }
-    }
-}
-
 impl From<&RelyingPartyPartialModel> for RelyingPartyUserBrief {
     fn from(value: &RelyingPartyPartialModel) -> Self {
         Self {
@@ -80,17 +58,14 @@ pub struct RelyingPartyEncrypted {
     pub key: String,
 }
 
-impl TryFrom<&relying_party::Model> for RelyingPartyEncrypted {
-    type Error = DatabaseError;
-
-    fn try_from(value: &relying_party::Model) -> Result<Self, Self::Error> {
-        let public_key = value.public_key.clone();
-        Ok(Self {
+impl From<&RelyingPartyPartialModel> for RelyingPartyEncrypted {
+    fn from(value: &RelyingPartyPartialModel) -> Self {
+        Self {
             id: value.id.clone(),
             name: value.name.clone(),
             logo: value.logo.clone(),
-            key: public_key.ok_or(DatabaseError::NotFound("verified client".to_string()))?,
-        })
+            key: value.public_key.clone()
+        }
     }
 }
 
@@ -101,4 +76,54 @@ pub struct RelyingPartyConsent {
     logo: String,
     key: String,
     scopes: Vec<RegisteredScope>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_encrypted_rp_from_model() {
+        let rp_id = Uuid::new_v4();
+        let model = RelyingPartyPartialModel {
+            id: rp_id.clone(),
+            name: "name".to_string(),
+            logo: "logo".to_string(),
+            public_key: "key".to_string(),
+        };
+        let expected = RelyingPartyEncrypted {
+            id: rp_id.clone(),
+            name: "name".to_string(),
+            logo: "logo".to_string(),
+            key: "key".to_string(),
+        };
+        let result = RelyingPartyEncrypted::from(&model);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_rp_brief_from_model() {
+        let rp_id = Uuid::new_v4();
+        let model = RelyingPartyPartialModel {
+            id: rp_id.clone(),
+            name: "name".to_string(),
+            logo: "logo".to_string(),
+            public_key: "key".to_string(),
+        };
+        let expected = RelyingPartyUserBrief {
+            id: rp_id.clone(),
+            name: "name".to_string(),
+            logo: "logo".to_string(),
+        };
+        let result = RelyingPartyUserBrief::from(&model);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_client_aith_to_auth_method() {
+        assert_eq!(OidcAuthMethod::ClientSecretBasic, OidcAuthMethod::from(ClientAuthorisation::ClientSecretBasic));
+        assert_eq!(OidcAuthMethod::ClientSecretPost, OidcAuthMethod::from(ClientAuthorisation::ClientSecretPost));
+        assert_eq!(OidcAuthMethod::ClientSecretJwt, OidcAuthMethod::from(ClientAuthorisation::ClientSecretJwt));
+        assert_eq!(OidcAuthMethod::PrivateKeyJwt, OidcAuthMethod::from(ClientAuthorisation::PrivateKeyJwt));
+    }
 }

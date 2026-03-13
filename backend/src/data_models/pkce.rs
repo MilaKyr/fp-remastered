@@ -40,7 +40,7 @@ mod tests {
 
     #[test]
     fn test_verify_s256_pkce() {
-        let original = "plain_challenge".to_string();
+        let original = "plain_challenge_1234567".to_string();
         let challenge = base64_url::encode(&Sha256::digest(original.clone()));
         let pkce = PKCE {
             code_challenge: challenge.clone(),
@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn test_verify_s256_pkce_fails() {
-        let original = "plain_challenge".to_string();
+        let original = "plain_challenge_1234567".to_string();
         let challenge = base64_url::encode(&Sha256::digest(original.clone()));
         let other_challenge = "other_plain_challenge".to_string();
         let pkce = PKCE {
@@ -60,5 +60,16 @@ mod tests {
         };
 
         assert!(pkce.verify(&other_challenge).is_err());
+    }
+
+    #[test]
+    fn test_verify_s256_too_short() {
+        let original = "abc".to_string();
+        let challenge = base64_url::encode(&Sha256::digest(original.clone()));
+        let pkce = PKCE {
+            code_challenge: challenge.clone(),
+            code_challenge_method: PKCEMethod::S256,
+        };
+        assert!(pkce.verify(&original).is_err());
     }
 }

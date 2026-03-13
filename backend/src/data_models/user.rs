@@ -50,3 +50,33 @@ pub struct LoggedUserResponse {
     pub key: String,
     pub otp_enabled: bool,
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::database::postgres::partial_models::{Auth, UserSettingOtp};
+    use super::*;
+
+    #[test]
+    fn test_user_partial_model_to_user() {
+        let user_id = Uuid::new_v4();
+        let expected = User {
+            id: user_id.clone(),
+            email: "email".to_string(),
+            username: None,
+            name: None,
+            photo: None,
+            last_authenticated: PrimitiveDateTime::MIN,
+            otp_enabled: false,
+        };
+        let partial_model = UserPartialModel {
+            id: user_id,
+            username: None,
+            name: None,
+            photo: None,
+            auth: Auth { email: "email".to_string(), last_authenticated: PrimitiveDateTime::MIN },
+            user_settings: UserSettingOtp { otp_enabled: false, otp_verified: true },
+        };
+        let result = User::from(partial_model);
+        assert_eq!(expected, result);
+    }
+}

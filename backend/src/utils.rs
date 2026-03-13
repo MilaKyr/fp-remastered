@@ -49,3 +49,67 @@ pub fn find_new<T: Eq + Clone>(look_for: &[T], look_in: &[T]) -> Vec<T> {
     }
     new
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Eq, PartialEq, Debug)]
+    struct TestScope {
+        id: i32,
+        purpose: String,
+        optional: bool
+    }
+
+    impl TestScope {
+        fn new(id: i32, purpose: String, optional: bool) -> Self {
+            Self {id, purpose, optional}
+        }
+    }
+    impl Scope for TestScope {
+        fn id(&self) -> i32 {
+            self.id
+        }
+
+        fn purpose(&self) -> String {
+            self.purpose.clone()
+        }
+
+        fn optional(&self) -> bool {
+            self.optional
+        }
+    }
+    #[test]
+    fn test_find_new() {
+        let seq1 = ["a", "b", "c", "d", "e", "f"];
+        let seq2 = ["a", "b", "c", "z"];
+        let new = find_new(&seq1, &seq2);
+        assert_eq!(new, ["d", "e", "f"]);
+        assert_eq!(new.len(), 3);
+
+    }
+
+    #[test]
+    fn test_find_new_scope() {
+        let seq1 = [TestScope::new(1, "a".into(), true),
+            TestScope::new(2, "a".into(), true),
+            TestScope::new(3, "a".into(), true)];
+        let seq2 = [TestScope::new(2, "a".into(), false),
+            TestScope::new(3, "a".into(), true), ];
+        let res = find_new_scope(&seq1, &seq2);
+        assert_eq!(res, [TestScope::new(1, "a".into(), true)])
+    }
+
+    #[test]
+    fn test_find_modified_scope() {
+        let seq1 = [
+            TestScope::new(1, "a".into(), true),
+            TestScope::new(2, "a".into(), true),
+            TestScope::new(3, "a".into(), true)];
+        let seq2 = [
+            TestScope::new(2, "a".into(), false),
+            TestScope::new(3, "a".into(), true), ];
+        let res = find_modified_scope(&seq1, &seq2);
+        assert_eq!(res, [TestScope::new(2, "a".into(), true)])
+    }
+}

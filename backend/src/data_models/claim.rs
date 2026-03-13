@@ -160,3 +160,258 @@ pub struct UpdatedClaims {
     pub ids: Vec<i32>,
     pub address_claims: Vec<String>,
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_scope_address_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileAddress);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Address);
+        let status = ScopeType::from(&ClaimName::Address);
+        assert_eq!(status, ScopeType::ProfileAddress);
+    }
+
+    #[test]
+    fn test_scope_name_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileName);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Name);
+        let status = ScopeType::from(&ClaimName::Name);
+        assert_eq!(status, ScopeType::ProfileName);
+    }
+
+    #[test]
+    fn test_scope_phone_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfilePhone);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Phone);
+        let status = ScopeType::from(&ClaimName::Phone);
+        assert_eq!(status, ScopeType::ProfilePhone);
+    }
+
+    #[test]
+    fn test_scope_username_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileUsername);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Username);
+        let status = ScopeType::from(&ClaimName::Username);
+        assert_eq!(status, ScopeType::ProfileUsername);
+    }
+
+    #[test]
+    fn test_scope_email_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileEmail);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Email);
+        let status = ScopeType::from(&ClaimName::Email);
+        assert_eq!(status, ScopeType::ProfileEmail);
+    }
+
+    #[test]
+    fn test_scope_company_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileCompany);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Company);
+        let status = ScopeType::from(&ClaimName::Company);
+        assert_eq!(status, ScopeType::ProfileCompany);
+    }
+
+    #[test]
+    fn test_scope_dob_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileDateOfBirth);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::DateOfBirth);
+        let status = ScopeType::from(&ClaimName::DateOfBirth);
+        assert_eq!(status, ScopeType::ProfileDateOfBirth);
+    }
+
+    #[test]
+    fn test_scope_occupation_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileOccupation);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Occupation);
+        let status = ScopeType::from(&ClaimName::Occupation);
+        assert_eq!(status, ScopeType::ProfileOccupation);
+    }
+
+    #[test]
+    fn test_scope_surname_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileSurname);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Surname);
+        let status = ScopeType::from(&ClaimName::Surname);
+        assert_eq!(status, ScopeType::ProfileSurname);
+    }
+
+    #[test]
+    fn test_scope_gender_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileGender);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Gender);
+        let status = ScopeType::from(&ClaimName::Gender);
+        assert_eq!(status, ScopeType::ProfileGender);
+    }
+
+    #[test]
+    fn test_scope_title_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfileTitle);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Title);
+        let status = ScopeType::from(&ClaimName::Title);
+        assert_eq!(status, ScopeType::ProfileTitle);
+    }
+
+    #[test]
+    fn test_scope_photo_conversion() {
+        let status = ClaimName::try_from(&ScopeType::ProfilePhoto);
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), ClaimName::Photo);
+        let status = ScopeType::from(&ClaimName::Photo);
+        assert_eq!(status, ScopeType::ProfilePhoto);
+    }
+
+    #[test]
+    fn test_scope_openid_fails() {
+        let status = ClaimName::try_from(&ScopeType::OpenId);
+        assert!(status.is_err());
+    }
+
+    #[test]
+    fn test_address_to_string() {
+        let address = ClaimValue::Address(Address{
+            country: Some("Italy".to_string()),
+            ..Default::default()
+        });
+        assert_eq!(address.to_string(), "{\"country\":\"Italy\"}".to_string());
+    }
+
+    #[test]
+    fn test_claim_value_to_string() {
+        let claim_value = ClaimValue::String("a".to_string());
+        assert_eq!(claim_value.to_string(), "a".to_string());
+    }
+
+    #[test]
+    fn test_claim_address_to_string() {
+        let s = "address".to_string();
+        let claim = ClaimName::Address;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_name_to_string() {
+        let s = "name".to_string();
+        let claim = ClaimName::Name;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_photo_to_string() {
+        let s = "photo".to_string();
+        let claim = ClaimName::Photo;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_phone_to_string() {
+        let s = "phone".to_string();
+        let claim = ClaimName::Phone;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_surname_to_string() {
+        let s = "surname".to_string();
+        let claim = ClaimName::Surname;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_username_to_string() {
+        let s = "username".to_string();
+        let claim = ClaimName::Username;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_email_to_string() {
+        let s = "email".to_string();
+        let claim = ClaimName::Email;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_gender_to_string() {
+        let s = "gender".to_string();
+        let claim = ClaimName::Gender;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_title_to_string() {
+        let s = "title".to_string();
+        let claim = ClaimName::Title;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_occupation_to_string() {
+        let s = "occupation".to_string();
+        let claim = ClaimName::Occupation;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_company_to_string() {
+        let s = "company".to_string();
+        let claim = ClaimName::Company;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+
+    #[test]
+    fn test_claim_dob_to_string() {
+        let s = "date_of_birth".to_string();
+        let claim = ClaimName::DateOfBirth;
+        let clam_name_from = ClaimName::from_str(&s).unwrap();
+        assert_eq!(clam_name_from, claim);
+        let claim_name = claim.to_string();
+        assert_eq!(claim_name, s);
+    }
+}

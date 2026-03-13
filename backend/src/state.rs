@@ -26,12 +26,14 @@ use crate::utils::{find_modified_scope, find_new, find_new_scope};
 #[derive(Debug, Clone)]
 pub struct AppState {
     db: Database,
+    send_email: bool,
 }
 
 impl AppState {
-    pub fn new(conn: DatabaseConnection, redis_client: redis::Client) -> Self {
+    pub fn new(conn: DatabaseConnection, redis_client: redis::Client, send_email: bool) -> Self {
         Self {
             db: Database::new(conn, redis_client),
+            send_email
         }
     }
 
@@ -73,7 +75,7 @@ impl AppState {
     }
 
     pub async fn save_auth_request(&self, auth_request: &AuthGetRequest) -> Result<String, StateError> {
-        let value = serde_json::to_string(&auth_request.pkce())?;
+        let value = serde_json::to_string(&auth_request.pkce)?;
         let auth_code = Crypto::generate_auth_code();
         self.db
             .save_auth_request(
@@ -145,10 +147,12 @@ impl AppState {
         let id = self.db
             .create_consent(user_id, consent)
             .await?;
-        let rp = self.db.get_client(&consent.rp_id).await?;
-        let user = self.db.get_user(user_id).await?;
-        let user_name = self.get_user_name(&user).await?;
-        SMTP::new_consent_email(&user.email, &rp.name, &user_name).await?;
+        if self.send_email {
+            let rp = self.db.get_client(&consent.rp_id).await?;
+            let user = self.db.get_user(user_id).await?;
+            let user_name = self.get_user_name(&user).await?;
+            SMTP::new_consent_email(&user.email, &rp.name, &user_name).await?;
+        }
         Ok(id)
     }
 
@@ -203,7 +207,9 @@ impl AppState {
         };
         let to_save = serde_json::to_string(&registration_encoded)?;
         self.db.save_temporary_registration(&id_token, to_save).await?;
-        SMTP::welcome_email(&registration.email, &id_token).await?;
+        if self.send_email {
+            SMTP::welcome_email(&registration.email, &id_token).await?;
+        }
         Ok(())
     }
 
@@ -507,7 +513,7 @@ impl AppState {
             )
             .await?;
         // updated was email
-        if old_email != credentials.email {
+        if old_email != credentials.email && self.send_email {
             let user = self.db.get_user(user_id).await?;
             let user_name = self.get_user_name(&user).await?;
             SMTP::email_change(&old_email, &user_name, &credentials.email).await?;
@@ -752,9 +758,8 @@ impl AppState {
             .map_err(StateError::from)
     }
 
-    pub async fn use_exists(&self, user_id: &Uuid) -> Result<(), StateError> {
-        let _ = self.db.get_user(user_id).await?;
-        Ok(())
+    pub async fn use_exists(&self, user_id: &Uuid) -> Result<bool, StateError> {
+        self.db.verify_user(user_id).await.map_err(StateError::from)
     }
     
     pub async fn client_exists(&self, client_id: &Uuid) -> Result<(), StateError> {
@@ -765,7 +770,9 @@ impl AppState {
     pub async fn check_client_email(&self, client_email: ClientEmail) -> Result<(), StateError> {
         self.db.check_client_email(&client_email.email).await?;
         let code = Crypto::generate_login_code();
-        SMTP::business_login(&client_email.email, &code).await?;
+        if self.send_email {
+            SMTP::business_login(&client_email.email, &code).await?;
+        }
         let hash = Crypto::hash_password(code.as_bytes())?;
         self.db.save_login_code(&client_email.email, &hash).await?;
         Ok(())
@@ -848,7 +855,9 @@ impl AppState {
     pub async fn update_contact_email(&self, client_id: &Uuid, email: UpdateEmail) -> Result<(), StateError> {
         let old_email = self.db.update_contact_email(client_id, &email.email).await?;
         let client = self.db.get_client(client_id).await?;
-        SMTP::email_change(&old_email, &client.name, &email.email).await?;
+        if self.send_email {
+            SMTP::email_change(&old_email, &client.name, &email.email).await?;
+        }
         Ok(())
     }
 
@@ -860,7 +869,9 @@ impl AppState {
                 let hash = Crypto::hash_password(&code.as_bytes())?;
                 self.db.save_login_code(&client.contact_email, &hash).await?;
                 let registration = serde_json::to_string(&client)?;
-                SMTP::business_welcome(&client.contact_email, &client.name, &code).await?;
+                if self.send_email {
+                    SMTP::business_welcome(&client.contact_email, &client.name, &code).await?;
+                }
                 self.db.save_temporary_registration(&client.contact_email, registration).await?;
                 Ok(())
             },

@@ -1,6 +1,6 @@
 use entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, OidcAuthMethod, ScopeType, VerificationStatus};
 use sea_orm::prelude::{TimeDateTime};
-use sea_orm::DerivePartialModel;
+use sea_orm::{DerivePartialModel};
 use time::{Date, PrimitiveDateTime};
 use uuid::Uuid;
 

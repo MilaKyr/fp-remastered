@@ -92,7 +92,7 @@ async fn delete_user(
     state
         .delete_user(&user_id)
         .await
-        .map_err(|_| ApiError::InternalError)?;
+        .map_err(|err| { println!("{err:?}"); ApiError::InternalError })?;
     if let Some(user) = user {
         user.logout();
     }

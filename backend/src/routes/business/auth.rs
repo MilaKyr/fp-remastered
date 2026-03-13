@@ -63,6 +63,7 @@ pub async fn whoami_client(
     client: Option<Identity>,
     state: Data<AppState>
 ) -> Result<impl Responder, ApiError> {
+    println!("here! {}", client.is_some());
     let client_id = verify_client(&client, &state).await?;
     let my_info = state.about_client(&client_id).await?;
     Ok(Json(my_info))

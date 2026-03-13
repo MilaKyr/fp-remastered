@@ -23,7 +23,7 @@ impl EmailType {
 }
 
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, Eq, PartialEq, Debug)]
 pub struct FromAddress {
     pub email: String,
     pub name: String,
@@ -42,12 +42,12 @@ impl Default for FromAddress {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq, Debug)]
 pub struct ToAddress {
     pub email: String,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq, Debug)]
 pub struct TemplateVariables {
     pub company_info_name: String,
     pub company_info_address: String,
@@ -86,7 +86,7 @@ impl TemplateVariables {
 }
 
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Debug)]
 pub struct EmailStructure {
     pub from: FromAddress,
     pub to: Vec<ToAddress>,
@@ -133,9 +133,9 @@ impl EmailStructure {
         }
     }
 
-    pub fn new_business_login(code: &String) -> EmailStructure {
+    pub fn new_business_login(token: &String) -> EmailStructure {
         let mut template_variables = TemplateVariables::new();
-        template_variables.token = Some(code.clone());
+        template_variables.token = Some(token.clone());
         Self {
             from: FromAddress::default(),
             to: vec![],
@@ -144,10 +144,175 @@ impl EmailStructure {
         }
     }
 
-    pub fn business_welcome(name: &String, code: &String) -> EmailStructure {
-        let mut email = Self::new_welcome(name.clone(), code.clone());
+    pub fn business_welcome(name: &String, token: &String) -> EmailStructure {
+        let mut email = Self::new_welcome(name.clone(), token.clone());
         email.template_uuid = EmailType::BusinessWelcome.template_id();
         email
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_welcome_email_template_id() {
+        env::set_var("EMAIL_WELCOME_TEMPLATE_UUID", "EMAIL_WELCOME_TEMPLATE_UUID");
+        assert_eq!(EmailType::Welcome.template_id(), "EMAIL_WELCOME_TEMPLATE_UUID".to_string())
+    }
+
+    #[test]
+    fn test_business_welcome_email_template_id() {
+        env::set_var("EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID", "EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID");
+        assert_eq!(EmailType::BusinessWelcome.template_id(), "EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID".to_string())
+    }
+
+    #[test]
+    fn test_email_change_template_id() {
+        env::set_var("EMAIL_CHANGE_TEMPLATE_UUID", "EMAIL_CHANGE_TEMPLATE_UUID");
+        assert_eq!(EmailType::EmailChange.template_id(), "EMAIL_CHANGE_TEMPLATE_UUID".to_string())
+    }
+
+    #[test]
+    fn test_new_consent_template_id() {
+        env::set_var("EMAIL_CONSENT_TEMPLATE_UUID", "EMAIL_CONSENT_TEMPLATE_UUID");
+        assert_eq!(EmailType::NewConsent.template_id(), "EMAIL_CONSENT_TEMPLATE_UUID".to_string())
+    }
+
+    #[test]
+    fn test_business_login_template_id() {
+        env::set_var("EMAIL_BUSINESS_TEMPLATE_UUID", "EMAIL_BUSINESS_TEMPLATE_UUID");
+        assert_eq!(EmailType::BusinessLogin.template_id(), "EMAIL_BUSINESS_TEMPLATE_UUID".to_string())
+    }
+
+    #[test]
+    fn test_default_from_address() {
+        env::set_var("EMAIL_FROM_EMAIL", "EMAIL_FROM_EMAIL");
+        env::set_var("EMAIL_FROM_NAME", "EMAIL_FROM_NAME");
+        let expected = FromAddress {
+            email: "EMAIL_FROM_EMAIL".to_string(),
+            name: "EMAIL_FROM_NAME".to_string(),
+        };
+        let result = FromAddress::default();
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_template_variables_default() {
+        env::set_var("EMAIL_COMPANY_NAME", "EMAIL_COMPANY_NAME");
+        let expected = TemplateVariables {
+            company_info_name: "EMAIL_COMPANY_NAME".to_string(),
+            company_info_address: "Pilsudzkiego 13D".to_string(),
+            company_info_city: "Warsaw".to_string(),
+            company_info_country: "Poland".to_string(),
+            company_info_zip_code: "03-0000".to_string(),
+            ..Default::default()
+        };
+        let result = TemplateVariables::new();
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_email_structure_welcome() {
+        env::set_var("EMAIL_WELCOME_TEMPLATE_UUID", "EMAIL_WELCOME_TEMPLATE_UUID");
+        env::set_var("EMAIL_COMPANY_NAME", "EMAIL_COMPANY_NAME");
+        env::set_var("EMAIL_FROM_EMAIL", "EMAIL_FROM_EMAIL");
+        env::set_var("EMAIL_FROM_NAME", "EMAIL_FROM_NAME");
+        let name = "name".to_string();
+        let token = "token".to_string();
+        let mut template_variables = TemplateVariables::new();
+        template_variables.token = Some(token.clone());
+        template_variables.name = Some(name.clone());
+        let expected = EmailStructure {
+            from: FromAddress::default(),
+            to: vec![],
+            template_uuid: EmailType::Welcome.template_id(),
+            template_variables,
+        };
+        let result = EmailStructure::new_welcome(name, token);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_email_structure_new_email() {
+        env::set_var("EMAIL_CHANGE_TEMPLATE_UUID", "EMAIL_CHANGE_TEMPLATE_UUID");
+        env::set_var("EMAIL_COMPANY_NAME", "EMAIL_COMPANY_NAME");
+        env::set_var("EMAIL_FROM_EMAIL", "EMAIL_FROM_EMAIL");
+        env::set_var("EMAIL_FROM_NAME", "EMAIL_FROM_NAME");
+        let name = "name".to_string();
+        let email = "email".to_string();
+        let mut template_variables = TemplateVariables::new();
+        template_variables.email = Some(email.clone());
+        template_variables.name = Some(name.clone());
+        let expected = EmailStructure {
+            from: FromAddress::default(),
+            to: vec![],
+            template_uuid: EmailType::EmailChange.template_id(),
+            template_variables,
+        };
+        let result = EmailStructure::new_email_change(name, email);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_email_structure_business_welcome() {
+        env::set_var("EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID", "EMAIL_BUSINESS_WELCOME_TEMPLATE_UUID");
+        env::set_var("EMAIL_WELCOME_TEMPLATE_UUID", "EMAIL_WELCOME_TEMPLATE_UUID");
+        env::set_var("EMAIL_COMPANY_NAME", "EMAIL_COMPANY_NAME");
+        env::set_var("EMAIL_FROM_EMAIL", "EMAIL_FROM_EMAIL");
+        env::set_var("EMAIL_FROM_NAME", "EMAIL_FROM_NAME");
+        let name = "name".to_string();
+        let token = "token".to_string();
+        let mut template_variables = TemplateVariables::new();
+        template_variables.token = Some(token.clone());
+        template_variables.name = Some(name.clone());
+        let expected = EmailStructure {
+            from: FromAddress::default(),
+            to: vec![],
+            template_uuid: EmailType::BusinessWelcome.template_id(),
+            template_variables,
+        };
+        let result = EmailStructure::business_welcome(&name, &token);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_email_structure_business_login() {
+        env::set_var("EMAIL_BUSINESS_TEMPLATE_UUID", "EMAIL_BUSINESS_TEMPLATE_UUID");
+        env::set_var("EMAIL_COMPANY_NAME", "EMAIL_COMPANY_NAME");
+        env::set_var("EMAIL_FROM_EMAIL", "EMAIL_FROM_EMAIL");
+        env::set_var("EMAIL_FROM_NAME", "EMAIL_FROM_NAME");
+        let token = "token".to_string();
+        let mut template_variables = TemplateVariables::new();
+        template_variables.token = Some(token.clone());
+        let expected = EmailStructure {
+            from: FromAddress::default(),
+            to: vec![],
+            template_uuid: EmailType::BusinessLogin.template_id(),
+            template_variables,
+        };
+        let result = EmailStructure::new_business_login(&token);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_email_structure_new_consent() {
+        env::set_var("EMAIL_CONSENT_TEMPLATE_UUID", "EMAIL_CONSENT_TEMPLATE_UUID");
+        env::set_var("EMAIL_COMPANY_NAME", "EMAIL_COMPANY_NAME");
+        env::set_var("EMAIL_FROM_EMAIL", "EMAIL_FROM_EMAIL");
+        env::set_var("EMAIL_FROM_NAME", "EMAIL_FROM_NAME");
+        let rp_name = "rp_name".to_string();
+        let name = "name".to_string();
+        let mut template_variables = TemplateVariables::new();
+        template_variables.name = Some(name.clone());
+        template_variables.rp_name = Some(rp_name.clone());
+        let expected = EmailStructure {
+            from: FromAddress::default(),
+            to: vec![],
+            template_uuid: EmailType::NewConsent.template_id(),
+            template_variables,
+        };
+        let result = EmailStructure::new_consent(name, rp_name);
+        assert_eq!(expected, result);
+    }
+}

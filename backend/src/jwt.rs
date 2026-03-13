@@ -40,7 +40,7 @@ impl Jwt {
         Ok(public_pem)
     }
 
-    fn generate_key(key_type: KeyType) -> Result<Jwk, JwtError> {
+    pub(crate) fn generate_key(key_type: KeyType) -> Result<Jwk, JwtError> {
         let public_pem = Jwt::save_keypair(&key_type)?;
         key_type.build(public_pem)
     }
@@ -65,5 +65,51 @@ impl Jwt {
         let mut header = Header::new(key_type.algorithm());
         header.kid = token_kids.get(&key_type).cloned();
         encode(&header, id_token, &key).map_err(JwtError::from)
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_get_path_to_private_rsa() {
+        let path = Jwt::get_path_to_private(&KeyType::RSA);
+        assert!(path.is_ok());
+        let current_dir = current_dir().unwrap();
+        assert_eq!(path.unwrap(), current_dir.join("rsa/rsa-access-private.pem"))
+    }
+
+    #[test]
+    fn test_get_path_to_public_rsa() {
+        let path = Jwt::get_path_to_public(&KeyType::RSA);
+        assert!(path.is_ok());
+        let current_dir = current_dir().unwrap();
+        assert_eq!(path.unwrap(), current_dir.join("rsa/rsa-access-public.pem"))
+    }
+
+    #[test]
+    fn test_get_path_to_private_ecdsa() {
+        let path = Jwt::get_path_to_private(&KeyType::ECDSA);
+        assert!(path.is_ok());
+        let current_dir = current_dir().unwrap();
+        assert_eq!(path.unwrap(), current_dir.join("ecdsa/ecdsa-access-private.pem"))
+    }
+
+    #[test]
+    fn test_get_path_to_public_ecdsa() {
+        let path = Jwt::get_path_to_public(&KeyType::ECDSA);
+        assert!(path.is_ok());
+        let current_dir = current_dir().unwrap();
+        assert_eq!(path.unwrap(), current_dir.join("ecdsa/ecdsa-access-public.pem"))
+    }
+
+    #[test]
+    fn test_generate_keys() {
+        let keys = Jwt::generate_keys();
+        assert!(keys.is_ok());
+        let unwrapped = keys.unwrap();
+        assert_eq!(unwrapped.keys.len(), 2 );
     }
 }

@@ -219,3 +219,45 @@ pub fn redirect_to(request: &HttpRequest, url: &String) -> HttpResponse<EitherBo
         .append_header((PRAGMA, HeaderValue::from_static("no_store")))
         .respond_to(request)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use super::*;
+
+    #[derive(Clone, Eq, PartialEq, Debug)]
+    pub struct AppState {}
+    
+    impl AppState {
+        pub async fn get_client_keys(&self) -> ClientKeys {
+            ClientKeys {
+                id: Uuid::new_v4(),
+                public_key: "public_key".to_string(),
+                secret: "secret".to_string(),
+                auth_method: OidcAuthMethod::ClientSecretBasic,
+            }
+        }
+    }
+    #[test]
+    fn test_duplicated_params_exists() {
+        let exists = duplicated_params(&vec![("a".to_string(), "1".to_string()),
+                                         ("a".to_string(), "2".to_string()),
+                                         ("b".to_string(), "3".to_string())]);
+        assert!(exists)
+    }
+
+    #[test]
+    fn test_duplicated_params_not_exists() {
+        let exists = duplicated_params(&vec![("a".to_string(), "1".to_string()),
+                                             ("b".to_string(), "3".to_string())]);
+        assert!(!exists)
+    }
+    
+    #[test]
+    fn test_construct_url() {
+        let url = construct_url(&"http://127.0.0.1/api".to_string(), &[("a", "1"), ("b", "2"), ("c", "3")]);
+        assert!(url.starts_with("http://127.0.0.1/api?a=1&b=2&c=3"));
+    }
+
+}

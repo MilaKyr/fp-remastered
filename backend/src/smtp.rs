@@ -53,5 +53,5 @@ impl SMTP {
         email.to.push(ToAddress{email: email_address.clone()});
         Self::send_request(email).await
     }
-
 }
+
