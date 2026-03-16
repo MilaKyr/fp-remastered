@@ -178,10 +178,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </AppShell.Main>
             </AppShell>
           </OnboardingTour>
-
-
-
         </section>
-      </UserContext.Provider>
+        </UserContext.Provider>
     )
 }

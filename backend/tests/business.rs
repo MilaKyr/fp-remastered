@@ -1,7 +1,7 @@
 mod common;
 
 use std::sync::Arc;
-use sea_orm::{DatabaseBackend, IntoMockRow, MockDatabase};
+use sea_orm::{DatabaseBackend, MockDatabase};
 use serde_json::json;
 use time::macros::{date, time};
 use time::PrimitiveDateTime;

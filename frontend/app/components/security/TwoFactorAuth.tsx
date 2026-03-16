@@ -1,12 +1,12 @@
 import React from "react"
-import { Button, Stack, Text, Group, PinInput, Image, ActionIcon, Tooltip, FocusTrap, ScrollArea, Alert, useComputedColorScheme } from "@mantine/core";
+import { Button, Stack, Text, Group, PinInput, Image, Alert, useComputedColorScheme } from "@mantine/core";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { BluredModal } from "@/app/components/BluredModal";
 import { useDisclosure } from "@mantine/hooks";
 import { disableOtp, enabledOtp, generateOtp, validateOtp, verifyOtp } from "@/app/(auth)/utils";
 import { notifications } from "@mantine/notifications";
 import { nprogress } from "@mantine/nprogress";
-import { IconCheck, IconCircleNumber1Filled, IconCircleNumber2Filled, IconCircleNumber3Filled, IconCopy, IconInfoTriangle } from "@tabler/icons-react";
+import { IconCircleNumber1Filled, IconCircleNumber2Filled, IconCircleNumber3Filled, IconInfoTriangle } from "@tabler/icons-react";
 import QRCode from 'qrcode';
 import { modals } from "@mantine/modals";
 import { CopyButton } from "../buttons/CopyButton";
@@ -26,6 +26,7 @@ const CodesModal = (props: {
         document.body.appendChild(link);
         link.click();
     }
+
 
     return (
         <BluredModal

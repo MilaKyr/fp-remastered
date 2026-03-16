@@ -28,7 +28,7 @@ pub async fn login(
         .unwrap_or("Unknown");
     let logged_user = state
         .login_user(&payload.into_inner(), user_agent.to_string())
-        .await.map_err(|err| { println!("{err:?}"); err })?;
+        .await?;
     Identity::login(&req.extensions(), logged_user.id.to_string())
         .map_err(|_| ApiError::InternalError)?;
     Ok(HttpResponse::Ok().json(logged_user))

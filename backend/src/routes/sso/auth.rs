@@ -35,9 +35,9 @@ fn extract_client(auth_query: &HashMap<String, String>) -> Option<AuthClientCred
     let client_uuid = Uuid::from_str(&client_id).ok()?;
     let redirect_uri = auth_query.get(&"redirect_uri".to_string())?;
     let redirect_url = Url::parse(&*decode_from_urlencoded(redirect_uri)).ok()?;
-    // if redirect_url.scheme() != "https" {
-    //     return None;
-    // }
+    if redirect_url.scheme() != "https" {
+        return None;
+    }
     Some(AuthClientCredentials {
         id: client_uuid,
         redirect_url,
@@ -77,8 +77,7 @@ fn entropy_average_up(value: &String) -> bool {
 
 fn get_state(auth_query: &HashMap<String, String>) -> Option<String> {
     let state = auth_query.get(&"state".to_string())?;
-    if state.is_empty() || state == &"state".to_string()
-        //  || state.len() < 4 || !entropy_average_up(state)
+    if state.is_empty() || state == &"state".to_string() || state.len() < 4 || !entropy_average_up(state)
     {
         return None;
     }
@@ -195,13 +194,14 @@ async fn handle_auth_request(
             ));
         }
     };
-    // if let None = check_nonce(&auth_query) {
-    //     return Ok(get_appropriate_response(
-    //             auth_query.get("response_mode").cloned(),
-    //             &client.redirect_url.to_string(),
-    //             &[("error", "invalid_request"), ("iss", &*iss), ("state", &*state)],
-    //         ));
-    // }
+    if let None = check_nonce(&auth_query) {
+        return Ok(get_appropriate_response(
+                request,
+                auth_query.get("response_mode").cloned(),
+                &client.redirect_url.to_string(),
+                &[("error", "invalid_request"), ("iss", &*iss), ("state", &*state)],
+            ));
+    }
     let mut prompt = match get_prompts(&auth_query) {
         Ok(prompts) => prompts,
         Err(_) => {
@@ -440,13 +440,11 @@ pub async fn authorize_client(
     data: Data<AppState>,
     user: Option<Identity>,
 ) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
-    println!(":here!");
     let queries = payload.into_inner();
     if duplicated_params(&queries) {
         let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
         let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
         return Ok(redirect_to(&request, &not_found_url));
     }
-    println!("{:?}", &queries);
     handle_auth_request(&request, &queries.into_iter().collect(), &data, user).await
 }

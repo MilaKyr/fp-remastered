@@ -197,10 +197,14 @@ export default function RegistrationForm() {
       title: 'Important!',
       centered: true,
       children: (
-        <Text >
+        <>
+         <Text >
           Please make sure you store the password securely, either in a password manager or elsewhere.
-          This password is used to <Text component="span" fw={700}>encrypt and decrypt</Text> your data, <Highlight size="sm" color="red" highlight="if you lose it, you won't be able to recover your data">so if you lose it, you won't be able to recover your data.</Highlight>
+          This password is used to <Text component="span" fw={700}>encrypt and decrypt</Text> your data,
         </Text>
+        <Highlight size="md" color="red" highlight=" if you lose it, you won't be able to recover your data">so if you lose it, you won't be able to recover your data. </Highlight>
+        </>
+       
       ),
       labels: { confirm: 'I understand, sign me up!', cancel: "Cancel" },
       onConfirm: () => { submitThrottler(values)}
@@ -225,7 +229,7 @@ export default function RegistrationForm() {
                   key={form.key('email')}
                   {...form.getInputProps('email')} />
                 <PasswordInput
-                  description={<Text size="xs" c={computedColorScheme === "dark" ? "#868e96" : "#495057"}>This should be a strong password, minimum 16 characters long</Text>}
+                  description={<Text component="span" size="xs" c={computedColorScheme === "dark" ? "#868e96" : "#495057"}>This should be a strong password, minimum 16 characters long</Text>}
                   label="Password"
                   placeholder="Your password"
                   required mt="md"

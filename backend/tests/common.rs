@@ -23,6 +23,7 @@ pub mod common {
         pub address: String,
     }
 
+    #[allow(dead_code)]
     pub fn get_login_rows(auth_id: &Uuid, user_id: &Uuid) -> Vec<Vec<MockRow>> {
         let password = "password".to_string();
         let salt =  SaltString::generate(&mut OsRng);
@@ -142,6 +143,7 @@ pub mod common {
         }
     }
 
+    #[allow(dead_code)]
     pub async fn login(cookie_store: Arc<CookieStoreMutex>,
                    db: DatabaseConnection) -> AppTest {
         let password = "password".to_string();

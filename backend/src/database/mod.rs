@@ -276,8 +276,7 @@ impl Database {
         &self,
         client_id: &Uuid,
     ) -> Result<RelyingPartyEncrypted, DatabaseError> {
-        let client = self.sql_db.get_client_partial_info(client_id).await
-            .map_err(|err| {println!("{err:?}"); err})?;
+        let client = self.sql_db.get_client_partial_info(client_id).await?;
         Ok(RelyingPartyEncrypted::from(&client))
     }
     pub async fn get_client_basic(

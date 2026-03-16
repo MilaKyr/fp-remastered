@@ -2,7 +2,7 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use sea_orm::{DatabaseBackend, IntoMockRow, MockDatabase, MockExecResult, MockRow, Value};
+use sea_orm::{DatabaseBackend, IntoMockRow, MockDatabase, MockExecResult, Value};
 use serde_json::json;
 use time::macros::{date, time};
 use time::PrimitiveDateTime;

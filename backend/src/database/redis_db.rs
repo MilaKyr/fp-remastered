@@ -176,8 +176,8 @@ impl SSODb {
         data: &String,
     ) -> Result<(), DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let key = format!("{}:{}",USED_CRED, data.to_string());
-        let options = SetOptions::default().with_expiration(SetExpiry::EX(60 * 60 * 24 * 60));
+        let key = format!("{}:{}", USED_CRED, data.to_string());
+        let options = SetOptions::default().with_expiration(SetExpiry::EX(60 * 60 * 15));
         conn.set_options(
             key,
             consent_id.to_string(),

@@ -50,7 +50,7 @@ impl SQLDb {
             .columns([user_setting::Column::OtpEnabled, user_setting::Column::OtpVerified])
             .into_partial_model::<UserPartialModel>()
             .one(&self.conn)
-            .await.map_err(|err| {println!("error {err:?}"); err})?
+            .await?
             .ok_or(DatabaseError::NotFound(format!("{}", user_id.to_string())))?;
         Ok(user_model.into())
     }
@@ -1494,20 +1494,17 @@ impl SQLDb {
         rp_claims::Entity::insert_many(to_insert).exec(&self.conn).await?;
 
         for scope in modified.iter() {
-            println!("{scope:?}");
             let model = rp_claims::Entity::find()
                 .filter(Condition::all()
                     .add(rp_claims::Column::ClaimId.eq(scope.id.clone()))
                     .add(rp_claims::Column::RpId.eq(client_id.clone()))
                 ).one(&self.conn).await?.ok_or(DatabaseError::NotFound("Updated scopes".to_string()))?;
-            println!("{model:?}");
             let mut active: rp_claims::ActiveModel = model.into();
             active.purpose = ActiveValue::Set(scope.purpose.clone());
             active.optional = ActiveValue::Set(scope.optional);
             active.modified_at = ActiveValue::Set(Some(get_time()));
             active.save(&self.conn).await?;
         }
-        println!("inserted");
         let client = relying_party::Entity::find_by_id(client_id.clone())
             .one(&self.conn)
             .await?
@@ -1993,7 +1990,6 @@ mod tests {
             .into_connection();
         let sql_db = SQLDb::new(conn);
         let res = sql_db.get_client_by_email(&"new_email".to_string()).await;
-        println!("{res:?}");
         assert!(res.is_ok());
         Ok(())
     }
@@ -2117,7 +2113,7 @@ mod tests {
                 [
                     scope::Model {
                         id: 1,
-                        name: entity::sea_orm_active_enums::ScopeType::ProfileAddress,
+                        name: sea_orm_active_enums::ScopeType::ProfileAddress,
                     }.into_mock_row()
                 ],
                 [shared_profile_claims::Model {
@@ -2132,11 +2128,22 @@ mod tests {
                 }.into_mock_row()],
             ])
             .append_exec_results([MockExecResult { last_insert_id: 0, rows_affected: 0 }])
+            .append_query_results([
+                [shared_profile_claims::Model {
+                    id: look_up_id.clone(),
+                    consent_id: look_up_id.clone(),
+                    claim_id: 1,
+                    status_id: 1,
+                    value: "{\"country\":\"country\",\"city\":\"city\",\"street\":\"street\",\"street_number\":\"street_number\"}".to_string(),
+                    original_value: "{\"country\":\"country\",\"city\":\"city\",\"street\":\"street\",\"street_number\":\"street_number\"}".to_string(),
+                    created_at: PrimitiveDateTime::new(date!(2026-01-01), time!(0:00)),
+                    modified_at: None,
+                }.into_mock_row()],
+            ])
             .into_connection();
         let sql_db = SQLDb::new(conn);
         let res = sql_db.change_address_claims(&look_up_id,
-                                               &vec!["country".to_string(),
-                                                     "city".to_string()]).await;
+                                               &vec!["country".to_string(), "city".to_string()]).await;
         assert!(res.is_ok());
         Ok(())
     }
@@ -2192,31 +2199,6 @@ mod tests {
         assert!(sql_db.get_user(&look_up_id).await.is_err());
         Ok(())
     }
-    //
-    // #[actix_web::test]
-    // async fn test_delete_user_works() -> Result<(), DatabaseError> {
-    //     let look_up_id = Uuid::new_v4();
-    //     let user_model = users::Model{
-    //         id: look_up_id.clone(),
-    //         auth_id: Uuid::default(),
-    //         photo: None,
-    //         username: None,
-    //         name: None,
-    //         created_at: get_time(),
-    //         modified_at: None,
-    //     };
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([vec![user_model.clone()]])
-    //         .append_query_results([vec![] as Vec<profile::Model>])
-    //         .append_query_results([vec![] as Vec<user_setting::Model>])
-    //         .append_exec_results([MockExecResult{ last_insert_id: 0, rows_affected: 2 }])
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     let res = sql_db.delete_user(&look_up_id).await;
-    //     println!("{res:?}");
-    //     assert!(res.is_ok());
-    //     Ok(())
-    // }
 
     #[actix_web::test]
     async fn test_delete_user_fails() -> Result<(), DatabaseError> {
@@ -2304,7 +2286,6 @@ mod tests {
             ]).into_connection();
         let sql_db = SQLDb::new(conn);
         let res = sql_db.get_assigned_scopes(&"token".to_string()).await;
-        println!("{res:?}");
         assert!(res.is_ok());
         Ok(())
     }
@@ -3313,22 +3294,13 @@ mod tests {
         let look_up_id = Uuid::new_v4();
         let conn = MockDatabase::new(DatabaseBackend::Postgres)
             .append_query_results([
-                [rp_claims::Model {
-                    id: 1,
-                    rp_id: look_up_id.clone(),
-                    claim_id: 1,
-                    optional: false,
-                    purpose: "purpose".to_string(),
-                    created_at: PrimitiveDateTime::new(date!(2026-01-01), time!(0:00)),
-                    modified_at: None,
-                }],
-            ])
-            .append_query_results([
                 [BTreeMap::from([
+                    ("id".to_string(), Value::Int(Some(1))),
                     ("optional".to_string(), Value::Bool(Some(true))),
                     ("purpose".to_string(), Value::String(Some("purpose".to_string()))),
                     ("claim_id".to_string(), Value::Int(Some(1))),
                     ("claim_name".to_string(), Value::String(Some("profile_name".to_string()))),
+                    ("name".to_string(), Value::String(Some("profile_name".to_string()))),
                 ])],
             ])
             .into_connection();
@@ -3478,49 +3450,6 @@ mod tests {
         assert!(res.is_ok());
         Ok(())
     }
-    //
-    // #[actix_web::test]
-    // async fn test_get_last_auth() -> Result<(), DatabaseError> {
-    //     let look_up_id = Uuid::new_v4();
-    //     let conn = MockDatabase::new(DatabaseBackend::Postgres)
-    //         .append_query_results([
-    //             [consent::Model {
-    //                 id: look_up_id.clone(),
-    //                 rp_id: look_up_id.clone(),
-    //                 user_id: look_up_id.clone(),
-    //                 status_id: 1,
-    //                 profile_id: look_up_id.clone(),
-    //                 key: "key".to_string(),
-    //                 expire_at: date!(2026-01-01),
-    //                 created_at: date!(2026-01-01)
-    //             }],
-    //         ])
-    //         .append_query_results([
-    //             [BTreeMap::from([
-    //                 ("id".to_string(), Value::Uuid(Some(Uuid::default()))),
-    //                 ("user_id".to_string(), Value::Uuid(Some(Uuid::default()))),
-    //                 ("last_authenticated".to_string(), Value::TimeDateTime(Some(PrimitiveDateTime::new(date!(2026-01-01), time!(0:00))))),
-    //             ]),
-    //                 BTreeMap::from([
-    //                     ("id".to_string(), Value::Uuid(Some(Uuid::default()))),
-    //                     ("user_id".to_string(), Value::Uuid(Some(Uuid::default()))),
-    //                     ("last_authenticated".to_string(), Value::TimeDateTime(Some(PrimitiveDateTime::new(date!(2026-01-01), time!(0:00))))),
-    //                 ])],
-    //         ])
-    //         .append_query_results([
-    //             [BTreeMap::from([
-    //                 ("id".to_string(), Value::Uuid(Some(Uuid::default()))),
-    //                 ("user_id".to_string(), Value::Uuid(Some(Uuid::default()))),
-    //                 ("last_authenticated".to_string(), Value::TimeDateTime(Some(PrimitiveDateTime::new(date!(2026-01-01), time!(0:00))))),
-    //             ])],
-    //         ])
-    //         .into_connection();
-    //     let sql_db = SQLDb::new(conn);
-    //     let res = sql_db.get_last_auth(&look_up_id).await;
-    //     println!("{res:?}");
-    //     assert!(res.is_ok());
-    //     Ok(())
-    // }
 
     #[actix_web::test]
     async fn test_get_profile_id_from_consent() -> Result<(), DatabaseError> {

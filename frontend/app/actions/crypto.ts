@@ -23,7 +23,7 @@ export interface newConsent {
 
 async function getMasterKey(password: string, email: string): Promise<Buffer<ArrayBuffer>> {
     return new Promise(function (resolve, reject) {
-        crypto.pbkdf2(password, email, 600000, 64, 'sha512', (err, derivedKey) => {
+        crypto.pbkdf2(password, email, 600000, 64, 'sha256', (err, derivedKey) => {
             if (err) reject(err);
             resolve(derivedKey)
         })
@@ -97,8 +97,7 @@ export async function getStretchedhMasterKey(password: string, email: string): P
 
 export async function stretchMasterKey(masterKey: Buffer<ArrayBuffer>): Promise<Uint8Array<ArrayBufferLike>> {
     let enc = new TextEncoder();
-    let { key } = await hkdf.compute(masterKey, 'SHA-256', 32, 'secret_info', enc.encode('secret_salt'));
-    // let { key } = await hkdf.compute(masterKey, 'SHA-256', 32, `${process.env.NEXT_PUBLIC_HKDF_INFO}`, enc.encode(`${process.env.NEXT_PUBLIC_HKDF_SALT}`));
+    let { key } = await hkdf.compute(masterKey, 'SHA-256', 32, `${process.env.NEXT_PUBLIC_HKDF_INFO}`, enc.encode(`${process.env.NEXT_PUBLIC_HKDF_SALT}`));
     return key;
 }
 
@@ -986,7 +985,6 @@ export async function encryptConsent(
         false,
         ["wrapKey"],
     );
-    console.log("key", key);
     let aeskey = await createSymmetricKey();
     let encryptedAeskey = await window.crypto.subtle.wrapKey("raw", aeskey, key, { name: 'RSA-OAEP' });
     const toAddKey = Buffer.from(encryptedAeskey).toString("base64");
