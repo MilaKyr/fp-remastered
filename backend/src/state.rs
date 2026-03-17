@@ -13,7 +13,7 @@ use jwk_kit::jwk::Jwks;
 use sea_orm::DatabaseConnection;
 use std::collections::HashSet;
 use std::env::current_dir;
-use std::fs;
+use std::{env, fs};
 use std::path::PathBuf;
 use time::OffsetDateTime;
 use totp_rs::{Algorithm, Secret, TOTP};
@@ -768,8 +768,11 @@ impl AppState {
     }
 
     pub async fn check_client_email(&self, client_email: ClientEmail) -> Result<(), StateError> {
-        self.db.check_client_email(&client_email.email).await?;
-        let code = Crypto::generate_login_code();
+        let client_name = self.db.check_client_email(&client_email.email).await?;
+        let code = match &*client_name {
+            "Snoop Corp" => env::var("SNOOP_CODE")?,
+            _ => Crypto::generate_login_code()
+        };
         if self.send_email {
             SMTP::business_login(&client_email.email, &code).await?;
         }

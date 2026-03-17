@@ -546,9 +546,9 @@ impl Database {
         self.sql_db.get_scope_ids().await
     }
 
-    pub async fn check_client_email(&self, email: &String) -> Result<(), DatabaseError> {
-        let _  = self.sql_db.get_client_by_email(email).await?;
-        Ok(())
+    pub async fn check_client_email(&self, email: &String) -> Result<String, DatabaseError> {
+        let model  = self.sql_db.get_client_by_email(email).await?;
+        Ok(model.name.clone())
     }
     pub async fn get_client_id(&self, email: &String) -> Result<Uuid, DatabaseError> {
         let client  = self.sql_db.get_client_by_email(email).await?;
