@@ -5,16 +5,7 @@ import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { useThrottledCallback } from '@tanstack/react-pacer'
-
-
-function chunk<T>(array: T[], size: number): T[][] {
-    if (!array.length) {
-        return [];
-    }
-    const head = array.slice(0, size);
-    const tail = array.slice(size);
-    return [head, ...chunk(tail, size)];
-}
+import { chunk } from "./utils";
 
 
 const LoginHistory = () => {
@@ -92,7 +83,7 @@ const LoginHistory = () => {
     if (loginHistory) return (
         <>
             <Space h="xl" />
-            <form onSubmit={form.onSubmit(submit)}>
+            <form onSubmit={form.onSubmit(submitThrottler)}>
                 <Group gap={32}>
                     <Switch
                         labelPosition="left"

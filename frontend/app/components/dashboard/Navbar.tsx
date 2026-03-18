@@ -58,7 +58,7 @@ const NavbarButton = (props: {
   links: { label: string; link: string, selected: number, onboardingStep: string }[]
 },) => {
   const pathname = usePathname();
-  const [isNested, _] = React.useState<boolean>(pathname.split("/").length >= 3);
+  const [isNested, _] = React.useState<boolean>(pathname?.split("/").length >= 3);
   const router = useRouter();
   const { hovered, ref } = useHover();
   const Icon = props.Icon;
@@ -126,7 +126,7 @@ const NavbarButton = (props: {
 
 const Navbar = (props: Props) => {
   const pathname = usePathname();
-  const [selected, setSelected] = React.useState(pathname.split("/").at(-1) || 'profiles');
+  const [selected, setSelected] = React.useState(pathname?.split("/").at(-1) || 'profiles');
 
 
   return (

@@ -25,10 +25,8 @@ pub use business::*;
 
 use actix_web::{get, HttpResponse, Responder};
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
-use uuid::Uuid;
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct LoginCredentials {
     pub email: String,
     pub master_password_hash: String,
@@ -36,17 +34,13 @@ pub struct LoginCredentials {
 }
 
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct RegistrationCredentials {
     pub email: String,
     pub master_password_hash: String,
     pub protected_symmetric_key: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct ClientQuery {
-    client_id: Uuid,
-}
 #[get("/health")]
 pub async fn healthcheck() -> impl Responder {
     HttpResponse::Ok().finish()

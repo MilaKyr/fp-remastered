@@ -13,6 +13,13 @@ import { nprogress } from "@mantine/nprogress";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 
+const VisibilityToggleIcon = ({ reveal }: { reveal: boolean }) =>
+        reveal ? (
+            <IconEyeOff style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Hidden icon"/>
+        ) : (
+            <IconEye style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Visible icon"/>
+        );
+
 const PasswordTab = () => {
     const router = useRouter();
     const [passStrength, setPassStrength] = React.useState<ZXCVBNResult | undefined>();
@@ -120,12 +127,7 @@ const PasswordTab = () => {
         }
     }
 
-    const VisibilityToggleIcon = ({ reveal }: { reveal: boolean }) =>
-        reveal ? (
-            <IconEyeOff style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Hidden icon"/>
-        ) : (
-            <IconEye style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Visible icon"/>
-        );
+    
 
     return (
         <>

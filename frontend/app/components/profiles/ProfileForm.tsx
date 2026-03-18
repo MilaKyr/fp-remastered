@@ -93,8 +93,6 @@ export function ProfileForm(props: {
     }
   }, [])
 
-
-
   const form = useForm({
     mode: "uncontrolled",
     onSubmitPreventDefault: 'always',
@@ -137,7 +135,6 @@ export function ProfileForm(props: {
       occupation: (value) => (props.required && props.required.has("occupation") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
       company: (value) => (props.required && props.required.has("company") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
     }
-
 
   });
 

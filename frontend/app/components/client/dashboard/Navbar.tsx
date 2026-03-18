@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconSettings, IconCircleKey, IconLogout, IconShieldLock } from '@tabler/icons-react';
+import { IconSettings, IconCircleKey, IconLogout, IconShieldLock, IconApi } from '@tabler/icons-react';
 import {
   AppShell, Group, Divider, UnstyledButton, Text,
   Box,
@@ -112,10 +112,21 @@ const Navbar = (props: Props) => {
           hovered
           selected={selected}
           setSelected={setSelected}
+          link='/business/dashboard/api'
+          buttonName='API documentation'
+          Icon={IconApi}
+        />
+
+        <NavbarButton
+          hovered
+          selected={selected}
+          setSelected={setSelected}
           link='/business/dashboard/settings'
           buttonName='Settings'
           Icon={IconSettings}
         />
+
+        
 
       </AppShell.Section>
 

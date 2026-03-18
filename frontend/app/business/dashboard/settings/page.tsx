@@ -114,6 +114,7 @@ export default function BusinessSettings() {
                     </Group>
                 </Fieldset>
             </Stack>
+        
         </Stack>
     )
 }

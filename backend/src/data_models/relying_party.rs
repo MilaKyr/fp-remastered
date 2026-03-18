@@ -1,4 +1,3 @@
-use crate::data_models::RegisteredScope;
 use crate::database::postgres::partial_models::RelyingPartyPartialModel;
 use entity::sea_orm_active_enums::OidcAuthMethod;
 use sea_orm::DerivePartialModel;
@@ -31,7 +30,7 @@ impl From<ClientAuthorisation> for OidcAuthMethod {
 }
 
 #[derive(
-    Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema, DerivePartialModel,
+    Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, DerivePartialModel,
 )]
 #[sea_orm(entity = "entity::relying_party::Entity")]
 pub struct RelyingPartyUserBrief {
@@ -50,7 +49,7 @@ impl From<&RelyingPartyPartialModel> for RelyingPartyUserBrief {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RelyingPartyEncrypted {
     pub id: Uuid,
     pub name: String,
@@ -67,15 +66,6 @@ impl From<&RelyingPartyPartialModel> for RelyingPartyEncrypted {
             key: value.public_key.clone()
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
-pub struct RelyingPartyConsent {
-    id: Uuid,
-    name: String,
-    logo: String,
-    key: String,
-    scopes: Vec<RegisteredScope>,
 }
 
 #[cfg(test)]

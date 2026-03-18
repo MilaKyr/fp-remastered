@@ -2,17 +2,16 @@ use crate::database::postgres::partial_models::UserPartialModel;
 use sea_orm::FromQueryResult;
 use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
-use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct PartialUserUpload {
     pub username: Option<String>,
     pub name: Option<String>,
     pub photo: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct User {
     pub id: Uuid,
     pub email: String,

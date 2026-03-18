@@ -42,9 +42,7 @@ impl ActiveModelBehavior for ActiveModel {
     where
         C: ConnectionTrait,
     {
-        println!("after save");
         if insert {
-            println!("insert! with model {model:?}");
             let user_settings = crate::user_setting::ActiveModel {
                 id: ActiveValue::NotSet,
                 user_id: ActiveValue::Set(model.id.clone()),

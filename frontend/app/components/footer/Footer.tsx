@@ -1,6 +1,6 @@
 import { Stack, Text, Group } from "@mantine/core";
 import { IconCopyright } from "@tabler/icons-react";
-import { NooneLogoMini } from "./Logo";
+import { NooneLogoMini } from "../Logo";
 
 export const Footer = () => {
     const year = new Date().getFullYear();

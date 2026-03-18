@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Container, Stack, Title, Image, useComputedColorScheme, ScrollArea } from '@mantine/core'
+import { Stack, Title, Image, useComputedColorScheme, ScrollArea } from '@mantine/core'
 
 export default function ServerError() {
 

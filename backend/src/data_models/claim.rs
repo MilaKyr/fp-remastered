@@ -4,9 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
-use utoipa::ToSchema;
 
-#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Copy, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Copy, Default)]
 pub enum ClaimName {
     #[default]
     #[serde(alias = "photo", rename(serialize = "photo"))]
@@ -35,7 +34,7 @@ pub enum ClaimName {
     Phone,
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Default)]
 pub struct Address {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
@@ -47,7 +46,7 @@ pub struct Address {
     pub street_number: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, ToSchema, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum ClaimValue {
     String(String),
@@ -155,7 +154,7 @@ impl TryFrom<ScopeType> for ClaimName {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone)]
 pub struct UpdatedClaims {
     pub ids: Vec<i32>,
     pub address_claims: Vec<String>,

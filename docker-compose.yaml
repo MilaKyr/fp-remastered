@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: "postgres:alpine"
+    shm_size: 128mb
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+
+  www-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - '3000:3000'
+    volumes:
+      - ../frontend/ :/user/src/frontend/
+    depends_on:
+      - backend
+    environment:
+      - NEXT_PUBLIC_HTTP_ADDRESS=http://127.0.0.1:8000
+      - NEXT_PUBLIC_HKDF_SALT=HJcQmwvNkcFrMFCXfYTfYg0kb6ySbjEA
+      - NEXT_PUBLIC_HKDF_INFO=x4T4mTNhlN15zN3e
+
+  rp-frontend:
+    build:
+      context: ./rp/rp-app
+      dockerfile: Dockerfile
+    ports:
+      - '5173:5173'
+    volumes:
+      - ../rp/rp-app :/user/src/rp/rp-app/
+    depends_on:
+      - rp-backend
+    environment:
+      - VITE_BACKEND_URL=http://127.0.0.1:8080
+
+  rp-backend:
+    build:
+      context: ./rp/backend
+      dockerfile: Dockerfile
+    ports:
+      - '8080:8080'
+    volumes:
+      - ../rp/backend :/user/src/rp/backend/
+    depends_on:
+      - www-frontend
+    environment:
+      - CLIENT_ID=85a19083-e30f-44ed-8a35-46582f8ac562
+      - REDIRECT_URI=http://127.0.0.1:8080/redirect
+      - AUTH_URL=http://127.0.0.1:8000/oauth/authorise?
+      - JWKS_URL=http://backend:8000/.well-known/jwks
+      - TOKEN_URL=http://backend:8000/oauth/token
+      - USERINFO_URL=http://backend:8000/oauth/userinfo
+      - AUDIENCE=http://127.0.0.1:8000/oauth/userinfo
+      - NONCE=tp94Jxn5s3xvpMWT
+      - STATE=VD8fljqFr25k7sl1
+      - PKCE_ORIGINAL=SQJG3t08SDFj3kPwCrHNfx2qhO3A9ESv
+      - FRONTEND_URL=http://localhost:5173
+      - PORT=8080
+
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    volumes:
+      - . :/user/src/backend/
+    ports:
+      - '8000:8000'
+    depends_on:
+      - redis
+      - postgres
+    environment:
+      - SNOOP_CODE=T303j329
+
+  redis:
+    image: "redis:alpine"
+    restart: always
+    ports:
+      - '6379:6379'
+    command: redis-server --save 20 1 --loglevel warning --requirepass mjdf89d5hHHFcsCE3
+    volumes:
+      - redis_cache:/data
+
+volumes:
+  redis_cache:
+  static-data:
+  media-data:
+  postgres_data:
+
+

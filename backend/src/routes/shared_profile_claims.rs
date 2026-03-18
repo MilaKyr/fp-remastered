@@ -7,17 +7,6 @@ use actix_web::web::{Data, Json, Path};
 use actix_web::{get, patch, Responder};
 use uuid::Uuid;
 
-#[utoipa::path(
-    put,
-    path = "consent/shared/{consent_id}",
-    tag="Consent",
-    context_path = "api/",
-    params(("consent_id" = Uuid, Query,),
-            ("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 204, description = "Delete claims from shared profile")
-    )
-)]
 #[patch("/shared/{consent_id}")]
 pub async fn update_shared_claims(
     consent_id: Path<Uuid>,
@@ -34,17 +23,6 @@ pub async fn update_shared_claims(
 }
 
 
-#[utoipa::path(
-    put,
-    path = "consent/shared/{consent_id}",
-    tag="Consent",
-    context_path = "api/",
-    params(("consent_id" = Uuid, Query,),
-            ("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 204, description = "Delete claims from shared profile")
-    )
-)]
 #[get("/shared/{consent_id}")]
 pub async fn get_shared_claims(
     consent_id: Path<Uuid>,

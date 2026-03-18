@@ -15,10 +15,9 @@ use crate::errors::{DatabaseError, StateError};
 use entity::{profile};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
-use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct FlatProfile {
     pub id: Uuid,
     pub user_id: Uuid,
@@ -116,7 +115,7 @@ impl TryFrom<Profile> for FlatProfile {
 }
 
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Profile {
     pub id: Uuid,
     pub user_id: Uuid,

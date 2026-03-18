@@ -18,6 +18,7 @@ pub mod common {
     use entity::sea_orm_active_enums::ThemeType;
     use entity::{auth, user_setting, users};
     use noone::AppState;
+    use noone::Settings;
 
     pub struct AppTest {
         pub address: String,
@@ -129,7 +130,8 @@ pub mod common {
             env::var("REDIS_PORT").expect("Failed to find REDIS_PORT in .env")
         );
         let client = Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
-        let state = AppState::new(db.clone(), client, false);
+        let config = Settings::test();
+        let state = AppState::new(db.clone(), config, client, false);
         state.generate_and_save_jwks().await.expect("Failed to save jwks");
         let redis_store = RedisSessionStore::new(&redis_connection_path)
             .await

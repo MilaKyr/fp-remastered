@@ -77,6 +77,7 @@ export interface LoginHistory {
 
 const api = wretch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}`)
   .accept("application/json")
+  .headers({"Access-Control-Allow-Origin": "http://127.0.0.1:8000"})
   .options({ "credentials": "include" })
   ;
 

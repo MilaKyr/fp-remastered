@@ -64,7 +64,7 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
       </Group>
 
 
-      <Group px={128} visibleFrom='sm' justify='space-between'>
+      <Group px={128} visibleFrom='sm' justify='space-between' aria-label='visible-from-sm'>
         <Link href="/" >
           <NooneLogo visibleFrom='sm' aria-label="Logo Noone.click" />
         </Link>

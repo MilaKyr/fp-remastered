@@ -10,7 +10,7 @@ use std::str::FromStr;
 use utoipa::ToSchema;
 use crate::data_models::traits::Scope;
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Hash, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Hash, Default)]
 pub struct RequestedScope {
     pub id: i32,
     pub purpose: String,
@@ -40,7 +40,7 @@ impl From<&RegisteredScope> for RequestedScope {
     }
 }
 
-#[derive(Serialize, Default, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Hash)]
+#[derive(Serialize, Default, Deserialize, Debug, Eq, PartialEq, Clone, Hash)]
 pub struct ConsentScope {
     #[serde(skip_serializing_if = "Option::is_none")]
     photo: Option<RequestedScope>,
@@ -95,7 +95,7 @@ impl ConsentScope {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy, ToSchema, Hash)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy, Hash)]
 pub enum ScopeType {
     #[serde(alias = "openid", rename(serialize = "openid"))]
     OpenId,
@@ -217,7 +217,7 @@ impl From<&entity::sea_orm_active_enums::ScopeType> for ScopeType {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone)]
 pub struct RegisteredScope {
     #[serde(rename(serialize = "key"))]
     pub scope_type_id: i32,
@@ -241,7 +241,7 @@ impl Scope for RegisteredScope {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, FromQueryResult)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, FromQueryResult)]
 pub struct ScopeQueryResult {
     pub purpose: String,
     pub optional: bool,
@@ -249,7 +249,7 @@ pub struct ScopeQueryResult {
     claim: ClaimQueryResult,
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, FromQueryResult)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, FromQueryResult)]
 pub struct ClaimQueryResult {
     pub id: i32,
     pub name: entity::sea_orm_active_enums::ScopeType,
@@ -265,7 +265,7 @@ impl From<ScopeQueryResult> for RegisteredScope {
         }
     }
 }
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Default, ToSchema)]
 pub struct SsoClaimsAddress {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
@@ -277,7 +277,7 @@ pub struct SsoClaimsAddress {
     pub street_number: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Default, ToSchema)]
 pub struct SsoClaims {
     #[serde(skip_serializing_if = "Option::is_none")]
     photo: Option<String>,
@@ -336,7 +336,7 @@ impl SsoClaims {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ProfileScopeIds {
     pub photo: i32,
     pub title: i32,

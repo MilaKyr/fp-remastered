@@ -19,7 +19,7 @@ import { IconArrowLeft, IconClock, IconInfoCircle, IconPencil, IconSignature, Ic
 import { useParams, useRouter } from "next/navigation";
 import { DatePicker } from '@mantine/dates';
 import { AreaChart, BubbleChart } from '@mantine/charts';
-import InfoIcon from "@/app/components/InfoIcon";
+import InfoIcon from "@/app/components/infoIcon/InfoIcon";
 import { useForm } from "@mantine/form";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
 import { Client, getClient, getConsent, updateExpiration } from "@/app/(auth)/utils";

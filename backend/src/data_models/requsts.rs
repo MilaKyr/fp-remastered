@@ -1,7 +1,6 @@
 use crate::data_models::pkce::{PKCEMethod, PKCE};
 use crate::data_models::utils::transform_scopes;
 use crate::data_models::ScopeType;
-use crate::data_models::{Client, TokenType};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fmt::{Display, Formatter};
@@ -14,6 +13,7 @@ use crate::errors::{SSOError};
 pub enum ResponseType {
     #[serde(alias = "code")]
     #[default]
+    #[schema(rename="code")]
     Code,
 }
 
@@ -36,7 +36,7 @@ impl Display for ResponseType {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, ToSchema, Debug, Default, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum ResponseMode {
     #[default]
@@ -106,34 +106,7 @@ impl FromStr for PromptType {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
-pub struct TokenInfoRequest {
-    pub(crate) token: String,
-    pub(crate) token_type: Option<TokenType>,
-    pub(crate) client: Option<Client>,
-}
-
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
-pub struct AuthRequest {
-    response_type: ResponseType,
-    #[serde(flatten)]
-    pub(crate) client: Option<Client>,
-    id_scope: Option<String>,
-    scope: Option<String>,
-    #[serde(flatten)]
-    pkce: PKCE,
-    pub state: Option<String>,
-    pub nonce: Option<String>,
-    pub max_age: Option<u64>,
-    pub display: Option<DisplayType>,
-    pub prompt: Option<Vec<PromptType>>,
-    id_token_hint: Option<String>,
-    acr_values: Option<Vec<String>>,
-    pub client_assertion_type: Option<String>,
-    pub client_assertion: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
 pub struct AuthGetRequest {
     pub response_type: ResponseType,
     pub client_id: Uuid,

@@ -18,7 +18,7 @@ const Header = (props: {opened: boolean, toggle: () => void}) => {
        <Group px={10} pt={10} align="center" justify="space-between" role="banner" hiddenFrom="sm">
         <Burger color="white" opened={props.opened} onClick={props.toggle} aria-label="Toggle navigation" />
         <Link aria-label="Go to main page" href={"/"} >
-          <NooneLogoMini aria-label="Noone.click logo" size={68} />
+          <NooneLogoMini aria-label="Noone.click logo mini" size={68} />
         </Link>
         <ThemeColorIcon />
       </Group>

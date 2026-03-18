@@ -9,9 +9,11 @@ mod routes;
 mod state;
 mod smtp;
 mod utils;
+mod configuration;
 
 use std::net::TcpListener;
 pub use state::AppState;
+pub use configuration::{get_configuration, Settings};
 
 use crate::routes::sso::auth::{authorize_client, authorize_client_get};
 use crate::routes::token::get_token;
@@ -27,7 +29,7 @@ use actix_web_helmet::{Helmet, HelmetMiddleware, XFrameOptions, ReferrerPolicy, 
 use helmet_core::Header;
 use crate::errors::StateError;
 use utoipa::OpenApi;
-use utoipa_swagger_ui::SwaggerUi;
+use utoipa_swagger_ui::{Config, SwaggerUi};
 use utoipauto::utoipauto;
 
 struct CacheControlHeader;
@@ -197,7 +199,6 @@ pub fn run(
     )]
 
     pub struct ApiDoc;
-    let openapi = ApiDoc::openapi();
 
     Ok(HttpServer::new(move || {
         let json_config = web::JsonConfig::default()
@@ -218,13 +219,16 @@ pub fn run(
                 secret_key.clone(),
             ))
             .service(
-                SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
+                SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", ApiDoc::openapi())
+                    .config(Config::from("/api-docs/openapi.json").use_base_layout().try_it_out_enabled(false).supported_submit_methods([""])),
             )
             .wrap(
                 Cors::default()
                     .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
-                    .allowed_origin("https://noone.click")
+                    .allowed_origin("http://127.0.0.1:3000")
+                    .allowed_origin("http://www-frontend:3000")
+                    .allowed_origin("http://127.0.0.1:8000")
                     .supports_credentials()
                     .expose_headers([header::CONTENT_DISPOSITION]),
             )

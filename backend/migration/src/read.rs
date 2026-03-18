@@ -24,6 +24,7 @@ pub struct RpClaim {
 
 #[derive(Deserialize, Debug)]
 pub struct RP {
+    pub id: Option<Uuid>,
     pub name: String,
     pub status: VerificationStatus,
     pub logo_name: String,

@@ -44,7 +44,7 @@ impl MigrationTrait for Migration {
                     entity::sea_orm_active_enums::VerificationStatus::InReview))
             .one(db).await?.unwrap();
         for rp in data.rps.iter() {
-            let id = Uuid::new_v4();
+            let id = rp.id.unwrap_or_else(Uuid::new_v4);
             rp_ids.insert(rp.name.clone(), id.clone());
             let status_id = if rp.status == entity::sea_orm_active_enums::VerificationStatus::Accepted { accepted.id } else {in_review.id};
 

@@ -3,11 +3,9 @@ use crate::database::postgres::partial_models::{SharedProfileClaimsPartialModel}
 use crate::errors::{DatabaseError};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use utoipa::ToSchema;
 
 
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlatSharedProfileDetail {
     pub id: i32,
     pub value: ClaimValue,
@@ -15,7 +13,7 @@ pub struct FlatSharedProfileDetail {
 }
 
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct FlatSharedProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<FlatSharedProfileDetail>,

@@ -1,0 +1,19 @@
+application:
+
+  keep_alive: 75
+  host: 0.0.0.0
+  port: 8000
+
+sql_database:
+  database: postgres
+  username: postgres
+  password: password
+  host: postgres
+  port: 5432
+
+redis:
+  host: redis
+  password: mjdf89d5hHHFcsCE3
+  port: 6379
+  expiration_sec: 100
+  pool_max_size: 16

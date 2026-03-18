@@ -3,17 +3,22 @@ use crate::state::AppState;
 use actix_web::web::Json;
 use actix_web::{get, web, Responder};
 use actix_web_httpauth::extractors::bearer::BearerAuth;
+use crate::data_models::UserInfoResponse;
 
 #[utoipa::path(
-    get,
-    path = "userinfo/",
-    tag="Single Sign-On",
-    context_path = "aouth/",
+    description="Returns information about the user they consented to shared, associated with the provided Access token",
+    summary="Userinfo endpoint",
+    tag="Single-Sign On",
+    context_path = "/oauth",
     security(
-        ("bearerAuth" = [])
+        ("api_key" = ["bearer"])
+    ),
+    params(
+        ("Authorization", Header, description = "Bearer Access token from /token endpoint")
     ),
     responses(
-        (status = 200, description = "Requested user scopes", body=UserInfoResponse)
+        (status = 200, description = "Requested user scopes", body=UserInfoResponse),
+        (status = 401, description = "Unauthorized Error")
     )
 )]
 #[get("/userinfo")]

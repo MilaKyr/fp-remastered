@@ -5,16 +5,6 @@ use actix_identity::Identity;
 use actix_web::web::{Data, Json};
 use actix_web::{get, post, HttpMessage, HttpRequest, HttpResponse, Responder};
 
-#[utoipa::path(
-    post,
-    path = "login/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = LoginCredentials,
-    responses(
-        (status = 200, description = "Logged in user", body = String)
-    )
-)]
 #[post("/login")]
 pub async fn login(
     payload: Json<LoginCredentials>,
@@ -34,16 +24,7 @@ pub async fn login(
     Ok(HttpResponse::Ok().json(logged_user))
 }
 
-#[utoipa::path(
-    post,
-    path = "register/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = RegistrationCredentials,
-    responses(
-        (status = 201, description = "User registration")
-    )
-)]
+
 #[post("/register")]
 pub async fn register(
     payload: Json<RegistrationCredentials>,
@@ -53,16 +34,6 @@ pub async fn register(
     Ok(HttpResponse::Ok().finish())
 }
 
-#[utoipa::path(
-    get,
-    path = "logout/",
-    tag="Authentication",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Log out")
-    )
-)]
 #[get("/logout")]
 pub async fn logout(user: Option<Identity>) -> impl Responder {
     if let Some(user) = user {

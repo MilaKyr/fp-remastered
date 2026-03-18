@@ -16,6 +16,7 @@ mod utils;
 pub mod email;
 pub mod business;
 pub mod traits;
+pub mod swagger;
 
 use base64::prelude::*;
 use base64::Engine;
@@ -42,7 +43,7 @@ pub use user_info::*;
 pub use email::*;
 pub use utils::{is_valid_scope, transform_scopes};
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, ToSchema)]
 pub struct Client {
     #[serde(alias = "client_id")]
     pub(crate) id: Uuid,

@@ -10,7 +10,7 @@ import {
   SimpleGrid,
   Paper,
 } from '@mantine/core';
-import { Footer } from "./components/Footer";
+import { Footer } from "./components/footer/Footer";
 import { HeaderMain } from "./components/header/HeaderMain";
 import Link from "next/link";
 import React from 'react';

@@ -1,7 +1,7 @@
 'use client'
 import React from 'react';
 import { Stack } from '@mantine/core';
-import { Footer } from '@/app/components/Footer'
+import { Footer } from '@/app/components/footer/Footer'
 import { AuthHeader } from '@/app/components/header/AuthHeader';
 
 export default function AuthLayout({

@@ -1,22 +1,21 @@
 use serde::{Deserialize, Serialize};
 use url::Url;
-use utoipa::ToSchema;
 use uuid::Uuid;
 use entity::sea_orm_active_enums::OidcAuthMethod;
 use crate::database::postgres::partial_models::ClientCredentials as DbClientCredentials;
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ClientEmail {
     pub email: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ClientLogin {
     pub email: String,
     pub code: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum VerificationStatus {
     Verified,
     Failed,
@@ -35,7 +34,7 @@ impl From<&entity::sea_orm_active_enums::VerificationStatus> for VerificationSta
     }
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema, Eq, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq)]
 pub enum OIDCAuthMethod {
     #[serde(rename(serialize = "Secret Basic"), alias="Secret Basic")]
     SecretBasic,
@@ -69,7 +68,7 @@ impl From<&OIDCAuthMethod> for OidcAuthMethod {
         }
     }
 }
-#[derive(Debug, Serialize, Deserialize, ToSchema, Eq, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq)]
 pub struct ClientCredentials {
     pub key: Option<String>,
     pub secret: Option<String>,
@@ -90,28 +89,28 @@ impl From<DbClientCredentials> for ClientCredentials {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct AboutClient {
     pub id: Uuid,
     pub logo: String,
     pub name: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct NewClient {
     pub logo: String,
     pub name: String,
     pub contact_email: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct AuthSettings {
     pub auth_method: OIDCAuthMethod,
     pub key: String,
     pub redirects: Vec<Url>
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize,)]
 pub struct UpdateEmail {
     pub email: String,
 }

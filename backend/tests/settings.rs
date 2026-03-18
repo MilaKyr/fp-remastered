@@ -120,7 +120,6 @@ async fn test_update_login_settings() {
         .send()
         .await
         .expect("Failed to execute request.");
-    println!("{:?}", response.status());
     assert!(response.status().is_success());
 }
 
@@ -170,7 +169,6 @@ async fn test_data_request_empty_profiles() {
         .send()
         .await
         .expect("Failed to execute request.");
-    println!("{:?}", response.status());
     assert!(response.status().is_success());
 }
 

@@ -5,7 +5,7 @@ use actix_session::storage::RedisSessionStore;
 use actix_web::cookie::Key;
 use dotenv::dotenv;
 use redis::Client;
-use noone::AppState;
+use noone::{AppState, Settings};
 
 struct AppTest {
     pub address: String,
@@ -68,7 +68,8 @@ async fn spawn_app(db: DatabaseConnection) -> AppTest {
         env::var("REDIS_PORT").expect("Failed to find REDIS_PORT in .env")
     );
     let client = Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
-    let state = AppState::new(db.clone(), client, false);
+    let config = Settings::test();
+    let state = AppState::new(db.clone(), config, client, false);
     state.generate_and_save_jwks().await.expect("Failed to save jwks");
     let redis_store = RedisSessionStore::new(&redis_connection_path)
         .await

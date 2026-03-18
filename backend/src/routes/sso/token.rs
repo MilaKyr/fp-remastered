@@ -1,5 +1,5 @@
 use super::utils::{client, duplicated_params, token_client};
-use crate::data_models::{GrantType, ScopeType};
+use crate::data_models::{GrantType, ScopeType, TokenRequest, TokenResponse};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
 use actix_web::http::header::{CacheControl, CacheDirective, PRAGMA};
@@ -8,7 +8,6 @@ use actix_web::{post, HttpResponse};
 use actix_web_httpauth::extractors::basic::BasicAuth;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::env;
 use std::str::FromStr;
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -36,11 +35,11 @@ fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, To
 }
 
 #[utoipa::path(
-    post,
-    path = "token/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=TokenRequest,
+    description="Token endpoint to exchange authorisation code for access, refresh, and (if requested) ID token",
+    summary="Token endpoint",
+    tag="Single-Sign On",
+    context_path = "/oauth",
+    request_body(content=TokenRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "Requested tokens", body=TokenResponse)
     )
@@ -56,7 +55,7 @@ pub async fn get_token(
         return Err(TokenError::InvalidRequest);
     }
     let queries: HashMap<String, String> =  payload.into_iter().collect();
-    let backend_url = env::var("BACKEND_URL").map_err(|_| TokenError::ServerError)?;
+    let backend_url = data.config.sso.backend_url.clone();
     let grant_type = queries
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest)?;
@@ -66,11 +65,11 @@ pub async fn get_token(
             data.validate_redirect_uri_from_auth(&client)
                 .await
                 .map_err(|err| match err {
-                        StateError::DatabaseError(DatabaseError::NotFound(_)) => {
-                            TokenError::InvalidRequest
-                        }
-                        _ => TokenError::ServerError,
+                    StateError::DatabaseError(DatabaseError::NotFound(_)) => {
+                        TokenError::InvalidRequest
                     }
+                    _ => TokenError::ServerError,
+                }
                 )?;
             let code_verifier = queries
                 .get("code_verifier")

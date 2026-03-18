@@ -20,17 +20,6 @@ pub async fn who_am_i(
     Ok(Json(me))
 }
 
-#[utoipa::path(
-    put,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    request_body = User,
-    responses(
-        (status = 200, description = "Update user's details", body = User)
-    )
-)]
 #[put("/auth")]
 async fn update_credentials(
     state: Data<AppState>,
@@ -48,17 +37,6 @@ async fn update_credentials(
     Ok(())
 }
 
-#[utoipa::path(
-    patch,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    request_body = PartialUserUpload,
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Update partial user's details", body = User)
-    )
-)]
 #[patch("/")]
 async fn partial_update_user(
     state: Data<AppState>,
@@ -73,16 +51,7 @@ async fn partial_update_user(
     Ok(())
 }
 
-#[utoipa::path(
-    delete,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Delete user")
-    )
-)]
+
 #[delete("/")]
 async fn delete_user(
     state: Data<AppState>,
