@@ -125,14 +125,14 @@ fn get_file(current_dir: PathBuf) -> Option<NamedFile> {
 }
 
 pub async fn get_domain_file(client: Option<Identity>,
-                       state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
+                             state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
     let client_id = verify_client(&client, &state).await?;
     let current_dir = state.get_directory(&client_id)?;
     Ok(get_file(current_dir.join("domain")))
 }
 
 pub async fn get_features_file(client: Option<Identity>,
-                             state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
+                               state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
     let client_id = verify_client(&client, &state).await?;
     let current_dir = state.get_directory(&client_id)?;
     Ok(get_file(current_dir.join("features")))

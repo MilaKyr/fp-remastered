@@ -50,7 +50,7 @@ pub enum AuthTokenType {
     Bearer,
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Eq, PartialEq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Hash)]
 pub enum TokenType {
     Access,
     Refresh,
@@ -130,7 +130,7 @@ impl TokenResponse {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum IntrospectResponse {
     Active(ActiveIntrospectResponse),
@@ -143,7 +143,7 @@ impl IntrospectResponse {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct ActiveIntrospectResponse {
     pub active: bool,
     pub client_id: Uuid,
@@ -157,7 +157,7 @@ pub struct ActiveIntrospectResponse {
     pub scope: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct InactiveIntrospectResponse {
     active: bool,
 }

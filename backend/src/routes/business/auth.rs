@@ -6,16 +6,6 @@ use crate::errors::ApiError;
 use crate::routes::utils::verify_client;
 use crate::state::AppState;
 
-#[utoipa::path(
-    post,
-    path = "login/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = ClientEmail,
-    responses(
-        (status = 200, description = "Logged in user", body = String)
-    )
-)]
 #[post("/login")]
 pub async fn client_login(
     payload: Json<ClientEmail>,
@@ -24,17 +14,6 @@ pub async fn client_login(
     state.check_client_email(payload.into_inner()).await?;
     Ok(Json("success"))
 }
-
-#[utoipa::path(
-    post,
-    path = "login/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = ClientEmail,
-    responses(
-        (status = 200, description = "Logged in user", body = String)
-    )
-)]
 #[post("/login/code")]
 pub async fn client_login_code(
     payload: Json<ClientLogin>,
@@ -47,17 +26,6 @@ pub async fn client_login_code(
     Ok(Json("success"))
 }
 
-
-#[utoipa::path(
-    post,
-    path = "login/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = ClientEmail,
-    responses(
-        (status = 200, description = "Logged in user", body = String)
-    )
-)]
 #[get("/")]
 pub async fn whoami_client(
     client: Option<Identity>,
@@ -68,16 +36,6 @@ pub async fn whoami_client(
     Ok(Json(my_info))
 }
 
-#[utoipa::path(
-    post,
-    path = "login/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = ClientEmail,
-    responses(
-        (status = 200, description = "Logged in user", body = String)
-    )
-)]
 #[delete("/")]
 pub async fn delete_client(
     client: Option<Identity>,
@@ -91,16 +49,6 @@ pub async fn delete_client(
     Ok(())
 }
 
-#[utoipa::path(
-    post,
-    path = "login/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = ClientEmail,
-    responses(
-        (status = 200, description = "Logged in user", body = String)
-    )
-)]
 #[post("/register")]
 pub async fn preregister_client(
     payload: Json<NewClient>,
@@ -110,16 +58,6 @@ pub async fn preregister_client(
     Ok(Json("success"))
 }
 
-#[utoipa::path(
-    post,
-    path = "login/",
-    tag="Authentication",
-    context_path = "api/",
-    request_body = ClientEmail,
-    responses(
-        (status = 200, description = "Logged in user", body = String)
-    )
-)]
 #[post("/register/complete")]
 pub async fn create_client(
     payload: Json<ClientLogin>,

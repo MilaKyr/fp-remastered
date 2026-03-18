@@ -17,6 +17,16 @@ use std::collections::HashMap;
 use std::{env, fs};
 use actix_web::body::EitherBody;
 
+
+#[utoipa::path(
+    description="Gets OIDC protocol specifications",
+    summary="OIDC metadata",
+    tag="Configuration",
+    context_path = "/.well-known",
+    responses(
+        (status = 200, description = "Open ID Connect configurations", content_type="application/json")
+    )
+)]
 #[get("/openid-configuration")]
 pub async fn get_oidc_config() -> HttpResponse {
     let file =
@@ -26,6 +36,15 @@ pub async fn get_oidc_config() -> HttpResponse {
     HttpResponse::Ok().json(json)
 }
 
+#[utoipa::path(
+    description="Gets OAuth 2.0 protocol specifications",
+    summary="OAuth 2.0 metadata",
+    tag="Configuration",
+    context_path = "/.well-known",
+    responses(
+        (status = 200, description = "OAuth 2.0 configurations", content_type="application/json")
+    )
+)]
 #[get("/oauth-authorization-server")]
 pub async fn get_oauth_config() -> HttpResponse {
     let file = fs::File::open("sso_settings/oauth_config_metadata.json")
@@ -35,16 +54,7 @@ pub async fn get_oauth_config() -> HttpResponse {
     HttpResponse::Ok().json(json)
 }
 
-#[utoipa::path(
-    post,
-    path = "revoke/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=TokenInfoRequest,
-    responses(
-        (status = 200, description = "Revokes tokens")
-    )
-)]
+
 #[post("/revoke")]
 pub async fn revoke_token(
     payload: Form<HashMap<String, String>>,
@@ -68,16 +78,6 @@ pub async fn revoke_token(
     Ok(HttpResponse::Ok().finish())
 }
 
-#[utoipa::path(
-    post,
-    path = "introspect/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=TokenInfoRequest,
-    responses(
-        (status = 200, description = "Revokes tokens")
-    )
-)]
 #[post("/introspect")]
 pub async fn introspect(
     payload: Form<HashMap<String, String>>,
@@ -100,9 +100,12 @@ pub async fn introspect(
     Ok(Json(response))
 }
 
-#[utoipa::path(get, path="/api/.well-known/jwks",
+#[utoipa::path(get, path="/.well-known/jwks",
+    description="Gets JSON Web Token Keys for verifying the signature in ID token",
+    summary="JWKS for signed ID token",
+    tag="Configuration",
     responses(
-        (status = 200, description = "JSON Web Token Keys")
+        (status = 200, description = "JSON Web Token Keys", content_type="application/json")
     )
 )]
 #[get("/jwks")]

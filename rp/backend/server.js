@@ -6,7 +6,7 @@ var jwt = require('jsonwebtoken');
 var jwksClient = require('jwks-rsa');
 const crypto = require('crypto');
 require('dotenv').config();
-var uuid = require('uuid');
+const { randomUUID } = require('crypto');
 
 let users;
 
@@ -55,7 +55,7 @@ app.use(cors(corsOptions));
 
 app.get('/api/data', (req, res) => {
   const codeChallenge = hash_to_base64url(process.env.PKCE_ORIGINAL);
-  let url = process.env.AUTH_URL + "client_id=" + process.env.CLIENT_ID;
+  let url = process.env.AUTH_URL + "?" + "client_id=" + process.env.CLIENT_ID;
   url += "&redirect_uri=" + process.env.REDIRECT_URI;
   url += "&state=" + process.env.STATE;
   url += "&nonce=" + process.env.NONCE;
@@ -94,7 +94,7 @@ app.get("/redirect", async (req, res) => {
   }
   const privateKey = formatKey(process.env.PRIVATE_KEY);
 
-  var jwt_token = jwt.sign({jti: uuid.v4()}, privateKey, {
+  var jwt_token = jwt.sign({jti: randomUUID()}, privateKey, {
     algorithm: 'RS256',
     expiresIn: '1h',
     audience: `${process.env.TOKEN_URL}`,
@@ -146,7 +146,8 @@ app.get("/redirect", async (req, res) => {
 
 app.get('/api/me/:id', async (req, res) => {
   res.json({
-    user: users.get(req.params.id)
+    user: users.get(req.params.id),
+    key: process.env.PRIVATE_KEY
   });
 });
 

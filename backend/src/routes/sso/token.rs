@@ -1,5 +1,5 @@
 use super::utils::{client, duplicated_params, token_client};
-use crate::data_models::{GrantType, ScopeType};
+use crate::data_models::{GrantType, ScopeType, TokenRequest, TokenResponse};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
 use actix_web::http::header::{CacheControl, CacheDirective, PRAGMA};
@@ -36,11 +36,11 @@ fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, To
 }
 
 #[utoipa::path(
-    post,
-    path = "token/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=TokenRequest,
+    description="Token endpoint to exchange authorisation code for access, refresh, and (if requested) ID token",
+    summary="Token endpoint",
+    tag="Single-Sign On",
+    context_path = "/oauth",
+    request_body(content=TokenRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "Requested tokens", body=TokenResponse)
     )

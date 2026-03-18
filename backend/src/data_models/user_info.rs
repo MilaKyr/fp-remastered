@@ -3,7 +3,7 @@ use crate::data_models::AcceptedScope;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq, Eq, ToSchema)]
 pub struct UserInfoResponse {
     sub: String,
     #[serde(flatten)]

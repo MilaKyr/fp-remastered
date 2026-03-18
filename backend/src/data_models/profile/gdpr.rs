@@ -2,10 +2,9 @@ use super::category::ProfileCategory;
 use super::shared_profile::FlatSharedProfile;
 use crate::data_models::{ClaimValue};
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
 
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct GdprProfile {
     pub category: ProfileCategory,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -38,7 +37,7 @@ pub struct GdprProfile {
 }
 
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct GdprConsentProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<ClaimValue>,

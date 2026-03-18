@@ -1,5 +1,5 @@
 use crate::data_models::is_valid_scope;
-use crate::data_models::requsts::{AuthGetRequest, PromptType, ResponseType};
+use crate::data_models::requsts::{AuthGetRequest, DisplayType, PromptType, ResponseMode, ResponseType};
 use crate::errors::{ApiError, SSOError};
 use crate::routes::sso::utils::{construct_url, duplicated_params, get_appropriate_response, redirect_to};
 use crate::routes::utils::verify_user;
@@ -17,6 +17,8 @@ use actix_web::body::EitherBody;
 use time::PrimitiveDateTime;
 use url::Url;
 use uuid::Uuid;
+use crate::data_models::pkce::PKCEMethod;
+use crate::data_models::swagger::AuthoriseForm;
 
 fn decode_from_urlencoded(input: &String) -> String {
     match general_purpose::STANDARD.decode(input) {
@@ -398,14 +400,25 @@ async fn handle_auth_request(
 }
 
 #[utoipa::path(
-    post,
-    path = "authorise/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=AuthGetRequest,
-    responses(
-        (status = 200, description = "Authorizes the client", body=AuthResponse)
-    )
+    description="Authorisation endpoint",
+    summary="Authorisation for Authorisation Code flow",
+    context_path = "/oauth",
+    tag="Single-Sign On",
+    params(
+        ("response_type" = ResponseType, Query, description = "Authorisation flow: code"),
+        ("client_id" = String, Query, description = "Your client ID from Noone.click"),
+        ("redirect_uri" = String, Query, description = "Redirection URI. **Must be registered in the dashboard beforehand and use HTTPS schema**"),
+        ("scope" = String, Query, description = "White-space separated list of available scopes. **Warning! Any unregistered previously scope will be ignored**"),
+        ("code_challenge" = String, Query, description = "A challenge derived from the code verifier that is sent in the authorization request, to be verified against later."),
+        ("code_challenge_method" = PKCEMethod, Query, description = "A method that was used to derive code challenge."),
+        ("id_scope" = Option<String>, Query, description = "White-space separated list of available scopes returned in the ID token", nullable),
+        ("state" = Option<String>, Query, description = "Opaque value used to maintain state between the request and the callback. Typically, Cross-Site Request Forgery (CSRF, XSRF) mitigation is done by cryptographically binding the value of this parameter with a browser cookie."),
+        ("response_mode" = Option<ResponseMode>, Query, description = "Mechanism to be used for returning parameters from the Authorization Endpoint. Available options: query, fragment. Null defaults to query", example="query", nullable),
+        ("nonce" = Option<String>, Query, description = "Value used to associate session with an ID Token, and to mitigate replay attacks. MUST be used when `openid` scope is selected", nullable),
+        ("display" = Option<DisplayType>, Query, description = "Method to display the authentication and consent user interface pages to the End-Use. Implements only pages for now", nullable),
+        ("prompt" = Option<PromptType>, Query, description = "Space-delimited, case-sensitive list of ASCII string values that specifies if to prompt the End-User for reauthentication and consent", nullable),
+        ("max_age" = Option<u32>, Query, description = "Maximum Authentication Age. Specifies the allowable elapsed time in seconds since the last time the End-User was actively authenticated. If the elapsed time is greater than this value, the Noone.click will attempt to actively re-authenticate the End-Use", nullable),
+    ),
 )]
 #[get("/authorise")]
 pub async fn authorize_client_get(
@@ -424,13 +437,13 @@ pub async fn authorize_client_get(
 }
 
 #[utoipa::path(
-    post,
-    path = "authorise/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=AuthRequest,
+    description="Authorisation endpoint",
+    summary="Authorisation for Authorisation Code flow",
+    tag="Single-Sign On",
+    context_path = "/oauth",
+    request_body(content=AuthoriseForm, content_type = "application/x-www-form-urlencoded"),
     responses(
-        (status = 200, description = "Authorizes the client", body=AuthResponse)
+        (status = 303, description = "Redirect")
     )
 )]
 #[post("/authorise")]

@@ -1,5 +1,4 @@
 import { PinInput, PinInputProps } from "@mantine/core"
-import { UseFormReturnType } from "@mantine/form"
 
 
 const MfaPinInput = ({ length, ...others }: PinInputProps) => {

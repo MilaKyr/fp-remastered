@@ -6,17 +6,6 @@ use actix_identity::Identity;
 use actix_web::web::{Data, Json, Path};
 use actix_web::{get, patch, Responder};
 
-#[utoipa::path(
-    patch,
-    path = "/login",
-    tag="Settings",
-    context_path = "api/user/settings",
-    request_body = LoginSettings,
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get session duration")
-    )
-)]
 #[patch("/settings/login")]
 async fn set_login_history(
     state: Data<AppState>,
@@ -31,17 +20,6 @@ async fn set_login_history(
     Ok(Json(duration))
 }
 
-#[utoipa::path(
-    get,
-    path = "/login",
-    tag="Settings",
-    context_path = "api/user/settings",
-    request_body = SessionSettings,
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get session duration")
-    )
-)]
 #[get("/auth/login")]
 async fn get_login_history(
     state: Data<AppState>,
@@ -55,19 +33,6 @@ async fn get_login_history(
     Ok(Json(history))
 }
 
-
-
-#[utoipa::path(
-    get,
-    path = "/login",
-    tag="Settings",
-    context_path = "api/user/settings",
-    request_body = SessionSettings,
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get session duration")
-    )
-)]
 #[get("/gdpr/{data_type}")]
 async fn data_request(
     state: Data<AppState>,

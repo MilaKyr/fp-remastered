@@ -5,10 +5,9 @@ use crate::errors::{DatabaseError};
 use entity::shared_profile_claims;
 use serde::{Deserialize, Serialize};
 use time::{Date};
-use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ConsentStatus {
     #[default]
     Accepted,
@@ -32,7 +31,7 @@ impl From<entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AcceptedScope {
     pub scope_type_id: i32,
     pub scope_type: ScopeType,
@@ -72,7 +71,7 @@ impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Consent {
     pub rp_id: Uuid,
     pub key: String,
@@ -80,7 +79,7 @@ pub struct Consent {
     pub scopes: Vec<AcceptedScope>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConsentFull {
     pub id: Uuid,
     pub status: ConsentStatus,
@@ -96,7 +95,7 @@ pub struct ConsentFull {
     pub access_history: Vec<AccessHistory>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GdprConsent {
     pub status: ConsentStatus,
     #[serde(rename(serialize = "rp"))]
@@ -125,7 +124,7 @@ impl From<ConsentFull> for GdprConsent {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConsentItem {
     pub id: Uuid,
     pub status: ConsentStatus,
@@ -139,16 +138,11 @@ pub struct ConsentItem {
     pub original_profile_id: Uuid,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExpireAfter {
     pub new_date: Date,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct SharedProfileUpdate {
-    pub consent_id: Uuid,
-    pub rp_key: String,
-}
 
 #[cfg(test)]
 mod tests {

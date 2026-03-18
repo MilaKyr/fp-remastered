@@ -1,29 +1,28 @@
 use sea_orm::DerivePartialModel;
 use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
-use utoipa::ToSchema;
 use crate::data_models::{GdprConsent, GdprProfile};
 
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
 pub struct LoginSettings {
     pub on: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema, DerivePartialModel)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, DerivePartialModel)]
 #[sea_orm(entity = "entity::login_history::Entity")]
 pub struct LoginAttempt {
     pub date: PrimitiveDateTime,
     pub user_agent: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq)]
 pub struct LoginHistory {
     pub on: bool,
     pub history: Vec<LoginAttempt>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq)]
 pub enum DataType {
     #[serde(alias="all")]
     All,

@@ -20,10 +20,12 @@ export const InformationSection = (props: {
                     <TechInfoField text={me?.id || "Unknown"} />
                 </Stack>
 
+            {props.authMethod !== "Private JWT" && 
                 <Stack>
                     <Title order={6}>Your Client Secret</Title>
                     <TechInfoField text={props.secret} />
-                </Stack>
+                </Stack>}
+                
             </Group>
 
             <AuthMethod authMethod={props.authMethod} />

@@ -1,16 +1,15 @@
 use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
 use crate::data_models::{ClaimValue, ProfileCategory};
 
-#[derive(Serialize, PartialEq, Eq, Deserialize, Clone, Debug, ToSchema)]
+#[derive(Serialize, PartialEq, Eq, Deserialize, Clone, Debug)]
 pub struct ProfileClaim {
     pub id: i32,
     pub value: ClaimValue,
 }
 
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct UploadProfile {
     pub category: ProfileCategory,
     pub details: Vec<ProfileClaim>,

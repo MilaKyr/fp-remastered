@@ -93,8 +93,8 @@ function About({ children, ...rest }) {
           method: "GET"
         });
         const data = await (await res).json();
-        data.user.user_data = await decryptData(data.user.user_data, data.user.token_response.key, import.meta.env.VITE_MY_KEY);
-        data.user.id_token_decoded = await decryptData(data.user.id_token_decoded, data.user.token_response.key, import.meta.env.VITE_MY_KEY);
+        data.user.user_data = await decryptData(data.user.user_data, data.user.token_response.key, data.key);
+        data.user.id_token_decoded = await decryptData(data.user.id_token_decoded, data.user.token_response.key, data.key);
         setUser(data.user);
       }
     }

@@ -31,8 +31,7 @@ async fn main() -> std::io::Result<()> {
         .acquire_timeout(Duration::from_secs(8))
         .idle_timeout(Duration::from_secs(8))
         .max_lifetime(Duration::from_secs(8))
-        .sqlx_logging(true) // disable SQLx logging
-        .sqlx_logging_level(log::LevelFilter::Info); // set default Postgres schema
+        .sqlx_logging(true); // set default Postgres schema
 
     let secret_key = Key::generate();
 

@@ -7,17 +7,6 @@ use actix_web::web::{Json, Path};
 use actix_web::{delete, get, post, put, web::Data, Responder};
 use uuid::Uuid;
 
-#[utoipa::path(
-    get,
-    path = "profile/{profile_id}",
-    tag="Profile",
-    context_path = "api/",
-    params(("profile_id" = Uuid, Query,),
-            ("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get profile details", body = FlatProfile)
-    )
-)]
 #[get("/{profile_id}")]
 async fn profile_detail(
     profile_id: Path<Uuid>,
@@ -33,16 +22,6 @@ async fn profile_detail(
     Ok(Json(flat_profile))
 }
 
-#[utoipa::path(
-    get,
-    path = "profiles",
-    tag="Profile",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get all profiles for the user", body = Vec<Profile>)
-    )
-)]
 #[get("/")]
 async fn profiles_for(
     state: Data<AppState>,
@@ -56,17 +35,6 @@ async fn profiles_for(
     Ok(Json(profiles))
 }
 
-#[utoipa::path(
-    post,
-    path = "profile/",
-    tag="Profile",
-    context_path = "api/",
-    request_body = UploadProfile,
-    params(("user_id" = Uuid, Cookie, description = "User ID")),
-    responses(
-        (status = 204, description = "Create new profile"),
-    )
-)]
 #[post("/")]
 async fn create_profile(
     state: Data<AppState>,
@@ -81,15 +49,6 @@ async fn create_profile(
     Ok(Json(id))
 }
 
-#[utoipa::path(
-    put,
-    path = "profile/{profile_id}",
-    tag="Profile",
-    context_path = "api/",
-    request_body = UploadProfile,
-    params(("user_id" = Uuid, Cookie, description = "User ID"), ("profile_id" = Uuid, Query, description = "Profile ID")),
-    responses((status = 204, description = "Update profile"))
-)]
 #[put("/{profile_id}")]
 async fn update_profile(
     profile_id: Path<Uuid>,
@@ -105,17 +64,6 @@ async fn update_profile(
     Ok(Json("success"))
 }
 
-#[utoipa::path(
-    delete,
-    path = "profile/{profile_id}",
-    tag="Profile",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie, description = "User ID"),
-            ("profile_id" = Uuid, Query, description = "Profile ID")),
-    responses(
-        (status = 204, description = "Delete profile")
-    )
-)]
 #[delete("/{profile_id}")]
 async fn delete_profile(
     profile_id: Path<Uuid>,
@@ -130,16 +78,6 @@ async fn delete_profile(
     Ok(())
 }
 
-#[utoipa::path(
-    delete,
-    path = "profiles",
-    tag="Profile",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie, description = "User ID")),
-    responses(
-        (status = 204, description = "Delete all profile")
-    )
-)]
 #[delete("/")]
 async fn delete_profiles(
     state: Data<AppState>,

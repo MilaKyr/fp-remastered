@@ -4,16 +4,15 @@ use crate::database::postgres::partial_models::{
 };
 use crate::errors::{DatabaseError, StateError};
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ProfileDetail {
     pub id: i32,
     pub name: ClaimName,
     pub value: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlatProfileDetail {
     pub id: i32,
     pub value: ClaimValue,

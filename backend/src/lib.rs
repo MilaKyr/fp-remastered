@@ -27,7 +27,7 @@ use actix_web_helmet::{Helmet, HelmetMiddleware, XFrameOptions, ReferrerPolicy, 
 use helmet_core::Header;
 use crate::errors::StateError;
 use utoipa::OpenApi;
-use utoipa_swagger_ui::SwaggerUi;
+use utoipa_swagger_ui::{Config, SwaggerUi};
 use utoipauto::utoipauto;
 
 struct CacheControlHeader;
@@ -197,7 +197,6 @@ pub fn run(
     )]
 
     pub struct ApiDoc;
-    let openapi = ApiDoc::openapi();
 
     Ok(HttpServer::new(move || {
         let json_config = web::JsonConfig::default()
@@ -218,7 +217,8 @@ pub fn run(
                 secret_key.clone(),
             ))
             .service(
-                SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
+                SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", ApiDoc::openapi())
+                    .config(Config::from("/api-docs/openapi.json").use_base_layout().try_it_out_enabled(false).supported_submit_methods([""])),
             )
             .wrap(
                 Cors::default()

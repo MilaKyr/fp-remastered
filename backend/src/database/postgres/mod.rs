@@ -758,8 +758,8 @@ impl SQLDb {
         Ok(profiles
             .into_iter()
             .map(|p|
-            // can be safely unwrapped
-            ProfileCategory::from_str(&p).unwrap())
+                // can be safely unwrapped
+                ProfileCategory::from_str(&p).unwrap())
             .collect())
     }
 
@@ -972,7 +972,7 @@ impl SQLDb {
                 .add(consent::Column::Id.eq(consent_id.clone()))
                 .add(consent::Column::UserId.eq(user_id.clone()))
             ).one(&self.conn)
-        .await?.ok_or(DatabaseError::NotFound("consent".to_string()))?;
+            .await?.ok_or(DatabaseError::NotFound("consent".to_string()))?;
         let shared_profile_claims = shared_profile_claims::Entity::find()
             .filter(
                 shared_profile_claims::Column::ConsentId.eq(consent_id.clone())
@@ -1458,7 +1458,7 @@ impl SQLDb {
             .column(redirect_uri::Column::Uri)
             .into_tuple::<String>()
             .all(&self.conn)
-        .await.map_err(DatabaseError::from)
+            .await.map_err(DatabaseError::from)
     }
 
     pub async fn delete_client(&self, client_id: &Uuid) -> Result<(), DatabaseError> {
@@ -1775,7 +1775,7 @@ mod tests {
         let sql_db = SQLDb::new(conn);
         let res = sql_db.update_redirects(&rp_id,
                                           vec!["New redirect".to_string()],
-        vec!["Old redirect".to_string()]).await;
+                                          vec!["Old redirect".to_string()]).await;
         assert!(res.is_ok());
         Ok(())
     }
@@ -1820,15 +1820,15 @@ mod tests {
         let conn = MockDatabase::new(DatabaseBackend::Postgres)
             .append_query_results([
                 [  relying_party::Model {
-                id: rp_id.clone(),
-                status_id: 0,
-                name: "".to_string(),
-                logo: "".to_string(),
-                secret: None,
-                public_key: None,
-                auth_method: OidcAuthMethod::ClientSecretBasic,
-                contact_email: "new_email".to_string(),
-                created_at:  PrimitiveDateTime::new(date!(2026-01-01), time!(0:00)),
+                    id: rp_id.clone(),
+                    status_id: 0,
+                    name: "".to_string(),
+                    logo: "".to_string(),
+                    secret: None,
+                    public_key: None,
+                    auth_method: OidcAuthMethod::ClientSecretBasic,
+                    contact_email: "new_email".to_string(),
+                    created_at:  PrimitiveDateTime::new(date!(2026-01-01), time!(0:00)),
                     modified_at: None,
                 }
                 ]
@@ -2098,9 +2098,9 @@ mod tests {
         let sql_db = SQLDb::new(conn);
         let res = sql_db.change_address_claims(&look_up_id,
                                                &vec!["country".to_string(),
-                                                    "city".to_string(),
-                                                    "street".to_string(),
-                                                    "street_number".to_string()]).await;
+                                                     "city".to_string(),
+                                                     "street".to_string(),
+                                                     "street_number".to_string()]).await;
         assert!(res.is_ok());
         Ok(())
     }
@@ -2902,13 +2902,13 @@ mod tests {
             ])
             .append_query_results([
                 vec![profile_claim::Model {
-                         id: look_up_id.clone(),
-                         profile_id: look_up_id.clone(),
-                         claim_id: 3,
-                         value: "new_value".to_string(),
-                         created_at: PrimitiveDateTime::new(date!(2026-01-01), time!(0:00)),
-                         modified_at: None,
-                     }]
+                    id: look_up_id.clone(),
+                    profile_id: look_up_id.clone(),
+                    claim_id: 3,
+                    value: "new_value".to_string(),
+                    created_at: PrimitiveDateTime::new(date!(2026-01-01), time!(0:00)),
+                    modified_at: None,
+                }]
             ])
             .append_exec_results([MockExecResult::default()])
             .append_query_results([
@@ -3392,7 +3392,7 @@ mod tests {
             .into_connection();
         let sql_db = SQLDb::new(conn);
         let res = sql_db.save_oauth_tokens(&look_up_id, "access".to_string(),
-        "refresh".to_string(), &(vec![ScopeType::AuthTime].into_iter().collect())).await;
+                                           "refresh".to_string(), &(vec![ScopeType::AuthTime].into_iter().collect())).await;
         assert!(res.is_ok());
         Ok(())
     }
@@ -3457,8 +3457,8 @@ mod tests {
         let conn = MockDatabase::new(DatabaseBackend::Postgres)
             .append_query_results([
                 [BTreeMap::from([
-                        ("id".to_string(), Value::Uuid(Some(Uuid::default()))),
-                  ])],
+                    ("id".to_string(), Value::Uuid(Some(Uuid::default()))),
+                ])],
             ])
             .into_connection();
         let sql_db = SQLDb::new(conn);

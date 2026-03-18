@@ -3,9 +3,8 @@ use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
-use utoipa::ToSchema;
 
-#[derive(Clone, Debug, EnumIter, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
+#[derive(Clone, Debug, EnumIter, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ProfileCategory {
     #[default]
     General,
