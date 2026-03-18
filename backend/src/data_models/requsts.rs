@@ -1,28 +1,29 @@
 use crate::data_models::pkce::{PKCEMethod, PKCE};
 use crate::data_models::utils::transform_scopes;
 use crate::data_models::ScopeType;
-use crate::data_models::{Client, TokenType};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use crate::errors::{SSOError};
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
 pub enum ResponseType {
     #[serde(alias = "code")]
     #[default]
+    #[schema(rename="code")]
     Code,
 }
 
 impl FromStr for ResponseType {
-    type Err = ();
+    type Err = SSOError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "code" => Ok(ResponseType::Code),
-            _ => Err(()),
+            _ => Err(SSOError::UnsupportedResponseType),
         }
     }
 }
@@ -35,7 +36,7 @@ impl Display for ResponseType {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, ToSchema, Debug, Default, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum ResponseMode {
     #[default]
@@ -66,7 +67,7 @@ impl FromStr for ResponseMode {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
 pub enum DisplayType {
     #[serde(alias = "page")]
     #[default]
@@ -105,34 +106,7 @@ impl FromStr for PromptType {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
-pub struct TokenInfoRequest {
-    pub(crate) token: String,
-    pub(crate) token_type: Option<TokenType>,
-    pub(crate) client: Option<Client>,
-}
-
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
-pub struct AuthRequest {
-    response_type: ResponseType,
-    #[serde(flatten)]
-    pub(crate) client: Option<Client>,
-    id_scope: Option<String>,
-    scope: Option<String>,
-    #[serde(flatten)]
-    pkce: PKCE,
-    pub state: Option<String>,
-    pub nonce: Option<String>,
-    pub max_age: Option<u64>,
-    pub display: Option<DisplayType>,
-    pub prompt: Option<Vec<PromptType>>,
-    id_token_hint: Option<String>,
-    acr_values: Option<Vec<String>>,
-    pub client_assertion_type: Option<String>,
-    pub client_assertion: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
 pub struct AuthGetRequest {
     pub response_type: ResponseType,
     pub client_id: Uuid,
@@ -183,7 +157,7 @@ impl From<&HashMap<String, String>> for AuthGetRequest {
         let prompt = value.get("prompt").and_then(|v| {
             let mut res = vec![];
             for prom in v.split_ascii_whitespace() {
-                if let Some(prompt_type) = serde_json::from_str::<PromptType>(&prom).ok() {
+                if let Some(prompt_type) = PromptType::from_str(&prom).ok() {
                     res.push(prompt_type);
                 }
             }
@@ -217,18 +191,100 @@ impl From<&HashMap<String, String>> for AuthGetRequest {
     }
 }
 impl AuthGetRequest {
-    pub fn pkce(&self) -> PKCE {
-        self.pkce.clone()
-    }
 
     pub fn is_openid(&self) -> bool {
         match &self.scope {
             None => false,
-            Some(scope) => scope.contains("open_id"),
+            Some(scope) => scope.contains("openid"),
         }
     }
 
     pub fn oidc_scope(&self) -> HashSet<ScopeType> {
         transform_scopes(&self.id_scope)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_prompt_type_from_string() {
+        assert_eq!(PromptType::from_str("none").unwrap(), PromptType::None);
+        assert_eq!(PromptType::from_str("login").unwrap(), PromptType::Login);
+        assert_eq!(PromptType::from_str("consent").unwrap(), PromptType::Consent);
+        assert_eq!(PromptType::from_str("abc").unwrap(), PromptType::Unknown);
+    }
+
+    #[test]
+    fn test_response_mode_from_string() {
+        assert_eq!(ResponseMode::from_str("fragment"), Ok(ResponseMode::Fragment));
+        assert_eq!(ResponseMode::from_str("query"), Ok(ResponseMode::Query));
+        assert_eq!(ResponseMode::from_str("form_post"), Ok(ResponseMode::Query));
+
+        assert_eq!(ResponseMode::Fragment.to_string(), "fragment".to_string());
+        assert_eq!(ResponseMode::Query.to_string(), "query".to_string());
+    }
+
+    #[test]
+    fn test_response_type_to_string() {
+        assert_eq!(ResponseType::Code.to_string(), "code".to_string());
+        assert_eq!(ResponseType::from_str("code").unwrap(), ResponseType::Code);
+        assert!(ResponseType::from_str("id_token").is_err());
+    }
+
+    #[test]
+    fn test_auth_get_req_from_hashmap() {
+        let client_id = Uuid::new_v4();
+        let hm: HashMap<String, String> = vec![
+            ("response_type", "code"),
+            ("client_id", &client_id.to_string()),
+            ("redirect_uri", "https://example.com"),
+            ("id_scope", "name surname"),
+            ("scope", "openid name surname"),
+            ("code_challenge", "abc"),
+            ("code_challenge_method", "S256"),
+            ("state", "state"),
+            ("nonce", "nonce"),
+            ("prompt", "none"),
+        ].into_iter().map(|pair| (pair.0.to_string(), pair.1.to_string())).collect();
+        let expected = AuthGetRequest {
+            response_type: ResponseType::Code,
+            client_id,
+            redirect_uri: "https://example.com".to_string(),
+            id_scope: Some("name surname".to_string()),
+            scope: Some("openid name surname".to_string()),
+            pkce: PKCE {
+                code_challenge: "abc".to_string(),
+                code_challenge_method: PKCEMethod::S256,
+            },
+            state: "state".to_string(),
+            nonce: Some("nonce".to_string()),
+            prompt: Some(vec![PromptType::None]),
+            ..Default::default()
+        };
+        let result = AuthGetRequest::from(&hm);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_is_open_id() {
+        let mut req = AuthGetRequest::default();
+        req.scope = Some("openid, name".to_string());
+        assert!(req.is_openid());
+    }
+
+    #[test]
+    fn test_is_not_open_id() {
+        let mut req = AuthGetRequest::default();
+        req.scope = Some("name".to_string());
+        assert!(!req.is_openid());
+    }
+
+    #[test]
+    fn test_oidc_scope() {
+        let mut req = AuthGetRequest::default();
+        req.id_scope = Some("name".to_string());
+        assert!(!req.oidc_scope().is_empty());
     }
 }

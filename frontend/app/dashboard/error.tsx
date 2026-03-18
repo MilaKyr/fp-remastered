@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Button, Stack, Title, Image, Text } from '@mantine/core'
-import { useColorScheme } from '@mantine/hooks'
+import { Button, Stack, Title, Image, Text, useComputedColorScheme } from '@mantine/core'
 
 export default function Error({
   error,
@@ -12,7 +11,7 @@ export default function Error({
   reset: () => void
 }) {
 
-  const theme = useColorScheme();
+  const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
   useEffect(() => {
     console.error(error)
@@ -21,7 +20,7 @@ export default function Error({
   return (
     <Stack pt={20} justify='center' align='center'>
       <Title>Oops...</Title>
-      <Image src={theme === "light" ? "/500-light.png" : "/500-dark.png"} />
+      <Image w="auto" src={computedColorScheme === "light" ? "/500-light.png" : "/500-dark.png"} />
       <Text size="xl">Something went wrong, but we're working on it!</Text>
       <Button
         onClick={

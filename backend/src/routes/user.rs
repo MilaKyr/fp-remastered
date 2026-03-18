@@ -7,39 +7,19 @@ use actix_identity::Identity;
 use actix_web::web::Json;
 use actix_web::{delete, get, patch, put, web::Data, Responder};
 
-#[utoipa::path(get,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get user's details", body = User)
-    )
-)]
 #[get("/")]
-async fn user_detail(
-    state: Data<AppState>,
+pub async fn who_am_i(
     user: Option<Identity>,
-) -> actix_web::Result<impl Responder> {
+    state: Data<AppState>,
+) -> Result<impl Responder, ApiError> {
     let user_id = verify_user(&user, &state).await?;
-    let user = state
+    let me = state
         .get_user(&user_id)
         .await
         .map_err(|_| ApiError::Unauthorized)?;
-    Ok(Json(user))
+    Ok(Json(me))
 }
 
-#[utoipa::path(
-    put,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    request_body = User,
-    responses(
-        (status = 200, description = "Update user's details", body = User)
-    )
-)]
 #[put("/auth")]
 async fn update_credentials(
     state: Data<AppState>,
@@ -57,17 +37,6 @@ async fn update_credentials(
     Ok(())
 }
 
-#[utoipa::path(
-    patch,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    request_body = PartialUserUpload,
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Update partial user's details", body = User)
-    )
-)]
 #[patch("/")]
 async fn partial_update_user(
     state: Data<AppState>,
@@ -82,16 +51,7 @@ async fn partial_update_user(
     Ok(())
 }
 
-#[utoipa::path(
-    delete,
-    path = "user/",
-    tag="User",
-    context_path = "api/",
-    params(("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Delete user")
-    )
-)]
+
 #[delete("/")]
 async fn delete_user(
     state: Data<AppState>,

@@ -1,0 +1,19 @@
+sso:
+  iss: Noone.click
+  frontend_url: http://127.0.0.1:3000
+  backend_url: http://127.0.0.1:8000
+  id_token_expiration_sec: 900
+
+email_service:
+  api_key: 48088130c1de851b1fcfda4a1478a05b
+  send_url: https://send.api.mailtrap.io/api/send
+  from: hello@noone.click
+  name: Noone.click
+  templates:
+    business:
+      login: e0133a1e-991b-4556-9859-571a43247654
+      welcome: b45ec551-f635-48e9-8976-9e9e24b33659
+    user:
+      welcome: 25199585-22a6-4591-bfd5-b3833f1299b3
+      consent: d398dcf2-5f8b-479e-aa57-a2203ed642b7
+      email_change: 3be50d93-3c43-4c41-bca6-9a287cdf116c

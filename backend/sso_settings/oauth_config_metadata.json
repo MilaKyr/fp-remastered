@@ -1,15 +1,16 @@
 {
-  "issuer":"http://127.0.0.1:8000",
-  "authorization_endpoint":"http://127.0.0.1:8000/api/sso/authorize",
-  "token_endpoint":"http://127.0.0.1:8000/api/sso/token",
-  "jwks_uri":"http://127.0.0.1:8000/api/sso/.well-known/jwks",
-  "userinfo_endpoint":"http://127.0.0.1:8000/api/sso/userinfo",
-  "revocation_endpoint": "http://127.0.0.1:8000/api/sso/revoke",
+  "issuer":"Noone.click",
+  "authorization_endpoint":"https://backend.noone.click/oauth/authorise",
+  "token_endpoint":"https://backend.noone.click/oauth/token",
+  "jwks_uri":"https://backend.noone.click/.well-known/jwks",
+  "userinfo_endpoint":"https://backend.noone.click/oauth/userinfo",
+  "revocation_endpoint": "https://backend.noone.click/oauth/revoke",
   "ui_locales_supported": ["en-US", "en-GB"],
   "scopes_supported":[
-	"open_id",
+	"openid",
 	"photo",
 	"title",
+	"gender",
 	"name",
 	"surname",
 	"username",
@@ -18,10 +19,7 @@
 	"company",
 	"email",
 	"address",
-	"phone",
-	"offline_access",
-	"auth_time",
-	"default"
+	"phone"
   ],
   "response_types_supported":[
 	"code"
@@ -53,7 +51,7 @@
 	"HS256",
 	"RS256"
   ],
-  "introspection_endpoint": "http://127.0.0.1:8000/api/sso/introspect",
+  "introspection_endpoint": "https://backend.noone.click/oauth/introspect",
   "introspection_endpoint_auth_methods_supported": [
 	"client_secret_post",
 	"client_secret_basic",

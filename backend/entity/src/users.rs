@@ -36,12 +36,6 @@ pub struct Model {
 
 #[async_trait]
 impl ActiveModelBehavior for ActiveModel {
-    fn new() -> Self {
-        Self {
-            id: ActiveValue::Set(Uuid::new_v4()),
-            ..ActiveModelTrait::default()
-        }
-    }
 
     // Inserts default settings when new user is created
     async fn after_save<C>(model: Model, db: &C, insert: bool) -> Result<Model, DbErr>

@@ -1,6 +1,5 @@
 'use client';
 
-import React from "react";
 import {
   Button,
   Group,
@@ -8,148 +7,223 @@ import {
   Title,
   Stack,
   Image,
-  AspectRatio,
-  Card,
+  SimpleGrid,
+  Paper,
 } from '@mantine/core';
-
-import styles from "./page.module.css";
+import { Footer } from "./components/footer/Footer";
 import { HeaderMain } from "./components/header/HeaderMain";
-import { getScopeInformation } from './actions/crypto';
+import Link from "next/link";
+import React from 'react';
+import LoadingOverlay from './components/LoadingOverlay';
 
 export default function Home() {
+  const [isLoading, setLoading] = React.useState(true);
+  const [isLoggedIn, setLoggedIn] = React.useState(false);
 
   React.useEffect(() => {
-    getScopeInformation();
+    async function init() {
+      try {
+        const loggedin = await cookieStore.get("id")
+        setLoggedIn(loggedin !== null);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    init();
   }, [])
 
+  if (isLoading) return <LoadingOverlay />
   return (
-    <main className={styles.main}>
-      <HeaderMain />
-      <>
-
-        <Group px={64} py={75} align="center" justify="flex-start" gap={80}>
-
-
-          <Group justify="left" gap={80} >
-            <Stack gap={32} w={"50%"}>
-              <Stack gap={24}>
-                <Title>Zero trust solution to log in everywhere</Title>
-                <Text>We put ‘Simple’ in SSO without compromising on privacy or security.</Text>
+    <>
+    <header>
+      <HeaderMain loggedIn={isLoggedIn} />
+    </header>
+      <main>
+          <Stack justify="center" align="center">
+            <Stack maw={1260}>
+              {/* Mobile */}
+              <Stack px={20} pt={112} hiddenFrom="sm">
+                <Stack gap={0}>
+                  <Title textWrap="wrap">One Login.</Title>
+                  <Title textWrap="wrap">Total Privacy.</Title>
+                </Stack>
+                <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
+                <Group gap={16} align="flex-start" justify="flex-start">
+                  <Button component={Link} href={"/register"} >User Sign Up</Button>
+                  <Button component={Link} href={"/business/register"} variant="outline">Business Sign Up</Button>
+                </Group>
               </Stack>
-              <Group gap={16}>
-                <Button>User register</Button>
-                <Button variant="outline">RP register</Button>
-              </Group>
+
+              {/* Desktop */}
+              <Stack px={64} py={112} align="center" justify="center" gap={80} visibleFrom='sm' >
+                <Stack gap={80} align="center" justify="flex-start">
+                  <Group gap={80} grow>
+                    <Stack gap={32} align="flex-start" justify="flex-start">
+
+                      <Stack gap={24}>
+
+                        <Stack gap={0}>
+                          <Title visibleFrom="sm" size={56} textWrap="wrap">One Login.</Title>
+                          <Title visibleFrom="sm" size={56} textWrap="wrap">Total Privacy.</Title>
+
+                        </Stack>
+
+                        <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
+                      </Stack>
+
+                      <Group gap={16} align="flex-start" justify="flex-start">
+                        <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
+                        <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
+                      </Group>
+                    </Stack>
+
+                    <Image
+                      alt="Desktop screen with EU flag, password form and green lock"
+                      visibleFrom="sm"
+                      w={"auto"}
+                      src="/mainPicture.png" />
+                  </Group>
+                </Stack>
+              </Stack>
+
+              <Stack px={64} py={112} align="center" justify="center" gap={80}>
+                <Stack gap={80}>
+                  <Stack align="center">
+                    <Title hiddenFrom="sm">Your privacy - secured.</Title>
+                    <Title visibleFrom="sm" size={56}>Your privacy - secured.</Title>
+                  </Stack>
+                  <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 3, lg: 3, xl: 3 }}>
+                    <Paper mih={450}>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/encryption.png"
+                          alt="All data is encrypted so only you can access it, when you need it"
+                        />
+                      </Stack>
+                      <Title>End-to-End Encryption</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        All data is encrypted so only you can access it, when you need it.
+                      </Text>
+
+                    </Paper>
+                    <Paper mih={450}>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/zero-data.png"
+                          alt="No user data is stored or logged by us"
+                        />
+                      </Stack>
+
+                      <Title>Zero Data Gathering</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        No raw user data is stored or logged by us, everything you are doing being processed in your browser — by default.
+                      </Text>
+
+
+                    </Paper>
+                    <Paper mih={450}>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/no-tracking.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
+
+                      <Title>Zero Tracking or Profiling</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        No ads, or behavioural tracking — your activity is never monitored or monetized.
+                      </Text>
+                    </Paper>
+
+                    <Paper mih={450}>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/2fa.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
+
+                      <Title>Two-Factor Authentication</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        Enable Two-Factor Authentication (2FA) for added layer of protection and security.
+                      </Text>
+                    </Paper>
+
+
+                    <Paper mih={450}>
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/compliance.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
+
+                      <Title>Full Compliance</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        GDPR and more — we’ve got you covered. Be sure knowing your authentication is as compliant as it is convenient.
+                      </Text>
+                    </Paper>
+
+                    <Paper mih={450}>
+
+                      <Stack justify="center" align="center">
+                        <Image
+                          maw={300}
+                          mah={270}
+                          src="/user-friendly.png"
+                          alt="No ads, or behavioural tracking"
+                        />
+                      </Stack>
+
+
+                      <Title>User-Friendly Experience</Title>
+                      <Text fw={500} size="lg" mt="md">
+                        Simple for users, powerful for businesses. Manage consents, scope, tokens and profiles — all from one intuitive web app.
+                      </Text>
+                    </Paper>
+
+                  </SimpleGrid>
+
+                </Stack>
+              </Stack>
+
+              <Stack px={64} pb={75} align="center" justify="center">
+                <Stack gap={80}>
+                  <Stack gap={24}>
+                    <Stack gap={5} visibleFrom="sm">
+                      <Title size={56} ta="center">Safeguard your privacy.</Title>
+                      <Title size={56} ta="center">Strengthen your security.</Title>
+                    </Stack>
+
+                    <Stack gap={5} hiddenFrom="sm">
+                      <Title ta="center">Safeguard your privacy.</Title>
+                      <Title ta="center">Strengthen your security.</Title>
+                    </Stack>
+
+                    <Text ta="center">Ready to simplify and secure your logins? Start using NoOne today!</Text>
+                  </Stack>
+                  <Group gap={16} align="center" justify="center">
+                    <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
+                    <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
+                  </Group>
+                </Stack>
+              </Stack>
+
             </Stack>
-
-
-            <Image
-              h={300}
-              w={450}
-              radius={"xl"}
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-6.png" />
-
-          </Group>
-        </Group>
-
-        <Group px={64} py={75} align="center" justify="center" gap={80}>
-          <Stack align="center"  >
-            <Title>Watch to know more</Title>
-
-            <AspectRatio ratio={16 / 9}>
-              <iframe
-                height="500"
-                src="https://www.youtube.com/embed/mzJ4vCjSt28"
-                title="YouTube video player"
-                style={{ border: 0, }}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </AspectRatio>
           </Stack>
-        </Group>
-
-        <Group px={64} py={75} align="center" justify="center" gap={80}>
-          <Group align="flex-start" justify="space-between">
-            <Stack w={"20%"}>
-              <Title>Your privacy -</Title>
-              <Title>secured.</Title>
-            </Stack>
-            <Stack w={"70%"}>
-              <Group grow gap={30} justify="space-between">
-                <Card
-                  w={"45%"}
-                  shadow="sm"
-                  padding="xl">
-                  <Card.Section>
-                    <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
-                    />
-                  </Card.Section>
-
-                  <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
-                  </Text>
-
-                </Card>
-                <Card
-                  w={"45%"}
-                  shadow="sm"
-                  padding="xl">
-                  <Card.Section>
-                    <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
-                    />
-                  </Card.Section>
-
-                  <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
-                  </Text>
-
-
-                </Card>
-              </Group>
-
-
-              <Group grow gap={30} pt={30} justify="space-between">
-
-                <Card
-                  shadow="sm"
-                  padding="xl">
-                  <Card.Section>
-                    <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
-                    />
-                  </Card.Section>
-
-                  <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
-                  </Text>
-                </Card>
-                <Card
-                  shadow="sm"
-                  padding="xl">
-                  <Card.Section>
-                    <Image
-                      src="https://images.unsplash.com/photo-1579227114347-15d08fc37cae?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2550&q=80"
-                      alt="No way!"
-                    />
-                  </Card.Section>
-
-                  <Text fw={500} size="lg" mt="md">
-                    You&apos;ve won a million dollars in cash!
-                  </Text>
-                </Card>
-              </Group>
-            </Stack>
-
-
-          </Group>
-        </Group>
-      </>
-    </main>
+      </main>
+        <Footer />
+    </>
   )
 }

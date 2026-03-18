@@ -13,6 +13,10 @@ pub mod token;
 pub mod user;
 pub mod user_info;
 mod utils;
+pub mod email;
+pub mod business;
+pub mod traits;
+pub mod swagger;
 
 use base64::prelude::*;
 use base64::Engine;
@@ -21,6 +25,7 @@ use std::fmt::{Display, Formatter};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub use traits::*;
 pub use access_history::*;
 pub use claim::*;
 pub use consent::*;
@@ -33,11 +38,12 @@ pub use scope::*;
 pub use scope::{RegisteredScope, ScopeQueryResult};
 pub use settings::*;
 pub use token::*;
-pub use user::{LoggedUserModel, User};
+pub use user::{User};
 pub use user_info::*;
-pub use utils::{is_validate_scope, transform_scopes};
+pub use email::*;
+pub use utils::{is_valid_scope, transform_scopes};
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, ToSchema)]
 pub struct Client {
     #[serde(alias = "client_id")]
     pub(crate) id: Uuid,
@@ -54,8 +60,7 @@ impl Client {
 
 impl Display for Client {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let raw = format!("{}", self.id.to_string());
-        write!(f, "{}", BASE64_STANDARD.encode(raw.into_bytes()))
+        write!(f, "{}", BASE64_STANDARD.encode(self.id.into_bytes()))
     }
 }
 
@@ -82,7 +87,7 @@ mod tests {
             secret: secret.clone(),
             ..Default::default()
         };
-        let expected = BASE64_STANDARD.encode(format!("{}:{}", id, secret).into_bytes());
+        let expected = BASE64_STANDARD.encode(id.into_bytes());
         assert_eq!(client.to_string(), expected);
     }
 }

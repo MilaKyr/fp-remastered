@@ -2,24 +2,22 @@
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import {
-    Text, Table, Avatar, Group, Button, Center, UnstyledButton, ActionIcon,
+    Text, Table, Avatar, Group, Button, Center, UnstyledButton,
     LoadingOverlay,
     Stack,
     Title
 } from "@mantine/core";
-import { IconBan, IconCancel, IconCheck, IconChevronDown, IconChevronUp, IconEdit, IconSelector, IconX } from "@tabler/icons-react";
-import { ConsentAPI, getConsents, ResourceNotFoundError, revokeConsent, ServerError, UnauthorisedError } from "@/app/(auth)/utils";
+import { IconBan, IconCheck, IconChevronDown, IconChevronUp, IconSelector, IconX } from "@tabler/icons-react";
+import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
+import { getConsents, revokeConsent } from "@/app/(auth)/utils";
+import { ConsentAPI } from '@/app/components/consent/types';
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DangerAction, DangerButton } from "../buttons/DangerButton";
 import { nprogress } from "@mantine/nprogress";
+import { base64Image } from "@/app/components/utils";
+import { modals } from "@mantine/modals";
 dayjs.extend(relativeTime);
-
-interface RevokeConsent {
-    id: string;
-    index: number;
-}
 
 interface ThProps {
     children: React.ReactNode;
@@ -33,16 +31,13 @@ function Th({ children, reversed, sorted, onSort }: ThProps) {
     const Icon = sorted ? (reversed ? IconChevronUp : IconChevronDown) : IconSelector;
     return (
         <Table.Th >
-            <UnstyledButton onClick={onSort} >
-                <Group justify="space-between">
-                    <Text fw={500} fz="sm">
-                        {children}
-                    </Text>
-                    <Center >
-                        <Icon size={16} stroke={1.5} />
-                    </Center>
-                </Group>
-            </UnstyledButton>
+            <Button variant="subtle" onClick={onSort} size="compact-xs"
+                rightSection={
+                    <Icon size={16} stroke={1.5} aria-label="chevron icon" />
+                }>
+
+                {children}
+            </Button>
         </Table.Th>
     );
 }
@@ -59,8 +54,9 @@ function sortData(
             if (sortBy === 'createdAt' || sortBy === 'expiresAt') {
                 return new Date(b[sortBy]).valueOf() - new Date(a[sortBy]).valueOf();
             }
+
             if (sortBy === "rp") {
-                return (a[sortBy].name).localeCompare(b[sortBy].name);
+                return (b[sortBy].name).localeCompare(a[sortBy].name);
             }
             return b[sortBy]!.localeCompare(a[sortBy]!);
         }
@@ -70,7 +66,6 @@ function sortData(
         if (sortBy === "rp") {
             return (a[sortBy].name).localeCompare(b[sortBy].name);
         }
-        a 
         return a[sortBy]!.localeCompare(b[sortBy]!);
     });
 
@@ -83,7 +78,6 @@ export default function ConsentsTable() {
     const router = useRouter();
     const [consents, setConsents] = React.useState<ConsentAPI[]>([]);
     const [sortedData, setSortedData] = React.useState<ConsentAPI[]>([]);
-    const selected = React.useRef<RevokeConsent | undefined>(null);
     const [sortBy, setSortBy] = React.useState<keyof ConsentAPI | null>(null);
     const [reverseSortDirection, setReverseSortDirection] = React.useState(false);
     const [isLoading, setLoading] = React.useState(true);
@@ -113,17 +107,11 @@ export default function ConsentsTable() {
         nprogress.complete();
     }, [])
 
-    const select = (index: number, id: string) => {
-        selected.current = { id, index };
-        open();
-    }
 
-    const revoke = async () => {
+    const revoke = async (consentId: string) => {
         nprogress.start();
-        if (selected.current) {
-            await revokeConsent(selected.current.id);
-            init();
-        }
+        await revokeConsent(consentId);
+        init();
         nprogress.complete();
     }
 
@@ -132,74 +120,112 @@ export default function ConsentsTable() {
             const reversed = field === sortBy ? !reverseSortDirection : false;
             setReverseSortDirection(reversed);
             setSortBy(field);
-            setSortedData(sortData(consents, { sortBy: field, reversed }));
+            setSortedData([...sortData(consents, { sortBy: field, reversed })]);
         }
 
     };
 
-    const rows = sortedData.map((consent, index) => (
+    const openRevokeConsentModal = (consentId: string, rpName: string) =>
+        modals.openConfirmModal({
+            title: 'Revoke consent',
+            centered: true,
+            children: (
+                <Text size="sm">
+                    Are you sure you want to delete your consent? You'll no longer be able to login on {rpName} using current profile.
+                </Text>
+            ),
+            labels: { confirm: 'Delete my consent', cancel: "No, don't delete it" },
+            confirmProps: { color: 'red' },
+            onConfirm: async () => {
+                nprogress.start();
+                try {
+                    await revoke(consentId);
+                } finally {
+                    await init();
+                }
+                await init();
+                nprogress.complete();
+            },
+        });
+
+    const rows = sortedData.map((consent) => (
         <Table.Tr key={consent.id}>
             <Table.Td>
                 <UnstyledButton component={Link} href={`/dashboard/consent/${consent.id}`}>
                     <Group><Avatar
+                        alt="Copmany logo"
                         name={consent.rp.name}
-                        src={`data:image/jpeg;base64,${consent.rp.logo}`} />
+                        src={base64Image(consent.rp.logo)} />
                         <Text>{consent.rp.name}</Text>
                     </Group>
                 </UnstyledButton>
             </Table.Td>
             <Table.Td>{new Date(consent.createdAt).toLocaleDateString()}</Table.Td>
             <Table.Td>
-                <Group gap={3}>{consent.status == 'Accepted' ? <IconCheck size={18} color={"green"} /> :
-                    consent.status == 'Denied' ? <IconBan size={18} color={"red"} /> : <IconX size={18} color={"red"} />}<Text size={'sm'}>{consent.status}</Text></Group>
+                <Group gap={3}>{consent.status == 'Accepted' ? <IconCheck size={18} color={"green"} aria-label="Icon accepted" /> :
+                    consent.status == 'Denied' ? <IconBan aria-label="Icon banned" size={18} color={"red"} /> : <IconX aria-label="Icon close" size={18} color={"red"} />}<Text size={'sm'}>{consent.status}</Text></Group>
             </Table.Td>
             <Table.Td>{
-                consent.expiresAt ? dayjs(consent.expiresAt).from(dayjs('2026-01-26')) : ''}</Table.Td>
+                consent.expiresAt && consent.status == 'Accepted' ? dayjs(consent.expiresAt).from(dayjs()) : ''}</Table.Td>
             <Table.Td>
 
-                {consent.status === 'Accepected' ? (
-                    <>
-                        <Group visibleFrom="sm">
-                            <Button
-                                component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>
-                                Edit </Button>
-
-                            <DangerButton
-                                modalButtonLabel="I want to revoke"
-                                description="If you revoke it, you would need to authorise yourselfe some other way!"
-                                modalTitle=""
-                                onClick={revoke}
-                                buttonLabel="Revoke"
-                            />
-                        </Group>
-
-                        <Group hiddenFrom="sm">
-                            <ActionIcon
-                                component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>
-                                <IconEdit /> </ActionIcon>
-
-
-                            <DangerAction
-                                modalButtonLabel="I want to revoke"
-                                description="If you revoke it, you would need to authorise yourself some other way!"
-                                modalTitle=""
-                                onClick={() => select(index, consent.id)}
-                                buttonLabel="Revoke"
-                                Icon={<IconCancel />}
-                            />
-                        </Group>
-                    </>
-                ) : null}
-
+                <Group visibleFrom="sm">
+                    <Button component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View </Button>
+                </Group>
             </Table.Td>
         </Table.Tr>
+    )
+    )
+
+    const rowsVertical = sortedData.map((consent) => (
+        <>
+            <Table.Tr key={`${consent.id}-company`}>
+                <Table.Th>Company</Table.Th>
+                <Table.Td>
+                    <UnstyledButton component={Link} href={`/dashboard/consent/${consent.id}`}>
+                        <Group><Avatar
+                            alt="Copmany logo"
+                            name={consent.rp.name}
+                            src={base64Image(consent.rp.logo)} />
+                            <Text>{consent.rp.name}</Text>
+                        </Group>
+                    </UnstyledButton>
+                </Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-date`}>
+                <Table.Th>Date</Table.Th>
+                <Table.Td>{new Date(consent.createdAt).toLocaleDateString()}</Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-status`}>
+                <Table.Th>Status</Table.Th>
+                <Table.Td>
+                    <Group gap={3}>{consent.status == 'Accepted' ? <IconCheck size={18} color={"green"} aria-label="Icon accepted" /> :
+                        consent.status == 'Denied' ? <IconBan aria-label="Icon banned" size={18} color={"red"} /> : <IconX aria-label="Icon close" size={18} color={"red"} />}<Text size={'sm'}>{consent.status}</Text></Group>
+                </Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-expires`}>
+                <Table.Th>Expiries in</Table.Th>
+                <Table.Td>{
+                    consent.expiresAt && consent.status == 'Accepted' ? dayjs(consent.expiresAt).from(dayjs()) : ''}
+                </Table.Td>
+            </Table.Tr>
+
+            <Table.Tr key={`${consent.id}-action`}>
+                <Table.Td colSpan={2}>
+                    <Button fullWidth component={Link} href={{ pathname: `/dashboard/consent/${consent.id}` }}>View </Button>
+                </Table.Td>
+            </Table.Tr>
+        </>
     )
     )
 
     if (isLoading) return <LoadingOverlay />
     return consents && consents.length > 0 ? (
         <>
-            <Table verticalSpacing="xs" miw={700} >
+            <Table verticalSpacing="xs" miw={700} layout="fixed" visibleFrom="sm">
                 <Table.Thead>
                     <Table.Tr>
                         <Th
@@ -227,17 +253,26 @@ export default function ConsentsTable() {
                             onSort={() => setSorting('expiresAt')}>
                             Expiries in
                         </Th>
-                        <Table.Th></Table.Th>
+                        <Table.Th aria-label="Actions"></Table.Th>
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
                     {rows}
                 </Table.Tbody>
             </Table>
+
+            <Table variant="vertical" layout="fixed" withTableBorder verticalSpacing="xs" hiddenFrom="sm">
+                <Table.Tbody>
+                    {rowsVertical}
+                </Table.Tbody>
+            </Table>
+
         </>
+
+
     ) : (
         <Stack justify="center" align="center" my={25}>
-            <Title order={5} c="dimmed">You have no consents yet...</Title>
+            <Title order={5} c="dimmed">You have not given any consents yet...</Title>
         </Stack>
     )
 }

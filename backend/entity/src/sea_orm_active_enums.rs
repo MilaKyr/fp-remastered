@@ -31,6 +31,8 @@ pub enum VerificationStatus {
     Denied,
     #[sea_orm(string_value = "in_review")]
     InReview,
+    #[sea_orm(string_value = "verification_needed")]
+    VerificationNeeded,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
@@ -74,7 +76,7 @@ pub enum IssuedTokenType {
 )]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "scope_type_t")]
 pub enum ScopeType {
-    #[sea_orm(string_value = "open_id")]
+    #[sea_orm(string_value = "openid")]
     OpenId,
     #[sea_orm(string_value = "profile_name")]
     ProfileName,
@@ -107,7 +109,7 @@ pub enum ScopeType {
 impl Display for ScopeType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ScopeType::OpenId => write!(f, "open_id"),
+            ScopeType::OpenId => write!(f, "openid"),
             ScopeType::ProfileName => write!(f, "profile_name"),
             ScopeType::ProfileTitle => write!(f, "profile_title"),
             ScopeType::ProfilePhoto => write!(f, "profile_photo"),

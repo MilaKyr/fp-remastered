@@ -3,10 +3,8 @@ import React from "react";
 import { useDisclosure } from '@mantine/hooks';
 import { FaCheckCircle } from "react-icons/fa";
 import { CgDanger } from "react-icons/cg";
-import { AuthHeader } from "@/app/components/header/AuthHeader";
 import {
   Button,
-  Container,
   Group,
   Paper,
   PasswordInput,
@@ -14,6 +12,8 @@ import {
   TextInput,
   Title,
   Stack,
+  useComputedColorScheme,
+  Highlight
 } from '@mantine/core';
 import * as crypto from 'node:crypto';
 import { useForm, isEmail, hasLength, matchesField } from '@mantine/form';
@@ -23,7 +23,9 @@ import zxcvbn from "zxcvbn";
 import { getMasterKeyHash, createEncryptedKey } from "@/app/actions/crypto";
 import { useThrottledCallback } from '@tanstack/react-pacer'
 import { PasswordStrength } from "@/app/components/password/PasswordStrength";
-
+import { nprogress } from "@mantine/nprogress";
+import { RegistrationEmail } from "@/app/components/RegistrationEmail";
+import { modals } from "@mantine/modals";
 
 export default function RegistrationForm() {
   const [loading, { open, close }] = useDisclosure(false);
@@ -35,7 +37,8 @@ export default function RegistrationForm() {
   const [success, setSuccess] = React.useState<boolean>(false);
   const [orangeWarning, setOrangeWarning] = React.useState<boolean>(false);
   const [banWarning, setBanWarning] = React.useState<boolean>(false);
-
+  const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
+  const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
   const estimatePassStrength = () => {
     let pass = form.getValues().password;
@@ -77,11 +80,14 @@ export default function RegistrationForm() {
   }
 
   const submit = async (values: { email: string; password: string; confirmPassword: string; }) => {
+    setLoadingBtn(true);
     const breached = await checkBreach(values.password);
     if (breached) {
       form.setErrors({ "password": "The password is breached! Create another one" });
+      setLoadingBtn(false);
       return;
     }
+    nprogress.start();
     const masterKeyHash = await getMasterKeyHash(values.password, values.email);
     const protectedSymmetricKey = await createEncryptedKey(values.password, values.email);
     const toSend = {
@@ -100,9 +106,12 @@ export default function RegistrationForm() {
       });
     if (response.status === 409) {
       form.setErrors({ email: 'Email already exists!' })
+      setLoadingBtn(false);
       return;
     }
     setSuccess(true);
+    nprogress.complete();
+    setLoadingBtn(false);
   }
 
   const submitThrottler = useThrottledCallback(async (values:
@@ -183,87 +192,96 @@ export default function RegistrationForm() {
     }
   }
 
+  const onConfirm = async (values: { email: string; password: string; confirmPassword: string; }) =>
+    modals.openConfirmModal({
+      title: 'Important!',
+      centered: true,
+      children: (
+        <>
+         <Text >
+          Please make sure you store the password securely, either in a password manager or elsewhere.
+          This password is used to <Text component="span" fw={700}>encrypt and decrypt</Text> your data,
+        </Text>
+        <Highlight size="md" color="red" highlight=" if you lose it, you won't be able to recover your data">so if you lose it, you won't be able to recover your data. </Highlight>
+        </>
+       
+      ),
+      labels: { confirm: 'I understand, sign me up!', cancel: "Cancel" },
+      onConfirm: () => { submitThrottler(values)}
+    });
 
   return (
-    <>
-      <AuthHeader button={{ name: "Log in", link: "/login" }} />
+    <Stack justify="center" align="center">
       {!success ? (
-        <Container size={420} my={40}>
-          <Title ta="center" >
-            Welcome to NoOne!
-          </Title>
-          <form onSubmit={form.onSubmit(submitThrottler)}>
-            <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
-              <TextInput
-                label="Email"
-                placeholder="you@mantine.dev"
-                required
-                radius="md"
-                key={form.key('email')}
-                {...form.getInputProps('email')} />
-              <PasswordInput
-                description="This should be a strong password, minimum 16 characters long"
-                label="Password"
-                placeholder="Your password"
-                required mt="md"
-                radius="md"
-                onMouseLeave={() => estimatePassStrength()}
-                key={form.key('password')}
-                {...form.getInputProps('password')} />
-              <PasswordStrength passwordStrength={passStrength} />
-              <PasswordInput
-                label="Repeat the password"
-                placeholder="Your password"
-                required mt="md"
-                radius="md"
-                key={form.key('confirmPassword')}
-                {...form.getInputProps('confirmPassword')} />
+        <Stack maw={520}>
+          <Stack px={{ xs: 0, sm: 0, md: 64, lg: 64, xl: 64 }}
+            py={{ base: 60, xs: 120, sm: 120, md: 120, lg: 120, xl: 120 }}>
+            <Title ta="center" >
+              Welcome to NoOne!
+            </Title>
+            <form onSubmit={form.onSubmit(onConfirm)}>
+              <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
+                <TextInput
+                  label="Email"
+                  placeholder="you@noone.click"
+                  required
+                  radius="md"
+                  key={form.key('email')}
+                  {...form.getInputProps('email')} />
+                <PasswordInput
+                  description={<Text component="span" size="xs" c={computedColorScheme === "dark" ? "#868e96" : "#495057"}>This should be a strong password, minimum 16 characters long</Text>}
+                  label="Password"
+                  placeholder="Your password"
+                  required mt="md"
+                  radius="md"
+                  onMouseLeave={() => estimatePassStrength()}
+                  key={form.key('password')}
+                  {...form.getInputProps('password')} />
+                <PasswordStrength passwordStrength={passStrength} />
+                <PasswordInput
+                  label="Repeat the password"
+                  placeholder="Your password"
+                  required mt="md"
+                  radius="md"
+                  key={form.key('confirmPassword')}
+                  {...form.getInputProps('confirmPassword')} />
 
-              <Group justify="space-between" mt="lg">
+                <Group justify="space-between" mt="lg">
 
-                <Button variant="light"
-                  disabled={(form.getValues().password.length == 0) || tooMuchPwnd}
-                  loading={loading}
-                  onClick={pwndThrottler}
-                >
-                  Check my password in known databreaches
+                  <Button variant="light"
+                    disabled={(form.getValues().password.length == 0) || tooMuchPwnd}
+                    loading={loading}
+                    onClick={pwndThrottler}
+                  >
+                    Check my password in known databreaches
+                  </Button>
+                  {passwordChecked ? (
+                    <Group gap={5}>
+                      {passwordBreachedStatus === "unbreached" ? <FaCheckCircle color={"green"} /> : <CgDanger color="red" />}
+                      <Text
+                        size="sm"
+                        c={passwordBreachedStatus === "unbreached" ? "green" : "red"}>
+                        {passwordBreachedStatus === "unbreached" ? "✨ No breaches!" : "Breached! Please, create another password"}
+                      </Text>
+                    </Group>
+                  )
+                    : null}
+
+                </Group>
+                <Button
+                  loading={loadingBtn}
+                  fullWidth
+                  disabled={tooMuchReq}
+                  mt="xl"
+                  type={'submit'} radius="md">
+                  Sign up
                 </Button>
-                {passwordChecked ? (
-                  <Group gap={5}>
-                    {passwordBreachedStatus === "unbreached" ? <FaCheckCircle color={"green"} /> : <CgDanger color="red" />}
-                    <Text
-                      size="sm"
-                      c={passwordBreachedStatus === "unbreached" ? "green" : "red"}>
-                      {passwordBreachedStatus === "unbreached" ? "No breaches" : "Breached! Consider changing the password"}
-                    </Text>
-                  </Group>
-                )
-                  : null}
-
-              </Group>
-              <Button
-                fullWidth
-                disabled={tooMuchReq}
-                mt="xl"
-                type={'submit'} radius="md">
-                Sign up
-              </Button>
-            </Paper>
-          </form>
-        </Container>
-      ) : (
-
-        <Stack align="center" justify="center" style={{ margin: 20 }}>
-
-          <Group gap={10}>
-            <FaCheckCircle size={32} color={"green"} />
-            <Text size={"xl"}>A link to activate your account has been emailed to the address provided.</Text>
-          </Group>
-
+              </Paper>
+            </form>
+          </Stack>
         </Stack>
+      ) : <RegistrationEmail email={form.values.email} />}
 
-
-      )}
-    </>
+    </Stack>
   )
 }

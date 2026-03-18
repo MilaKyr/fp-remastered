@@ -6,12 +6,9 @@ import {
   Text,
   Select, TextInput,
   Stack, Group,
-  ActionIcon,
-  BackgroundImage, FileButton,
-  Center,
+  Button,
 } from "@mantine/core";
-import Resizer from "react-image-file-resizer";
-import { IconAsterisk, IconAt, IconTrash, IconUpload } from '@tabler/icons-react';
+import { IconMail } from '@tabler/icons-react';
 import { DatePickerInput } from '@mantine/dates';
 import 'react-international-phone/style.css';
 import { PhoneInput } from 'react-international-phone';
@@ -23,28 +20,25 @@ import { createNewProfile, getProfile, updateProfile } from "@/app/(auth)/utils"
 import { FormValues } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { useRouter } from "next/navigation";
+import { UploadAvatar } from "../DropZoneAvatar";
+import { randomUser } from "./random";
+import { faker } from "@faker-js/faker";
 
-
-const DEFAULT_IMG = "/f57784d1-8437-4934-9766-cabdb709df23.jpg";
-const titles = ['Mrs.', 'Mr.', 'Ms.', 'Dr.', 'Madam', 'Prof.'];
-
-
+const titles = ['Mrs.', 'Mr.', 'Ms.', 'Dr.', 'Madam', "Miss", 'Prof.'];
 
 export function ProfileForm(props: {
   id?: string,
   required?: Set<string>,
-  buttons: React.ReactElement,
-  onSelect?: (id: string) => void
+  onSelect?: (id: string) => void,
+  submitLabel: string
 }) {
+  const id = Math.floor(Math.random() * (11 - 1) + 1);
   const router = useRouter();
   const { data: categories, error, isLoading: loadingCategories } = useSWR("/api/config/profile_categories", fetcher);
   const [countries, setCountries] = React.useState<string[]>();
-  const [profileImgShow, setProfileImgShow] = React.useState<string>(DEFAULT_IMG);
-  const [profileImgDefault, setProfileImgDefault] = React.useState<boolean>(true);
-  const [profileImg, setProfileImg] = React.useState<File>();
-  const [defaultImg, seDefaultImg] = React.useState<{ file: File, url: string }>();
   const [isLoading, setLoading] = React.useState(true);
-
+  const [dateofBirth, setDateofBirth] = React.useState<string | null>(null);
+  const [loadingBtn, setLoadingBtn] = React.useState(false);
 
   React.useEffect(() => {
     async function init() {
@@ -59,18 +53,14 @@ export function ProfileForm(props: {
       setCountries(countries_);
     }
 
-    async function initImg() {
-      let blob = await fetch(DEFAULT_IMG).then(r => r.blob());
-      const file = new File([blob], "default_image");
-      setProfileImg(file);
-      seDefaultImg({ file: file, url: DEFAULT_IMG });
-      setLoading(false);
-    }
-
     async function setProfile(id: string) {
       let profile = await getProfile(id);
       let decrypted = await decryptProfile(profile);
+
       if (decrypted) {
+        if (decrypted.date_of_birth?.value) {
+          setDateofBirth(decrypted.date_of_birth?.value);
+        }
         form.initialize({
           category: typeof (decrypted.category) === 'string' ? decrypted.category : '',
           categoryOther: '',
@@ -88,17 +78,8 @@ export function ProfileForm(props: {
           addressNumber: decrypted.address?.value?.street_number || '',
           occupation: decrypted.occupation?.value || '',
           company: decrypted.company?.value || '',
+          photo: decrypted.photo?.value || ''
         });
-        if (decrypted.photo) {
-          const base64Response = await fetch(`data:image/jpeg;base64,${decrypted.photo.value}`);
-          const blob = await base64Response.blob();
-          var file = new File([blob], "photo");
-          setProfileImg(file);
-          setProfileImgShow(URL.createObjectURL(blob));
-          setProfileImgDefault(false);
-        } else {
-          await initImg();
-        }
         setLoading(false);
       } else {
         router.push("/login?callbackUrl=/dashboard");
@@ -108,19 +89,12 @@ export function ProfileForm(props: {
     if (props.id) {
       setProfile(props.id);
     } else {
-      initImg();
+      setLoading(false);
     }
-
   }, [])
 
-  const deleteImage = () => {
-    setProfileImgDefault(true);
-    setProfileImgShow(defaultImg!.url);
-    setProfileImg(defaultImg!.file);
-  }
-
   const form = useForm({
-    mode: "controlled",
+    mode: "uncontrolled",
     onSubmitPreventDefault: 'always',
     initialValues: {
       category: '',
@@ -139,6 +113,7 @@ export function ProfileForm(props: {
       addressNumber: '',
       occupation: '',
       company: '',
+      photo: '',
     },
     clearInputErrorOnChange: true,
     validateInputOnChange: true,
@@ -148,10 +123,10 @@ export function ProfileForm(props: {
       title: (value) => (props.required && props.required.has("title") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
       name: (value) => (props.required && props.required.has("name") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
       gender: (value) => (props.required && props.required.has("gender") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
-
+      photo: (value) => (props.required && props.required.has("photo") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
       username: (value) => (props.required && props.required.has("username") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
       surname: (value) => (props.required && props.required.has("surname") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
-      dateOfBirth: (value) => (props.required && props.required.has("date_of_birth") && (!value || value === null)) ? "Cannot be empty" : dayjs(value) > dayjs().subtract(18, 'year') ? "You cannot be younger than 18, right? RIGHT???" : null,
+      dateOfBirth: (value) => (props.required && props.required.has("date_of_birth") && (!value || value === null)) ? "Cannot be empty" : (dayjs(value) > dayjs().subtract(18, 'year')) ? "You cannot be younger than 18, right? RIGHT???" : null,
       phone: (value) => (props.required && props.required.has("phone") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
       addressCountry: (value) => (props.required && props.required.has("country") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
       addressCity: (value) => (props.required && props.required.has("city") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
@@ -161,198 +136,229 @@ export function ProfileForm(props: {
       company: (value) => (props.required && props.required.has("company") && (!value || value.length == 0 || value === null)) ? "Cannot be empty" : null,
     }
 
-
   });
 
 
-  const acceptFile = (file: File | null) => {
-    if (file) {
-      try {
-        Resizer.imageFileResizer(file, 520, 520, "JPEG", 100, 0,
-          (uri: string | File | Blob | ProgressEvent<FileReader>) => {
-            if (uri instanceof File) {
-              setProfileImg(uri);
-              setProfileImgShow(URL.createObjectURL(uri));
-              setProfileImgDefault(false);
-            }
-          },
-          "file", 54, 54);
-      } catch (err) {
-      }
-    }
-  }
-
-
   const submit = async (values: FormValues) => {
-    if (values.phone.startsWith("+") && values.phone.length <= 4) {
-      values.phone = '';
-    }
-    if (props.id) {
-      const profile = await encryptProfile(values, profileImg);
-      if (profile) {
-        await updateProfile(props.id, profile);
-        if (props.onSelect) {
-          props.onSelect(props.id);
-        }
+    setLoadingBtn(true);
+    try {
+      if (values.phone.startsWith("+") && values.phone.length <= 4) {
+        values.phone = '';
       }
+      if (props.id) {
+        const profile = await encryptProfile(values);
+        if (profile) {
+          const status = await updateProfile(props.id, profile);
+          if (status === "success") {
+            if (props.onSelect) {
+              props.onSelect(props.id);
+            }
+          }
+        }
 
-    } else {
-      const newProfile = await encryptProfile(values, profileImg);
-      if (newProfile) {
-        const id = await createNewProfile(newProfile);
-        if (props.onSelect) {
-          props.onSelect(id);
+      } else {
+        const newProfile = await encryptProfile(values);
+        if (newProfile) {
+          const id = await createNewProfile(newProfile);
+          if (props.onSelect) {
+            props.onSelect(id);
+          }
         }
       }
+    } finally {
+      setLoadingBtn(false);
     }
+
   }
+
+  const updateDate = (value: string | null) => {
+    setDateofBirth(value);
+    if (value !== null) {
+      form.setFieldValue("dateOfBirth", value);
+    }
+
+  }
+
+  const setRandomValues = async () => {
+    setLoading(true);
+    const fields = ["login", "title", "name",
+      "surname", "gender", "picture", "phone",
+      "dob", "location", "occupation", "company"];
+    const user = await randomUser(fields);
+    if (user) {
+      if (fields.includes("occupation")) {
+        user.occupation = faker.person.jobTitle();
+      }
+      if (fields.includes("company")) {
+        user.company = faker.company.name();
+      }
+      form.setValues({
+        "category": "Random",
+        categoryOther: '',
+        "gender": user.gender || '',
+        "username": user.login?.username || '',
+        "email": '',
+        "title": user.name?.title || '',
+        "name": user.name?.first || '',
+        "surname": user.name?.last || '',
+        "dateOfBirth": dayjs(user.dob?.date).format("DD MMM, YYYY"),
+        "phone": '',
+        "addressCountry": user.location?.country || '',
+        "addressCity": user.location?.city || '',
+        "addressStreet": user.location?.street.name || '',
+        "addressNumber": user.location?.street.number || '',
+        "occupation": user.occupation || '',
+        "company": user.company || '',
+        "photo": user.picture?.thumbnail || '',
+      });
+      setDateofBirth(dayjs(user.dob?.date).format("DD MMM, YYYY"));
+      setLoading(false);
+    }
+
+  }
+
 
 
   if (isLoading || loadingCategories) return <LoadingOverlay />
 
   return (
-    <form onSubmit={form.onSubmit(submit)}>
-      <Stack gap={10}>
-        <Select
-          required
-          label="Profile category"
-          placeholder="Pick category"
-          defaultValue="General"
-          data={categories && [...new Set(categories), "My custom category"]}
-          key={form.key('category')}
-          {...form.getInputProps('category')}
-        />
-
-        {form.values.category === 'My custom category' ? (
-          <TextInput
+    <Stack>
+      <Group justify="flex-end">
+        {!props.id && <Button onClick={setRandomValues} variant="outline">Fill with random data</Button>}
+      </Group>
+      <form onSubmit={form.onSubmit(submit)}>
+        <Group justify="flex-end" mt={10} hiddenFrom="sm">
+            <Button loading={loadingBtn} variant="filled" type={"submit"}>{props.submitLabel}</Button>
+          </Group>
+        <Stack gap={10}>
+          <Select
             required
-            label="Your category"
-            key={form.key('categoryOther')}
-            {...form.getInputProps('categoryOther')}
-            placeholder="My custom category"
-          />) : null}
+            label="Profile category"
+            placeholder="Pick category"
+            defaultValue="General"
+            data={categories && [...new Set(categories), "My custom category"]}
+            key={form.key('category')}
+            {...form.getInputProps('category')}
+          />
 
-
-        <Group justify="space-between">
-
-          <Stack>
+          {form.values.category === 'My custom category' ? (
             <TextInput
-              required={props.required && props.required.has("username")}
-              key={form.key('username')}
-              {...form.getInputProps('username')}
-              label="Username" />
+              required
+              maxLength={30}
+              label="Your category"
+              key={form.key('categoryOther')}
+              {...form.getInputProps('categoryOther')}
+              placeholder="My custom category"
+            />) : null}
+
+
+          <Group grow justify="space-between">
+
+            <Stack >
+              <Group grow>
+                <TextInput
+                  maxLength={25}
+                  required={props.required && props.required.has("username")}
+                  key={form.key('username')}
+                  {...form.getInputProps('username')}
+                  label="Username" />
+                <UploadAvatar initial={form.getValues().photo} form={form} />
+              </Group>
+
+
+              <TextInput
+                maxLength={50}
+                required={props.required && props.required.has("email")}
+                leftSection={<IconMail size={16} aria-label="Icon email" />}
+                placeholder="Email"
+                key={form.key('email')}
+                {...form.getInputProps('email')}
+                label="Email" />
+            </Stack>
+
+
+
+          </Group>
+
+         
+
+          <Group grow align="stretch" justify="space-between">
+            <Select
+              required={props.required && props.required.has("title")}
+              w={"47%"}
+              data={titles}
+              key={form.key('title')}
+              {...form.getInputProps('title')}
+              label="Title" />
+
+            <Select
+              required={props.required && props.required.has("gender")}
+              w={"47%"}
+              data={["male", "female", "non-binary"]}
+              key={form.key('gender')}
+              {...form.getInputProps('gender')}
+              label="Gender" />
+
+          </Group>
+
+          <Group grow align="stretch" justify="space-between">
+            <TextInput
+              required={props.required && props.required.has("name")}
+              key={form.key('name')}
+              {...form.getInputProps('name')}
+              label="Name" />
 
             <TextInput
-              required={props.required && props.required.has("email")}
-              leftSection={<IconAt size={16} />}
-              placeholder="Email"
-              key={form.key('email')}
-              {...form.getInputProps('email')}
-              label="Email" />
-          </Stack>
-
-          <Stack>
-
-            <BackgroundImage
-              mih={138} miw={138}
-              radius="lg"
-              src={profileImgShow}
-            >
-              {props.required && props.required.has("photo") && (
-                <Group mt={5} mr={5} justify="flex-end">
-                  <IconAsterisk color="red" size={12} />
-                </Group>
-              )}
-
-              <Center mt={100}>
-                <Group w={'90%'} align="center" justify="space-between">
-                  <FileButton onChange={acceptFile} accept="image/png,image/jpeg">
-                    {(props) => <ActionIcon {...props} size="lg" variant="filled" color="gray"><IconUpload /></ActionIcon>}
-                  </FileButton>
-
-                  {!profileImgDefault ? (
-                    <ActionIcon onClick={deleteImage} size="lg" variant="filled" color="gray"><IconTrash /></ActionIcon>
-
-                  ) : null}
-                </Group>
-              </Center>
-            </BackgroundImage>
-          </Stack>
-
-        </Group>
-
-
-
-        <Group align="stretch" justify="space-between">
-          <Select
-            required={props.required && props.required.has("title")}
-            w={"47%"}
-            data={titles}
-            key={form.key('title')}
-            {...form.getInputProps('title')}
-            label="Title" />
-
-          <Select
-            required={props.required && props.required.has("gender")}
-            w={"47%"}
-            data={["Male", "Female", "Non-binary"]}
-            key={form.key('gender')}
-            {...form.getInputProps('gender')}
-            label="Gender" />
-
-        </Group>
-
-        <Group align="stretch" justify="space-between">
-          <TextInput
-            required={props.required && props.required.has("name")}
-            key={form.key('name')}
-            {...form.getInputProps('name')}
-            label="Name" />
-
-          <TextInput
-            required={props.required && props.required.has("surname")}
-            key={form.key('surname')}
-            {...form.getInputProps('surname')}
-            label="Surname" />
-        </Group>
+              required={props.required && props.required.has("surname")}
+              key={form.key('surname')}
+              {...form.getInputProps('surname')}
+              label="Surname" />
+          </Group>
 
 
 
 
-        {form.values.category === "Professional" && (
-          <TextInput
-            required={props.required && props.required.has("occupation")}
-            key={form.key('occupation')}
-            {...form.getInputProps('occupation')}
-            label="Occupation" />
-        )}
+          {form.values.category === "Professional" && (
+            <TextInput
+              required={props.required && props.required.has("occupation")}
+              key={form.key('occupation')}
+              {...form.getInputProps('occupation')}
+              label="Occupation" />
+          )}
 
-        {form.values.category === "Professional" && (
-          <TextInput
-            required={props.required && props.required.has("company")}
-            key={form.key('company')}
-            {...form.getInputProps('company')}
-            label="Company" />
-        )}
+          {form.values.category === "Professional" && (
+            <TextInput
+              required={props.required && props.required.has("company")}
+              key={form.key('company')}
+              {...form.getInputProps('company')}
+              label="Company" />
+          )}
 
-        <Group align="center" justify="space-between">
           <DatePickerInput
 
             required={props.required && props.required.has("date_of_birth")}
             w={"41%"}
             valueFormat="DD MMM, YYYY"
             clearable
+            minDate={dayjs().subtract(100, 'year').toString()}
+            maxDate={dayjs().subtract(18, 'year').toString()}
             label="Date of birth"
-            key={form.key('dateOfBirth')}
-            {...form.getInputProps('dateOfBirth')}
-            value={(form.values.dateOfBirth && form.values.dateOfBirth.length > 0) ? form.values.dateOfBirth : null}
+            value={dateofBirth}
+            onChange={updateDate}
             placeholder="Pick date"
+            previousLabel="Previous"
+            clearButtonProps={{
+              'aria-label': 'Clear input',
+            }}
           />
 
-          <Stack pt={3} gap={1}>
+
+
+             <Stack pt={3} gap={1}>
             <Text size="sm">Phone number</Text>
 
             <PhoneInput
+              inputProps={{ "aria-label": "phone" }}
               required={props.required && props.required.has("phone")}
               inputStyle={{ backgroundColor: "#2e2e2e", borderColor: '#404040', color: "#c6c6c6" }}
               key={form.key('phone')}
@@ -364,54 +370,52 @@ export function ProfileForm(props: {
 
 
 
-        </Group>
+          <Stack>
+            <Text>Address</Text>
+            <Group align="stretch" justify="space-between">
+              <Select
+                required={props.required && props.required.has("country")}
+                w={"50%"}
+                label="Country"
+                searchable
+                key={form.key('addressCountry')}
+                {...form.getInputProps('addressCountry')}
+                placeholder="Your country"
+                data={countries} />
 
+              <TextInput
+                required={props.required && props.required.has("city")}
+                w={"46%"}
+                key={form.key('addressCity')}
+                {...form.getInputProps('addressCity')}
+                label="City" />
+            </Group>
 
+            <Group align="stretch" justify="space-between">
+              <TextInput
+                required={props.required && props.required.has("street")}
+                w={'71%'}
+                key={form.key('addressStreet')}
+                {...form.getInputProps('addressStreet')}
+                label="Street" />
+              <TextInput
+                required={props.required && props.required.has("street_number")}
+                w={'25%'}
+                key={form.key('addressNumber')}
+                {...form.getInputProps('addressNumber')}
+                label="Number" />
+            </Group>
 
-        <Stack>
-          <Text>Address</Text>
-          <Group align="stretch" justify="space-between">
-            <Select
-              required={props.required && props.required.has("country")}
-              w={"50%"}
-              label="Country"
-              searchable
-              key={form.key('addressCountry')}
-              {...form.getInputProps('addressCountry')}
-              placeholder="Your country"
-              data={countries} />
+          </Stack>
 
-            <TextInput
-              required={props.required && props.required.has("city")}
-              w={"46%"}
-              key={form.key('addressCity')}
-              {...form.getInputProps('addressCity')}
-              label="City" />
-          </Group>
-
-          <Group align="stretch" justify="space-between">
-            <TextInput
-              required={props.required && props.required.has("street")}
-              w={'71%'}
-              key={form.key('addressStreet')}
-              {...form.getInputProps('addressStreet')}
-              label="Street" />
-            <TextInput
-              required={props.required && props.required.has("street_number")}
-              w={'25%'}
-              key={form.key('addressNumber')}
-              {...form.getInputProps('addressNumber')}
-              label="Number" />
+          <Group justify="flex-end" mt={10} visibleFrom="sm">
+            <Button loading={loadingBtn} variant="filled" type={"submit"}>{props.submitLabel}</Button>
           </Group>
 
         </Stack>
 
-
-        {props.buttons}
-
-      </Stack>
-
-    </form>
+      </form>
+    </Stack>
 
   )
 }

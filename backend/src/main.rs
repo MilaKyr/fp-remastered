@@ -1,169 +1,23 @@
-mod crypto;
-mod data_models;
-mod database;
-mod errors;
-mod jwt;
-mod routes;
-mod state;
-
-use crate::routes::sso::auth::{authorize_client, authorize_client_get};
-use crate::routes::token::get_token;
-use crate::routes::user_info::user_info;
-use crate::routes::*;
-use crate::state::AppState;
-use actix_cors::Cors;
-use actix_identity::IdentityMiddleware;
-use actix_session::{storage::RedisSessionStore, SessionMiddleware};
-use actix_web::{cookie::Key, error, web, web::scope, App, HttpResponse, HttpServer};
 use dotenv::dotenv;
+use noone::{get_configuration, AppState};
+use noone::run;
+use actix_session::{storage::RedisSessionStore};
+use actix_web::{cookie::Key};
 use migration::{Migrator, MigratorTrait};
-use sea_orm::{ConnectOptions, Database};
-use std::env;
+use sea_orm::{ConnectOptions, Database, DatabaseConnection};
+use std::net::TcpListener;
 use std::time::Duration;
-use utoipa::OpenApi;
-use utoipa_swagger_ui::SwaggerUi;
-use utoipauto::utoipauto;
+use redis::Client;
 
-fn init(cfg: &mut web::ServiceConfig) {
-    cfg.service(
-        scope("/.well-known")
-            .wrap(
-                Cors::default()
-                    .allow_any_method()
-                    .allow_any_header()
-                    .allow_any_origin()
-                    .supports_credentials(),
-            )
-            .service(jwks)
-            .service(get_oidc_config)
-            .service(get_oauth_config),
-    )
-    .service(
-        scope("/oauth")
-            .service(authorize_client)
-            .service(authorize_client_get)
-            .service(get_token)
-            .service(revoke_token)
-            .service(introspect)
-            .service(redirect)
-            .service(redirect_canceled)
-            .service(redirect_to_rp)
-            .service(
-                web::resource("/userinfo")
-                    .wrap(
-                        Cors::default()
-                            .allow_any_method()
-                            .allow_any_header()
-                            .allow_any_origin()
-                            .supports_credentials(),
-                    )
-                    .route(web::get().to(user_info)),
-            ),
-    )
-    .service(
-        scope("/api")
-            .service(
-                scope("/consents")
-                    .service(get_consents_for)
-                    .service(delete_all_consents_for),
-            )
-            .service(
-                scope("/consent")
-                    .service(create_consent)
-                    .service(get_consent)
-                    .service(revoke_consent)
-                    .service(change_expiration)
-                    .service(update_shared_claims)
-                    .service(delete_shared_claims),
-            )
-            .service(login)
-            .service(register)
-            .service(logout)
-            .service(dashboard)
-            .service(
-                scope("/config")
-                    .service(profile_categories)
-                    .service(available_scopes),
-            )
-            .service(
-                scope("/user")
-                    .service(user_detail)
-                    .service(update_credentials)
-                    .service(partial_update_user)
-                    .service(delete_user)
-                    .service(
-                        scope("/settings")
-                            .service(set_session)
-                            .service(get_session)
-                            .service(set_login)
-                            .service(get_login),
-                    )
-                    .service(
-                        scope("/otp")
-                            .service(generate_otp)
-                            .service(verify_opt)
-                            .service(disable_otp)
-                            .service(validate_otp)
-                            .service(enabled_otp)
-                            .service(validate_security_code),
-                    ),
-            )
-            .service(
-                scope("/profile")
-                    .service(profile_detail)
-                    .service(update_profile)
-                    .service(delete_profile)
-                    .service(create_profile),
-            )
-            .service(who_am_i)
-            .service(
-                scope("/profiles")
-                    .service(delete_profiles)
-                    .service(profiles_for),
-            )
-            .service(
-                scope("/client")
-                    .service(get_client_info)
-                    .service(get_client_basic),
-            ),
-    );
-}
-
-#[actix_web::main]
-async fn main() -> std::io::Result<()> {
-    dotenv().ok();
-
-    #[utoipauto]
-    #[derive(OpenApi)]
-    #[openapi(
-        tags(
-            (name = "oidc", description = "OIDC management endpoints.")
-        )
-    )]
-
-    pub struct ApiDoc;
-    let openapi = ApiDoc::openapi();
-    let seaorm_connection_path = format!(
-        "{}://{}:{}@{}:{}/{}",
-        env::var("DB_NAME").expect("Failed to find DB_NAME in .env"),
-        env::var("DB_USER").expect("Failed to find DB user in .env"),
-        env::var("DB_PASSWORD").expect("Failed to find DB_PASSWORD in .env"),
-        env::var("DB_HOST").expect("Failed to find DB_HOST in .env"),
-        env::var("DB_PORT").expect("Failed to find DB_PORT in .env"),
-        env::var("DB_DATABASE_NAME").expect("Failed to find DB_DATABASE_NAME in .env"),
-    );
-    let mut opt = ConnectOptions::new(seaorm_connection_path);
+async fn setup_sql_db(db_url: String) -> std::io::Result<DatabaseConnection> {
+    let mut opt = ConnectOptions::new(db_url);
     opt.max_connections(100)
         .min_connections(5)
         .connect_timeout(Duration::from_secs(8))
         .acquire_timeout(Duration::from_secs(8))
         .idle_timeout(Duration::from_secs(8))
         .max_lifetime(Duration::from_secs(8))
-        .sqlx_logging(true) // disable SQLx logging
-        .sqlx_logging_level(log::LevelFilter::Info); // set default Postgres schema
-
-    let secret_key = Key::generate();
-
+        .sqlx_logging(false);
     let db = Database::connect(opt)
         .await
         .expect("Failed to login to Postgres");
@@ -171,35 +25,26 @@ async fn main() -> std::io::Result<()> {
         .sync(&db)
         .await
         .expect("Failed to generate schema");
-
-    let redis_connection_path = format!(
-        "redis://{}:{}",
-        env::var("REDIS_HOST").expect("Failed to find REDIS_HOST in .env"),
-        env::var("REDIS_PORT").expect("Failed to find REDIS_PORT in .env")
-    );
-    let client =
-        redis::Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
-
-    let state = AppState::new(db.clone(), client);
-    // state.generate_and_save_jwks().await.expect("Failed to save jwks");
-    let api_host = env::var("API_HOST").expect("Failed to find API_HOST in .env");
-    let api_port = env::var("API_PORT")
-        .expect("Failed to find API_PORT in .env")
-        .parse::<u16>()
-        .expect("API_PORT should be u16");
-    let keep_alive_sec = env::var("KEEP_ALIVE_SEC")
-        .expect("Failed to find KEEP_ALIVE_SEC in .env")
-        .parse::<u64>()
-        .expect("KEEP_ALIVE_SEC should be u64");
-
-    println!("Listening on http://{}:{}", api_host, api_port);
     Migrator::up(&db, None)
         .await
         .expect("Failed to run migration");
+    Ok(db)
+}
 
+#[actix_web::main]
+async fn main() -> std::io::Result<()> {
+    dotenv().ok();
+
+    let configuration = get_configuration().expect("Failed to read configuration");
+    let db = setup_sql_db(configuration.sql_database.db_url()).await?;
+    let redis_connection_path = configuration.redis.db_url();
+    let client = Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
+    let state = AppState::new(db.clone(), configuration.clone(), client,true);
+    state.generate_and_save_jwks().await.expect("Failed to save jwks");
     let redis_store = RedisSessionStore::new(&redis_connection_path)
         .await
         .unwrap();
+
     let shadow_state = state.clone();
     actix_rt::spawn(async move {
         let mut interval = actix_rt::time::interval(Duration::from_secs(2 * 86400));
@@ -213,37 +58,14 @@ async fn main() -> std::io::Result<()> {
         }
     });
 
-    HttpServer::new(move || {
-        let json_config = web::JsonConfig::default()
-            .limit(6_000_000)
-            .error_handler(|err, _req| {
-                // create custom error response
-                error::InternalError::from_response(err, HttpResponse::Conflict().finish()).into()
-            });
-
-        App::new()
-            .app_data(web::Data::new(state.clone()))
-            .app_data(web::PayloadConfig::new(1000000 * 250))
-            .app_data(json_config)
-            .configure(init)
-            .wrap(IdentityMiddleware::default())
-            .wrap(SessionMiddleware::new(
-                redis_store.clone(),
-                secret_key.clone(),
-            ))
-            .service(
-                SwaggerUi::new("/swagger-ui/{_:.*}").url("/api-docs/openapi.json", openapi.clone()),
-            )
-            .wrap(
-                Cors::default()
-                    .allow_any_method()
-                    .allow_any_header()
-                    .allow_any_origin()
-                    .supports_credentials(),
-            )
-    })
-    .keep_alive(Duration::from_secs(keep_alive_sec))
-    .bind((api_host, api_port))?
-    .run()
-    .await
+    let address = format!("{}:{}", configuration.application.host, configuration.application.port);
+    let tcp = TcpListener::bind(address).expect("Failed to bind address");
+    let server = run(redis_store,
+                     Key::generate(),
+                     configuration.application.keep_alive,
+                     tcp,
+                     state)
+        .expect("Failed to start server");
+    println!("Ready to accept connection!");
+    server.await
 }

@@ -6,19 +6,27 @@ mod utils;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::TokenType;
 use crate::errors::{ApiError, TokenError};
-use crate::routes::sso::utils::{
-    client, get_appropriate_response, get_appropriate_response_frontend, FrontendRedirect,
-};
+use crate::routes::sso::utils::{client, get_appropriate_response, redirect_to};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
-use actix_web::web::{Data, Form, Json, Query, Redirect};
-use actix_web::{get, post, HttpResponse, Responder, Result};
+use actix_web::web::{Data, Form, Json, Query};
+use actix_web::{get, post, HttpRequest, HttpResponse, Responder, Result};
 use actix_web_httpauth::extractors::basic::BasicAuth;
-use std::borrow::Cow;
 use std::collections::HashMap;
-use std::{env, fs};
+use std::{fs};
+use actix_web::body::EitherBody;
 
+
+#[utoipa::path(
+    description="Gets OIDC protocol specifications",
+    summary="OIDC metadata",
+    tag="Configuration",
+    context_path = "/.well-known",
+    responses(
+        (status = 200, description = "Open ID Connect configurations", content_type="application/json")
+    )
+)]
 #[get("/openid-configuration")]
 pub async fn get_oidc_config() -> HttpResponse {
     let file =
@@ -28,6 +36,15 @@ pub async fn get_oidc_config() -> HttpResponse {
     HttpResponse::Ok().json(json)
 }
 
+#[utoipa::path(
+    description="Gets OAuth 2.0 protocol specifications",
+    summary="OAuth 2.0 metadata",
+    tag="Configuration",
+    context_path = "/.well-known",
+    responses(
+        (status = 200, description = "OAuth 2.0 configurations", content_type="application/json")
+    )
+)]
 #[get("/oauth-authorization-server")]
 pub async fn get_oauth_config() -> HttpResponse {
     let file = fs::File::open("sso_settings/oauth_config_metadata.json")
@@ -37,16 +54,7 @@ pub async fn get_oauth_config() -> HttpResponse {
     HttpResponse::Ok().json(json)
 }
 
-#[utoipa::path(
-    post,
-    path = "revoke/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=TokenInfoRequest,
-    responses(
-        (status = 200, description = "Revokes tokens")
-    )
-)]
+
 #[post("/revoke")]
 pub async fn revoke_token(
     payload: Form<HashMap<String, String>>,
@@ -54,8 +62,8 @@ pub async fn revoke_token(
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
     let payload = payload.into_inner();
-    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = client(&payload, &data, auth, &iss).await?;
+    let backend_url = data.config.sso.backend_url.clone();
+    let client_id = client(&payload, &data, auth, &backend_url).await?;
     let token = payload.get("token").ok_or(TokenError::InvalidRequest)?;
     if let Some(val) = payload.get("token_token") {
         let token_type: TokenType =
@@ -64,22 +72,12 @@ pub async fn revoke_token(
             return Err(TokenError::UnsupportedTokenType);
         }
     }
-    data.delete_token(&client, token)
+    data.delete_token(&client_id, token)
         .await
         .map_err(|_| TokenError::ServerError)?;
     Ok(HttpResponse::Ok().finish())
 }
 
-#[utoipa::path(
-    post,
-    path = "introspect/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=TokenInfoRequest,
-    responses(
-        (status = 200, description = "Revokes tokens")
-    )
-)]
 #[post("/introspect")]
 pub async fn introspect(
     payload: Form<HashMap<String, String>>,
@@ -87,23 +85,25 @@ pub async fn introspect(
     auth: Option<BasicAuth>,
 ) -> Result<impl Responder, TokenError> {
     let payload = payload.into_inner();
-    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = client(&payload, &data, auth, &iss).await?;
+    let client_id = client(&payload, &data, auth, &data.config.sso.backend_url).await?;
     let token = payload.get("token").ok_or(TokenError::InvalidRequest)?;
     let token_type = match payload.get("token_type") {
         Some(val) => serde_json::from_str::<TokenType>(val).ok(),
         None => None,
     };
     let response = data
-        .introspect_token(&client, token, &token_type, iss)
+        .introspect_token(&client_id, token, &token_type, data.config.sso.iss.clone())
         .await
         .map_err(|_| TokenError::ServerError)?;
     Ok(Json(response))
 }
 
-#[utoipa::path(get, path="/api/.well-known/jwks",
+#[utoipa::path(get, path="/.well-known/jwks",
+    description="Gets JSON Web Token Keys for verifying the signature in ID token",
+    summary="JWKS for signed ID token",
+    tag="Configuration",
     responses(
-        (status = 200, description = "JSON Web Token Keys")
+        (status = 200, description = "JSON Web Token Keys", content_type="application/json")
     )
 )]
 #[get("/jwks")]
@@ -114,41 +114,40 @@ pub async fn jwks(data: Data<AppState>) -> Result<impl Responder, ApiError> {
 
 #[get("/redirect")]
 pub async fn redirect(
+    request: HttpRequest,
     query: Query<AuthGetRequest>,
     state: Data<AppState>,
     user: Option<Identity>,
-) -> std::result::Result<impl Responder, ApiError> {
+) -> std::result::Result<HttpResponse<EitherBody<()>>, ApiError> {
     let user_id = verify_user(&user, &state).await?;
-    let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let q = query.into_inner();
     if state
         .authorised_client(&q.client_id, &q.redirect_uri)
         .await?
     {
-        state.save_auth_request(&q).await?;
         if let Some(consent_id) = state.get_consent_if_exists(&user_id, &q.client_id).await {
+            state.save_auth_request(&q).await?;
             let code = state.get_auth_code(consent_id).await?;
-            let url_params = vec![("code", &*code), ("state", &*q.state), ("iss", &*iss)];
-            return Ok(get_appropriate_response_frontend(
-                q.response_mode,
+            let url_params = vec![("code", &*code), ("state", &*q.state), ("iss", &*state.config.sso.iss)];
+            return Ok(get_appropriate_response(
+                &request,
+                q.response_mode.and_then(|v| Some(v.to_string())),
                 &q.redirect_uri,
                 &url_params,
             ));
         }
     }
-    Ok(Json(FrontendRedirect::new(
-        "http://127.0.0.1:3000/notFound".to_string(),
-    )))
+    Ok(redirect_to(&request, &format!("{}/notFound", state.config.sso.frontend_url)))
 }
 
 #[get("/redirect/cancel")]
 pub async fn redirect_canceled(
-    query: Query<AuthGetRequest>,
+    request: HttpRequest,
+    query: Form<AuthGetRequest>,
     state: Data<AppState>,
     user: Option<Identity>,
-) -> std::result::Result<impl Responder, ApiError> {
+) -> std::result::Result<HttpResponse<EitherBody<()>>, ApiError> {
     let _ = verify_user(&user, &state).await?;
-    let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let q = query.into_inner();
     if state
         .authorised_client(&q.client_id, &q.redirect_uri)
@@ -157,27 +156,26 @@ pub async fn redirect_canceled(
         let url_params = vec![
             ("error", "access_denied"),
             ("state", &*q.state),
-            ("iss", &*iss),
+            ("iss", &*state.config.sso.iss),
         ];
-        return Ok(get_appropriate_response_frontend(
-            q.response_mode,
+        return Ok(get_appropriate_response(
+            &request,
+            q.response_mode.and_then(|v| Some(v.to_string())),
             &q.redirect_uri,
             &url_params,
         ));
     }
-    Ok(Json(FrontendRedirect::new(
-        "http://127.0.0.1:3000/notFound".to_string(),
-    )))
+    Ok(redirect_to(&request, &format!("{}/notFound", state.config.sso.frontend_url)))
 }
 
 #[get("/redirect/default")]
 pub async fn redirect_to_rp(
+    request: HttpRequest,
     query: Query<AuthGetRequest>,
     state: Data<AppState>,
     user: Option<Identity>,
-) -> std::result::Result<Redirect, ApiError> {
+) -> std::result::Result<HttpResponse<EitherBody<()>>, ApiError> {
     let user_id = verify_user(&user, &state).await?;
-    let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
     let q = query.into_inner();
     if state
         .authorised_client(&q.client_id, &q.redirect_uri)
@@ -186,15 +184,14 @@ pub async fn redirect_to_rp(
         state.save_auth_request(&q).await?;
         if let Some(consent_id) = state.get_consent_if_exists(&user_id, &q.client_id).await {
             let code = state.get_auth_code(consent_id).await?;
-            let url_params = vec![("code", &*code), ("state", &*q.state), ("iss", &*iss)];
+            let url_params = vec![("code", &*code), ("state", &*q.state), ("iss", &*state.config.sso.iss)];
             return Ok(get_appropriate_response(
+                &request,
                 q.response_mode.and_then(|p| Some(p.to_string())),
                 &q.redirect_uri,
                 &url_params,
             ));
         }
     }
-    let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
-    let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-    Ok(Redirect::to(not_found_url).see_other())
+    Ok(redirect_to(&request, &format!("{}/notFound", state.config.sso.frontend_url)))
 }

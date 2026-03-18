@@ -1,14 +1,13 @@
-use super::utils::client;
-use crate::data_models::{GrantType, ScopeType};
+use super::utils::{client, duplicated_params, token_client};
+use crate::data_models::{GrantType, ScopeType, TokenRequest, TokenResponse};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
 use actix_web::http::header::{CacheControl, CacheDirective, PRAGMA};
-use actix_web::web::{Data, Json};
+use actix_web::web::{Data, Form};
 use actix_web::{post, HttpResponse};
 use actix_web_httpauth::extractors::basic::BasicAuth;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::env;
 use std::str::FromStr;
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -35,18 +34,34 @@ fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, To
     Ok(result)
 }
 
-async fn handle_token_req(
-    payload: &HashMap<String, String>,
-    data: &Data<AppState>,
+#[utoipa::path(
+    description="Token endpoint to exchange authorisation code for access, refresh, and (if requested) ID token",
+    summary="Token endpoint",
+    tag="Single-Sign On",
+    context_path = "/oauth",
+    request_body(content=TokenRequest, content_type = "application/x-www-form-urlencoded"),
+    responses(
+        (status = 200, description = "Requested tokens", body=TokenResponse)
+    )
+)]
+#[post("/token")]
+pub async fn get_token(
+    payload: Form<Vec<(String, String)>>,
+    data: Data<AppState>,
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
-    let iss = env::var("ISS_NAME").map_err(|_| TokenError::ServerError)?;
-    let client = client(payload, data, auth, &iss).await?;
-    let grant_type = payload
+    let payload = payload.into_inner();
+    if duplicated_params(&payload) {
+        return Err(TokenError::InvalidRequest);
+    }
+    let queries: HashMap<String, String> =  payload.into_iter().collect();
+    let backend_url = data.config.sso.backend_url.clone();
+    let grant_type = queries
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest)?;
     let response = match GrantType::from_str(grant_type)? {
         GrantType::AuthorizationCode => {
+            let client = token_client(&queries, &data, auth, &backend_url).await?;
             data.validate_redirect_uri_from_auth(&client)
                 .await
                 .map_err(|err| match err {
@@ -54,14 +69,15 @@ async fn handle_token_req(
                         TokenError::InvalidRequest
                     }
                     _ => TokenError::ServerError,
-                })?;
-            let code_verifier = payload
+                }
+                )?;
+            let code_verifier = queries
                 .get("code_verifier")
                 .ok_or(TokenError::InvalidRequest)?;
             data.validate_pkce(&client, code_verifier)
                 .await
                 .map_err(|_| TokenError::InvalidRequest)?;
-            let code = payload.get("code").ok_or(TokenError::InvalidRequest)?;
+            let code = queries.get("code").ok_or(TokenError::InvalidRequest)?;
             let consent_id = data
                 .validate_code(&client.id, code)
                 .await
@@ -70,49 +86,32 @@ async fn handle_token_req(
                 .get_tokens(&client, &consent_id)
                 .await
                 .map_err(|_| TokenError::ServerError)?;
-            data.delete_after_token(&client, code.to_string())
+            data.delete_after_token(&consent_id, &client, code.to_string())
                 .await
                 .map_err(|_| TokenError::ServerError)?;
             let _ = data.save_access(&consent_id).await;
             response
         }
         GrantType::RefreshToken => {
-            let token = payload
+            let client_id = client(&queries, &data, auth, &backend_url).await?;
+            let token = queries
                 .get("refresh_token")
                 .ok_or(TokenError::InvalidGrant)?;
-            let consent_id = data.validate_token(&client, &token).await?;
+            let consent_id = data.validate_token(&client_id, &token).await?;
             let consent_key = data
                 .get_consent_key(&consent_id)
                 .await
                 .map_err(|_| TokenError::ServerError)?;
-            let scopes = get_scope(payload)?;
-            let _ = data.save_access(&consent_id).await;
-            data.renew_tokens(consent_id, &scopes, consent_key)
+            let scopes = get_scope(&queries)?;
+            let response = data.renew_tokens(consent_id, &scopes, consent_key)
                 .await
-                .map_err(|_| TokenError::ServerError)?
+                .map_err(|_| TokenError::ServerError)?;
+            let _ = data.save_access(&consent_id).await;
+            response
         }
     };
     Ok(HttpResponse::Ok()
         .append_header(CacheControl(vec![CacheDirective::NoStore]))
         .append_header((PRAGMA, "no_store"))
         .json(response))
-}
-
-#[utoipa::path(
-    post,
-    path = "token/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=TokenRequest,
-    responses(
-        (status = 200, description = "Requested tokens", body=TokenResponse)
-    )
-)]
-#[post("/token")]
-pub async fn get_token(
-    payload: Json<HashMap<String, String>>,
-    data: Data<AppState>,
-    auth: Option<BasicAuth>,
-) -> Result<HttpResponse, TokenError> {
-    handle_token_req(&payload.into_inner(), &data, auth).await
 }

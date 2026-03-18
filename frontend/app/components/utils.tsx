@@ -1,4 +1,6 @@
+import { UseFormReturnType } from "@mantine/form";
 import { DashboardUser } from "./dashboard/types";
+import Resizer from "react-image-file-resizer";
 
 export function getAvatarName(user: DashboardUser): string {
   if (user.username) {
@@ -31,3 +33,11 @@ export function getUserName(user: DashboardUser): string {
   }
   return user.email;
 }
+
+export function base64Image(image: string): string {
+  if (image.startsWith("http") || image.startsWith("data:image")) {
+    return image;
+  }
+  return `data:image/png;base64,${image}`;
+}
+

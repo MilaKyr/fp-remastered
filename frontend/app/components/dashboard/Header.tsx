@@ -1,32 +1,27 @@
+import { AppShell, Burger, Group } from "@mantine/core";
+import { NooneLogo, NooneLogoMini } from "../Logo";
+import { ThemeColorIcon } from "../buttons/ThemeColorIcon";
 import Link from "next/link";
-import { Image, ActionIcon, AppShell, useMantineColorScheme, Group, Container } from "@mantine/core";
-import { IconSun, IconMoon } from "@tabler/icons-react";
 
-const Header = () => {
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
-
+const Header = (props: {opened: boolean, toggle: () => void}) => {
   return (
     <AppShell.Header
-      style={{ backgroundColor: '#191919', paddingLeft: 10 }}>
-      <Container size="lg">
-        <Group justify="space-between">
-          <Link href={`/`} >
-            <Image
-              height={75}
-              w="auto"
-              fit="contain"
-              src='/logoHorisontal-1.png' />
-          </Link>
-          <ActionIcon
-            onClick={() => setColorScheme(colorScheme === 'dark' ? 'light' : 'dark')}
-            variant="default"
-            size="xl"
-            aria-label="Toggle color scheme"
-          >
-            {colorScheme === 'light' ? <IconSun stroke={1.5} /> : <IconMoon stroke={1.5} />}
-          </ActionIcon>
-        </Group>
-      </Container>
+      px={{xs: 10, sm: 30, md: 128, lg: 128, xl: 128}}
+      style={{ backgroundColor: '#191919' }}>
+      <Group align="center" justify="space-between" role="banner" visibleFrom="sm">
+        <Link aria-label="Go to main page" href={"/"} >
+          <NooneLogo aria-label="Noone.click logo"  />
+        </Link>
+        <ThemeColorIcon />
+      </Group>
+
+       <Group px={10} pt={10} align="center" justify="space-between" role="banner" hiddenFrom="sm">
+        <Burger color="white" opened={props.opened} onClick={props.toggle} aria-label="Toggle navigation" />
+        <Link aria-label="Go to main page" href={"/"} >
+          <NooneLogoMini aria-label="Noone.click logo mini" size={68} />
+        </Link>
+        <ThemeColorIcon />
+      </Group>
 
     </AppShell.Header>
   )

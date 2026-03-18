@@ -1,7 +1,12 @@
 'use client'
 
+import { Text } from '@mantine/core';
 import { NotFound } from '@/app/components/NotFound';
 
 export default function NotFoundPage() {
-  return ( <NotFound /> )
+  return (
+    <>
+          <Text>HAHAHA</Text>
+    <NotFound />
+    </>  )
 }

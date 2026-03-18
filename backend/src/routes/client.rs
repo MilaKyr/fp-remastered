@@ -7,33 +7,21 @@ use actix_identity::Identity;
 use actix_web::web::{Data, Json, Path};
 use actix_web::{get, post, Responder};
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Default)]
 pub struct ScopeToCheck {
     pub scopes: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
+#[derive(Serialize, Deserialize, Debug, Default)]
 pub struct ScopeResponse {
     pub scopes: ConsentScope,
     pub rp: RelyingPartyEncrypted,
 }
 
-#[utoipa::path(
-    post,
-    path = "client/{client_id}",
-    tag="Client",
-    context_path = "api/",
-    params(("client_id" = Uuid, Query,),
-            ("user_id" = Uuid, Cookie,)),
-    responses(
-        (status = 200, description = "Get client info", body = ScopeResponse)
-    )
-)]
-#[post("/{client_id}")]
-pub async fn get_client_info(
+#[post("/scopes/{client_id}")]
+pub async fn check_client_scopes(
     client_id: Path<Uuid>,
     payload: Json<ScopeToCheck>,
     state: Data<AppState>,
@@ -53,16 +41,6 @@ pub async fn get_client_info(
     Ok(Json(response))
 }
 
-#[utoipa::path(
-    get,
-    path = "client/{client_id}",
-    tag="Client",
-    context_path = "api/",
-    params(("consent_id" = Uuid, Query,)),
-    responses(
-        (status = 200, description = "Basic client information", body = RelyingPartyUserBrief)
-    )
-)]
 #[get("/{client_id}")]
 pub async fn get_client_basic(
     client_id: Path<Uuid>,
@@ -75,3 +53,5 @@ pub async fn get_client_basic(
         .map_err(|_| ApiError::BadClientData)?;
     Ok(Json(rp))
 }
+
+

@@ -1,13 +1,16 @@
 import React from "react"
-import { Button, Stack, Title, Text, Group, PinInput, Image, CopyButton, ActionIcon, Tooltip, FocusTrap, ScrollArea, Alert } from "@mantine/core";
+import { Button, Stack, Text, Group, PinInput, Image, Alert, useComputedColorScheme } from "@mantine/core";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { BluredModal } from "@/app/components/BluredModal";
 import { useDisclosure } from "@mantine/hooks";
-import { disableOtp, enabledOtp, generateOtp, verifyOtp } from "@/app/(auth)/utils";
+import { disableOtp, enabledOtp, generateOtp, validateOtp, verifyOtp } from "@/app/(auth)/utils";
 import { notifications } from "@mantine/notifications";
 import { nprogress } from "@mantine/nprogress";
-import { IconCheck, IconCircleNumber1Filled, IconCircleNumber2Filled, IconCircleNumber3Filled, IconCopy, IconInfoTriangle } from "@tabler/icons-react";
+import { IconCircleNumber1Filled, IconCircleNumber2Filled, IconCircleNumber3Filled, IconInfoTriangle } from "@tabler/icons-react";
 import QRCode from 'qrcode';
+import { modals } from "@mantine/modals";
+import { CopyButton } from "../buttons/CopyButton";
+import { MfaPinInput } from "../forms/fields/PinInputs";
 
 const CodesModal = (props: {
     opened: boolean,
@@ -19,10 +22,11 @@ const CodesModal = (props: {
         const link = document.createElement("a");
         const file = new Blob([props.codes.join("\n")], { type: "text/plain" });
         link.href = URL.createObjectURL(file);
-        link.download = `recovery-codes-noone.txt`;
+        link.download = `recovery-codes-nooneclick.txt`;
         document.body.appendChild(link);
         link.click();
     }
+
 
     return (
         <BluredModal
@@ -30,8 +34,8 @@ const CodesModal = (props: {
             opened={props.opened}
             onClose={props.onClose}
             children={
-                <ScrollArea>
-                    <Alert my={18} radius="md" variant="light" color="red" title="Important" icon={<IconInfoTriangle />}>
+                    <>
+                    <Alert my={18} radius="md" variant="light" color="red" title="Important" icon={<IconInfoTriangle aria-label="information icon"/>}>
                         Please, save the recovery codes you see below. This is the only time you will be able to do that. <br />
                         <strong>Those codes are single-use only.</strong>
                     </Alert>
@@ -41,16 +45,10 @@ const CodesModal = (props: {
                         ))}
                     </Stack>
                     <Group justify="space-between" py={12}>
-                        <CopyButton value={props.codes.join("\n")}>
-                            {({ copied, copy }) => (
-                                <Button variant="outline" color={copied ? 'teal' : 'blue'} onClick={copy}>
-                                    {copied ? 'Copied' : 'Copy codes'}
-                                </Button>
-                            )}
-                        </CopyButton>
+                        <CopyButton value={props.codes.join("\n")}/>
                         <Button onClick={downloadFile} > Download .txt</Button>
                     </Group>
-                </ScrollArea>
+                </>
             }
         />
     )
@@ -67,6 +65,8 @@ const QRCodeModal = (props: {
     const [isLoadind, setLoading] = React.useState(true);
     const [secret, setSecret] = React.useState('');
     const [showCodes, { open: openCodes, close: closeCodes }] = useDisclosure();
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057"
 
     async function generateQRcode(url: string) {
         const qrDataURL = await QRCode.toDataURL(url, {
@@ -131,21 +131,22 @@ const QRCodeModal = (props: {
                         <Stack py={12} gap={24}>
                             <Stack gap={3}>
                                 <Group gap={4}>
-                                    <IconCircleNumber1Filled /><Text>Install authenticator app on your smartphone</Text>
+                                    <IconCircleNumber1Filled aria-label="Step 1 icon"/><Text>Install authenticator app on your smartphone</Text>
                                 </Group>
                                 <Stack pl={27}>
-                                    <Text size="sm" c="dimmed">This can be Google Authenticator or Authy.</Text>
+                                    <Text size="sm" c={dimmed}>This can be Google Authenticator or Authy.</Text>
                                 </Stack>
 
                             </Stack>
 
                             <Stack gap={3}>
                                 <Group gap={4}>
-                                    <IconCircleNumber2Filled /><Text>Scan the QR code</Text>
+                                    <IconCircleNumber2Filled aria-label="Step 2"/><Text>Scan the QR code</Text>
                                 </Group>
                                 <Group justify="space-between">
                                     <Stack justify="flex-start" align="flex-start" p={12}>
                                         <Image
+                                            alt="QR code"
                                             h={250}
                                             w="auto"
                                             fit="contain"
@@ -154,18 +155,14 @@ const QRCodeModal = (props: {
                                         />
                                         <Stack gap={6} style={{ borderRadius: 5, padding: 10, backgroundColor: "#ced4da1e" }}>
                                             <Text>Can't scan QR code?</Text>
-                                            <Text c="dimmed" size="sm">Enter this secret instead:</Text>
-                                            <Group gap={2}>
-                                                <Text size="sm">{secret}</Text>
-                                                <CopyButton value={secret} timeout={2000}>
-                                                    {({ copied, copy }) => (
-                                                        <Tooltip label={copied ? 'Copied' : 'Copy'} withArrow position="right">
-                                                            <ActionIcon color={copied ? 'teal' : 'gray'} variant="subtle" onClick={copy}>
-                                                                {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                                                            </ActionIcon>
-                                                        </Tooltip>
-                                                    )}
-                                                </CopyButton>
+                                            <Text c={computedColorScheme === "dark" ? "#adb5bd" : "#495057"} size="sm">Enter this secret instead:</Text>
+                                            <Stack hiddenFrom="sm">
+                                                <CopyButton value={secret}/>
+                                                <Text style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}} size="sm">{secret}</Text>
+                                            </Stack>
+                                            <Group gap={2} visibleFrom="sm">
+                                                <Text  size="sm">{secret}</Text>
+                                                <CopyButton value={secret}/>
                                             </Group>
 
                                         </Stack>
@@ -174,17 +171,14 @@ const QRCodeModal = (props: {
 
 
                             </Stack>
-
                             <Stack gap={3}>
                                 <Group gap={4}>
-                                    <IconCircleNumber3Filled /><Text>Enter verification code</Text>
+                                    <IconCircleNumber3Filled aria-label="Step 3"/><Text>Enter verification code</Text>
                                 </Group>
                                 <Stack pl={27}>
-                                    <Text size="sm" c="dimmed">Enter the 6-digit code you see in your authenticator app.</Text>
+                                    <Text size="sm" c={dimmed}>Enter the 6-digit code you see in your authenticator app.</Text>
                                 </Stack>
-                                <FocusTrap active={true}>
-                                    <PinInput onChange={setCode} pl={27} pt={12} length={6} />
-                                </FocusTrap>
+                                    <MfaPinInput length={6} onChange={setCode} pl={27} pt={12}/>
                             </Stack>
 
                         </Stack>
@@ -203,6 +197,8 @@ export const TwoFactorAuthenticationTab = () => {
     const [enabled, setEnabled] = React.useState(false);
     const [isLoading, setLoading] = React.useState(true);
     const [showSetup, { open, close }] = useDisclosure();
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    let code = React.useRef("");
 
     async function init() {
         const enabled = await enabledOtp();
@@ -215,56 +211,72 @@ export const TwoFactorAuthenticationTab = () => {
     }, []);
 
 
+    const open2FaModal = () =>
+        modals.openConfirmModal({
+            title: 'Confirm with Two-Factor Authentication',
+            centered: true,
+            children: (
+                <Stack justify="center" align="center">
+                    <Text>
+                        Enter the 6-digit code generated by your authenticator app.
+                    </Text>
+                    <Stack gap={24} py={12}>
+                        <PinInput autoFocus={true} onChange={(value) => code.current = value} type={"number"} length={6} />
+                    </Stack>
+                </Stack>
+            ),
+            labels: { confirm: 'Confirm', cancel: "Cancel" },
+            confirmProps: { color: 'red' },
+            onConfirm: async () => {
+                try {
+                    let status = await validateOtp(code.current);
+                    if (status === "success") {
+                        await disableOtp();
+                        notifications.show({
+                            color: 'green',
+                            title: 'Two-Factor authentication (2FA) is disabled!',
+                            message: 'You wont be asked for code next time you log in',
+                        });
+                        setEnabled(false);
+                    } else {
+                        notifications.show({
+                            color: 'red',
+                            title: 'Oh no!',
+                            message: 'The code verification failed. Try again',
+                        });
+                    }
 
-    async function disable2FA() {
-        nprogress.start();
-        try {
-            await disableOtp();
-            notifications.show({
-                color: 'green',
-                title: 'Two-Factor authentication (2FA) is disabled!',
-                message: 'You wont be asked for code next time you log in',
-            });
-            setEnabled(false);
-        } catch (error) {
-            notifications.show({
-                color: 'red',
-                title: 'Oops!',
-                message: 'Something went wrong. Try again in a few minutes...',
-            });
-        } finally {
-            nprogress.complete();
-            await init();
-        }
-    }
+                } catch (err) {
+                    notifications.show({
+                        color: 'red',
+                        title: 'Oops!',
+                        message: 'Something went wrong! Try again in a few minutes...',
+                    });
+                } finally {
+                    nprogress.complete();
+                    await init();
+                }
+
+            },
+        });
+
 
     if (isLoading) return <LoadingOverlay />
     return (
         <>
-
             <QRCodeModal setBtn={() => setEnabled(true)} opened={showSetup} onClose={close} />
             <Stack justify="center" align="flex-start" py={24}>
-                {enabled ? (
-
-                    <>
-                        <Text>Two-Factor Authentication is enabled. You can disable it at any time. </Text>
-                    </>
-                ) : (
-                    <>
-                        <Title>Mobile App Authentication (2FA)</Title>
-                        <Text>Secure your account with two-factor authentication</Text>
-                    </>
-                )}
-
+                <Text>{enabled ? "Two-Factor Authentication is enabled. You can disable it at any time." : "Secure your account with two-factor authentication."}</Text>
                 <Button onClick={() => {
                     if (enabled) {
-                        disable2FA();
+                        open2FaModal()
                     } else {
                         open();
                     }
                 }}
-                    color={enabled ? "red" : "blue"}
-                >{enabled ? "Disable 2FA" : "Enable"}</Button>
+                    color={enabled ? computedColorScheme === "light" ? "#c92a2a" : "red" : "blue"}
+                    autoContrast
+                >{enabled ? "Disable" : "Enable"}</Button>
             </Stack>
         </>
     )

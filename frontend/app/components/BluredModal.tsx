@@ -7,11 +7,12 @@ export const BluredModal = (props: {
     title: string,
 }) => {
     return (
-        <Modal opened={props.opened} onClose={props.onClose} title={props.title}
+        <Modal size="lg" opened={props.opened} onClose={props.onClose} title={props.title}
             overlayProps={{
                 backgroundOpacity: 0.55,
                 blur: 3,
-            }}>
+            }}
+            closeButtonProps={{ 'aria-label': 'Close modal' }}>
             {props.children}
 
         </Modal>

@@ -44,13 +44,13 @@ impl FromStr for GrantType {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Default, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, Default, ToSchema, PartialEq, Eq)]
 pub enum AuthTokenType {
     #[default]
     Bearer,
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema, Eq, PartialEq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Hash)]
 pub enum TokenType {
     Access,
     Refresh,
@@ -97,7 +97,7 @@ impl From<&IssuedTokenType> for TokenType {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, ToSchema, PartialEq, Eq)]
 pub struct TokenResponse {
     access_token: String,
     token_type: AuthTokenType,
@@ -130,7 +130,7 @@ impl TokenResponse {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum IntrospectResponse {
     Active(ActiveIntrospectResponse),
@@ -143,7 +143,7 @@ impl IntrospectResponse {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct ActiveIntrospectResponse {
     pub active: bool,
     pub client_id: Uuid,
@@ -157,7 +157,7 @@ pub struct ActiveIntrospectResponse {
     pub scope: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, ToSchema)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct InactiveIntrospectResponse {
     active: bool,
 }
@@ -194,5 +194,139 @@ impl IdToken {
         };
         res.scopes = SsoClaims::new_with_scope(scopes);
         Ok(res)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::data_models::{ClaimName, ScopeType};
+    use super::*;
+
+    #[test]
+    fn test_id_token() {
+        env::set_var("ID_TOKEN_EXPIRATION_SEC", "15");
+        env::set_var("ISS_NAME", "ISS_NAME");
+        let now_odt = time::OffsetDateTime::now_utc();
+        let expiration_time = now_odt
+            .checked_add(15.seconds())
+            .unwrap();
+        let id_token = IdToken {
+            iss: "ISS_NAME".to_string(),
+            aud: "".to_string(),
+            sub: "".to_string(),
+            exp: now_odt.unix_timestamp(),
+            iat: expiration_time.unix_timestamp(),
+            nonce: None,
+            auth_time: 0,
+            scopes: Default::default(),
+            at_hash: None,
+        };
+        let result = IdToken::new_with_scope(&vec![]);
+        assert!(result.is_ok());
+        let unwrapped = result.unwrap();
+        assert_eq!(unwrapped.iss, id_token.iss);
+        assert_eq!(unwrapped.aud, id_token.aud);
+        assert_eq!(unwrapped.sub, id_token.sub);
+        assert!(unwrapped.nonce.is_none());
+        assert_eq!(unwrapped.auth_time, id_token.auth_time);
+        assert_eq!(unwrapped.scopes, id_token.scopes);
+        assert_eq!(unwrapped.at_hash, id_token.at_hash);
+    }
+
+    #[test]
+    fn test_inactive() {
+        let expected = IntrospectResponse::Inactive(InactiveIntrospectResponse {
+            active: false,
+        });
+        assert_eq!(IntrospectResponse::inactive(), expected);
+    }
+
+    #[test]
+    fn test_token_response() {
+        let expected = TokenResponse {
+            access_token: "access".to_string(),
+            token_type: Default::default(),
+            expires_in: std::time::Duration::from_secs(3600),
+            refresh_token: "refresh".to_string(),
+            id_token: Some("id_token".to_string()),
+            scope: "email name surname".to_string(),
+            key: "key".to_string(),
+        };
+        let result = TokenResponse::new(
+            "access".to_string(), "refresh".to_string(),
+            vec![AcceptedScope {
+                scope_type_id: 0,
+                scope_type: ScopeType::Profile(ClaimName::Email),
+                value: "email".to_string(),
+                original_value: "original_email".to_string(),
+            },
+                 AcceptedScope {
+                     scope_type_id: 0,
+                     scope_type: ScopeType::Profile(ClaimName::Name),
+                     value: "name".to_string(),
+                     original_value: "original_name".to_string(),
+                 }],
+            vec![AcceptedScope {
+                scope_type_id: 0,
+                scope_type: ScopeType::Profile(ClaimName::Surname),
+                value: "surname".to_string(),
+                original_value: "original_surname".to_string(),
+            }],
+            Some("id_token".to_string()), "key".to_string()
+        );
+        assert_eq!(expected.token_type, result.token_type);
+        assert_eq!(expected.access_token, result.access_token);
+        assert_eq!(expected.refresh_token, result.refresh_token);
+        assert_eq!(expected.id_token, result.id_token);
+        assert_eq!(expected.key, result.key);
+        assert_eq!(expected.expires_in, result.expires_in);
+        assert!(expected.scope.contains("email"));
+        assert!(expected.scope.contains("name"));
+        assert!(expected.scope.contains("surname"));
+    }
+
+    #[test]
+    fn test_access_token_type_conversion() {
+        let token_type = TokenType::from(IssuedTokenType::Access);
+        assert_eq!(token_type, TokenType::Access);
+        let token_type = TokenType::from(&IssuedTokenType::Access);
+        assert_eq!(token_type, TokenType::Access);
+    }
+
+    #[test]
+    fn test_refresh_token_type_conversion() {
+        let token_type = TokenType::from(IssuedTokenType::Refresh);
+        assert_eq!(token_type, TokenType::Refresh);
+        let token_type = TokenType::from(&IssuedTokenType::Refresh);
+        assert_eq!(token_type, TokenType::Refresh);
+    }
+
+    #[test]
+    fn test_id_token_type_conversion() {
+        let token_type = TokenType::from(IssuedTokenType::ID);
+        assert_eq!(token_type, TokenType::ID);
+        let token_type = TokenType::from(&IssuedTokenType::ID);
+        assert_eq!(token_type, TokenType::ID);
+    }
+
+    #[test]
+    fn test_token_type_to_str() {
+        assert_eq!(TokenType::ID.to_string(), "id".to_string());
+        assert_eq!(TokenType::Refresh.to_string(), "refresh".to_string());
+        assert_eq!(TokenType::Access.to_string(), "access".to_string());
+    }
+
+    #[test]
+    fn test_grant_type_from_str() {
+        assert_eq!(GrantType::from_str("refresh_token").unwrap(), GrantType::RefreshToken);
+        assert_eq!(GrantType::from_str("authorization_code").unwrap(), GrantType::AuthorizationCode);
+        assert!(GrantType::from_str("id_token").is_err());
+    }
+
+    #[test]
+    fn test_issued_token_to_token_type() {
+        assert_eq!(TokenType::from(IssuedTokenType::Access), TokenType::Access);
+        assert_eq!(TokenType::from(IssuedTokenType::Refresh), TokenType::Refresh);
+        assert_eq!(TokenType::from(IssuedTokenType::ID), TokenType::ID);
     }
 }

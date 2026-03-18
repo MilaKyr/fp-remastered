@@ -3,16 +3,17 @@ use crate::data_models::{KeyType, ScopeType};
 use crate::errors::{DatabaseError, JwtError};
 use jwk_kit::jwk::Jwks;
 use redis::aio::MultiplexedConnection;
-use redis::{AsyncCommands, ExistenceCheck, HashFieldExpirationOptions, SetExpiry, SetOptions};
+use redis::{AsyncCommands, ExistenceCheck, SetExpiry, SetOptions};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use uuid::Uuid;
 
-const JWKS_EXPIRATION_SEC: u64 = 2 * 86400;
+const JWKS_EXPIRATION_SEC: u64 = 86400;
 const JWKS_KEY: &'static str = "jwks";
 const OLD_JWKS_KEY: &'static str = "old_jwks";
 const JWK_KID_KEY: &'static str = "jwk_kid";
-const USED_AUTH_CODES: &'static str = "used_auth_codes";
+
+const USED_CRED: &'static str = "used_credentials";
 
 #[derive(Debug, Clone)]
 pub struct SSODb {
@@ -30,6 +31,19 @@ impl SSODb {
             .await
             .map_err(|err| DatabaseError::RedisError(err))
     }
+
+    pub async fn save_temporary_registration(&self, token: &String, registration: String) -> Result<(), DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        conn.set::<_, _, ()>(token.clone(), registration).await?;
+        Ok(())
+    }
+
+    pub async fn get_temporary_registered(&self, token: &String) -> Result<String, DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let registration: Option<String> = conn.get_del(token.clone()).await?;
+        registration.ok_or(DatabaseError::NotFound("No one registered".to_string()))
+    }
+
 
     pub async fn get_jwks(&self) -> Result<Jwks, DatabaseError> {
         let mut conn = self.new_connection().await?;
@@ -49,13 +63,16 @@ impl SSODb {
             conn.hset::<&str, &str, &str, ()>(&JWK_KID_KEY, &key_type.to_string(), kid)
                 .await?;
         }
-        let old_keys: String = conn
+        let value: Option<String> = conn
             .getset(JWKS_KEY, jwks_json)
             .await
             .map_err(|err| DatabaseError::RedisError(err))?;
-        conn.set_ex(&OLD_JWKS_KEY, old_keys, JWKS_EXPIRATION_SEC)
-            .await
-            .map_err(|err| DatabaseError::RedisError(err))
+        if let Some(keys) = value {
+                conn.set_ex::<_, _, ()>(&OLD_JWKS_KEY, keys, JWKS_EXPIRATION_SEC)
+                    .await
+                    .map_err(|err| DatabaseError::RedisError(err))?;
+        }
+        Ok(())
     }
 
     pub async fn get_jwks_kids(&self) -> Result<HashMap<KeyType, String>, DatabaseError> {
@@ -153,26 +170,27 @@ impl SSODb {
             .map_err(|err| DatabaseError::RedisError(err))
     }
 
-    pub async fn save_used_codes(
+    pub async fn save_used_credentials(
         &self,
-        client_id: &Uuid,
-        auth_code: &String,
+        consent_id: &Uuid,
+        data: &String,
     ) -> Result<(), DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let options = HashFieldExpirationOptions::default();
-        options.set_expiration(SetExpiry::EX(60 * 60 * 24 * 60)); // 60 days
-        conn.hset_ex(
-            USED_AUTH_CODES,
-            &options,
-            &[(auth_code.to_string(), client_id.to_string())],
+        let key = format!("{}:{}", USED_CRED, data.to_string());
+        let options = SetOptions::default().with_expiration(SetExpiry::EX(60 * 60 * 15));
+        conn.set_options(
+            key,
+            consent_id.to_string(),
+            options,
         )
-        .await
-        .map_err(|err| DatabaseError::RedisError(err))
+            .await
+            .map_err(|err| DatabaseError::RedisError(err))
     }
 
-    pub async fn used_auth_code(&self, auth_code: &String) -> Result<bool, DatabaseError> {
+    pub async fn used_credentials(&self, data: &String) -> Result<Option<String>, DatabaseError> {
         let mut conn = self.new_connection().await?;
-        conn.hexists(USED_AUTH_CODES, &auth_code)
+        let key = format!("{}:{}",USED_CRED, data.to_string());
+        conn.get(key)
             .await
             .map_err(|err| DatabaseError::RedisError(err))
     }
@@ -189,5 +207,20 @@ impl SSODb {
             );
         }
         Ok(to_return)
+    }
+
+    pub async fn save_login_code(&self, email: &String, code: &String) -> Result<(), DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let opts = SetOptions::default()
+            .with_expiration(SetExpiry::EX(300)); // 5 min
+        conn.set_options(email.to_string(), code.to_string(), opts)
+            .await
+            .map_err(|err| DatabaseError::RedisError(err))
+    }
+
+    pub async fn get_login_code(&self, email: &String) -> Result<String, DatabaseError> {
+        let mut conn = self.new_connection().await?;
+        let code: Option<String> = conn.get(email.to_string()).await.map_err(|err| DatabaseError::RedisError(err))?;
+        code.ok_or_else(|| DatabaseError::NotFound(email.to_string()))
     }
 }

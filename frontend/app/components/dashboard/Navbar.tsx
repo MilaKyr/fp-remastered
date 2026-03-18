@@ -11,36 +11,42 @@ import {
 import { useHover } from '@mantine/hooks';
 import { useRouter, usePathname } from 'next/navigation';
 import { IconType } from "react-icons/lib";
+import { OnboardingTour } from '@gfazioli/mantine-onboarding-tour';
 
 interface Props {
   user: DashboardUser,
-  onLogout: () => void
+  onLogout: () => void,
+  started: boolean,
+  toggleBurger: () => void
 }
 
-const NestedLink = (
-  props: {
-    selected: string,
-    link: { label: string; link: string }
-    onClick: () => void
-  }) => {
+const NestedLink = (props: {
+  selected: string,
+  link: { label: string; link: string }
+  onboardingStep: string,
+  onClick: () => void
+}) => {
   const { hovered, ref } = useHover();
 
   const bckgColor = props.selected === props.link.label.toLocaleLowerCase() ? '#05040456' : hovered ? '#07040128' : 'transparent';
   return (
-    <UnstyledButton
-      style={{ borderRadius: 5, alignItems: 'center', backgroundColor: bckgColor, paddingLeft: 34 }}
-      ref={ref}
-      h={35}
-      w={'100%'}
-      key={props.link.label}
-      onClick={props.onClick}
-    >
-      {props.link.label}
-    </UnstyledButton>
+    <OnboardingTour.Target id={props.onboardingStep}>
+      <UnstyledButton
+        style={{ borderRadius: 5, alignItems: 'center', backgroundColor: bckgColor, paddingLeft: 34 }}
+        ref={ref}
+        h={35}
+        w={'100%'}
+        key={props.link.label}
+        onClick={props.onClick}
+      >
+        {props.link.label}
+      </UnstyledButton>
+    </OnboardingTour.Target>
   )
 }
 
 const NavbarButton = (props: {
+  onboardingId: string,
   buttonName: string,
   selected: string,
   Icon: IconType,
@@ -48,13 +54,13 @@ const NavbarButton = (props: {
   setSelected: (name: string) => void,
   link: string,
   hasLinks: boolean,
-  links: { label: string; link: string, selected: number }[]
+  toggleBurger: () => void,
+  links: { label: string; link: string, selected: number, onboardingStep: string }[]
 },) => {
   const pathname = usePathname();
-  const [isNested, _] = React.useState<boolean>(pathname.split("/").length >= 3);
+  const [isNested, _] = React.useState<boolean>(pathname?.split("/").length >= 3);
   const router = useRouter();
   const { hovered, ref } = useHover();
-  const { colorScheme } = useMantineColorScheme();
   const Icon = props.Icon;
   const [opened, setOpened] = React.useState(false);
   const bckgColor = props.hasLinks ? 'transparent' : props.selected === props.buttonName.toLocaleLowerCase() ? '#07040156' : hovered ? '#07040128' : 'transparent';
@@ -62,11 +68,13 @@ const NavbarButton = (props: {
 
   const items = (props.hasLinks ? props.links : []).map((link) => (
     <NestedLink
+      onboardingStep={link.onboardingStep}
       key={link.label}
       selected={props.selected}
       link={link} onClick={() => {
         props.setSelected(link.label.toLocaleLowerCase());
         router.push(link.link);
+        props.toggleBurger();
       }} />
   ));
 
@@ -76,50 +84,65 @@ const NavbarButton = (props: {
     } else {
       props.setSelected(props.buttonName.toLocaleLowerCase());
       router.push(props.link);
+      props.toggleBurger();
     }
   }
 
   return (
     <>
-      <UnstyledButton
-        ref={ref}
-        onClick={onClick}
-        h={35}
-        w={'100%'}
-        style={{ borderRadius: 5, backgroundColor: bckgColor }}>
-        <Group justify="space-between" gap={0} pl={12}>
-          <Box style={{ display: 'flex', alignItems: 'center' }}>
-            <Icon size={18} />
-            <Box ml="md">{props.buttonName}</Box>
-          </Box>
-          {props.hasLinks && (
-            <IconChevronRight
-              size={16}
-              className={'transition: transform 200ms ease'}
-              stroke={1.5}
-              style={{ transform: opened ? 'rotate(-90deg)' : 'none' }}
-            />
-          )}
-        </Group>
-      </UnstyledButton>
+      <OnboardingTour.Target id={props.onboardingId}>
+        <UnstyledButton
+          ref={ref}
+          onClick={onClick}
+          h={35}
+          w={'100%'}
+          style={{ borderRadius: 5, backgroundColor: bckgColor }}>
+          <Group justify="space-between" gap={0} pl={12}>
+            <Box style={{ display: 'flex', alignItems: 'center' }}>
+              <Icon size={18} aria-label={props.buttonName}/>
+              <Box ml="md">{props.buttonName}</Box>
+            </Box>
+            {props.hasLinks && (
+              <IconChevronRight
+                aria-label='Chevron'
+                size={16}
+                className={'transition: transform 200ms ease'}
+                stroke={1.5}
+                style={{ transform: opened ? 'rotate(-90deg)' : 'none' }}
+              />
+            )}
+          </Group>
+        </UnstyledButton>
+      </OnboardingTour.Target>
       {props.hasLinks && (
         <Collapse in={(isNested || opened)}>
           {items}
         </Collapse>
       )}
+
     </>
   )
 }
 
 const Navbar = (props: Props) => {
   const pathname = usePathname();
-  const [selected, setSelected] = React.useState(pathname.split("/").at(-1) || 'profiles');
+  const [selected, setSelected] = React.useState(pathname?.split("/").at(-1) || 'profiles');
 
 
   return (
     <AppShell.Navbar>
-      <AppShell.Section grow component={ScrollArea} style={{ paddingTop: 30, paddingLeft: 10, paddingRight: 10 }}>
+      <AppShell.Section>
+        <Divider />
+        <UserButton
+          onLogout={props.onLogout}
+          user={props.user} />
+      </AppShell.Section>
+      <Divider />
+      <AppShell.Section
+        grow component={ScrollArea} style={{ overflow: props.started ? 'initial' : 'hidden', paddingTop: 30, paddingLeft: 10, paddingRight: 10 }}>
         <NavbarButton
+          toggleBurger={props.toggleBurger}
+          onboardingId={'step-1'}
           selected={selected}
           setSelected={setSelected}
           hasLinks={false}
@@ -131,6 +154,8 @@ const Navbar = (props: Props) => {
         />
 
         <NavbarButton
+          toggleBurger={props.toggleBurger}
+          onboardingId={'step-3'}
           selected={selected}
           setSelected={setSelected}
           hovered
@@ -142,15 +167,16 @@ const Navbar = (props: Props) => {
         />
 
         <NavbarButton
+          toggleBurger={props.toggleBurger}
+          onboardingId={'step-4'}
           hovered
           selected={selected}
           setSelected={setSelected}
           link={'/dashboard/settings'}
           hasLinks={true}
           links={[
-            { label: 'My account', link: '/dashboard/settings/account', selected: 4 },
-            { label: 'Security', link: '/dashboard/settings/security', selected: 5 },
-            // {label: 'Single-Sign On', link: '/dashboard/settings/sso', selected: 6},
+            { label: 'Account', link: '/dashboard/settings/account', selected: 4, onboardingStep: 'step-5' },
+            { label: 'Security', link: '/dashboard/settings/security', selected: 5, onboardingStep: 'step-6' },
           ]}
           buttonName='Settings'
           Icon={IconSettings}
@@ -159,12 +185,7 @@ const Navbar = (props: Props) => {
       </AppShell.Section>
 
 
-      <AppShell.Section>
-        <Divider />
-        <UserButton
-          onLogout={props.onLogout}
-          user={props.user} />
-      </AppShell.Section>
+
     </AppShell.Navbar>
   )
 }

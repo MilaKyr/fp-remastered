@@ -1,28 +1,59 @@
+import { Group, Button, Burger } from "@mantine/core"
+import { Header } from "./Header"
+import Link from "next/link"
+import { usePathname } from "next/navigation";
+import { NooneLogo, NooneLogoMini } from "../Logo";
+import { useDisclosure } from "@mantine/hooks";
+import { ThemeColorIcon } from "../buttons/ThemeColorIcon";
 
-import Link from 'next/link';
-import { Button, Group, Image, } from '@mantine/core';
+export const AuthHeader = () => {
+    const [opened, { toggle }] = useDisclosure();
+    const path = usePathname();
 
-interface authHeaderOption {
-  button: {
-    name: string;
-    link: string,
-  }
+    const otherHref = path.includes("/business") ? (path.endsWith("login") ?
+        "/business/register" : "/business/login") : path.endsWith("login") ? "/register" : "/login";
+    return (
+        <Header >
+            <Group px={20} my={10} justify="space-between" hiddenFrom="sm">
+                <Link href="/" >
+                    <NooneLogoMini hiddenFrom='sm' size={56} aria-label="Noon.click logo" />
+                </Link>
+                <Group>
+                    <ThemeColorIcon />
+                    <Button
+                        variant="outline"
+                        component={Link}
+                        href={otherHref}>
+                        {path.endsWith("login") ? "Sign up" : "Log in"}
+                    </Button>
+                </Group>
+
+
+            </Group>
+
+            <Group px={128} align="center" justify="space-between" visibleFrom="sm">
+                <Burger
+                    opened={opened}
+                    onClick={toggle}
+                    hiddenFrom="sm"
+                    size="sm"
+                />
+                <Link href="/" >
+                    <NooneLogo aria-label="Noon.click logo"/>
+                </Link>
+                <Group>
+                    <ThemeColorIcon />
+                    <Button
+                        variant="outline"
+                        size="md"
+                        component={Link}
+                        href={otherHref}>
+                        {path.endsWith("login") ? "Sign up" : "Log in"}
+                    </Button>
+
+                </Group>
+
+            </Group>
+        </Header>
+    )
 }
-
-export const AuthHeader = (props: authHeaderOption) => (
-  <Group
-    h={150}
-    justify="space-around"
-    px="md"
-    style={{ backgroundColor: '#191919' }}
-  >
-    <Link href="/" >
-      <Image
-        w="auto"
-        fit="contain"
-        src='/logoHorisontal-1.png' />
-    </Link>
-    <Button variant="filled" size="lg" component={Link} href={props.button.link}>{props.button.name}</Button>
-  </Group>
-
-);

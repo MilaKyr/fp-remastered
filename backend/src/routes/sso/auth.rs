@@ -1,21 +1,22 @@
-use crate::data_models::is_validate_scope;
-use crate::data_models::requsts::{AuthGetRequest, PromptType, ResponseType};
+use crate::data_models::is_valid_scope;
+use crate::data_models::requsts::{AuthGetRequest, DisplayType, PromptType, ResponseMode, ResponseType};
 use crate::errors::{ApiError, SSOError};
-use crate::routes::sso::utils::{construct_url, get_appropriate_response};
+use crate::routes::sso::utils::{construct_url, duplicated_params, get_appropriate_response, redirect_to};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
-use actix_web::web::{Data, Form, Query, Redirect};
-use actix_web::{get, post};
+use actix_web::web::{Data, Form, Query};
+use actix_web::{get, post, HttpRequest, HttpResponse};
 use base64::engine::general_purpose;
 use base64::Engine;
-use std::borrow::Cow;
 use std::collections::HashMap;
-use std::env;
 use std::str::FromStr;
+use actix_web::body::EitherBody;
 use time::PrimitiveDateTime;
 use url::Url;
 use uuid::Uuid;
+use crate::data_models::pkce::PKCEMethod;
+use crate::data_models::swagger::AuthoriseForm;
 
 fn decode_from_urlencoded(input: &String) -> String {
     match general_purpose::STANDARD.decode(input) {
@@ -40,10 +41,56 @@ fn extract_client(auth_query: &HashMap<String, String>) -> Option<AuthClientCred
     })
 }
 
+fn shannon_entropy(s: &String) -> f32 {
+    let n = s.len() as f32;
+    if n == 0.0 {
+        return 0.0;
+    }
+    let mut hm = HashMap::new();
+    for c in s.chars() {
+        hm.entry(c).and_modify(|v| *v += 1).or_insert(1);
+    }
+    if hm.len() == 1 {
+        return 0.0;
+    }
+    let mut entropy = 0.0;
+    for cnt in hm.values() {
+        let prob = *cnt as f32 / n;
+        entropy -= prob * prob.log2();
+    }
+    entropy
+}
+
+fn max_shannon_entropy(n: f32) -> f32 {
+    let prob = 1.0 / n;
+    prob * prob.log2() * n * -1.0
+}
+
+fn entropy_average_up(value: &String) -> bool {
+    let max_entropy = max_shannon_entropy(value.len() as f32);
+    let current_entropy = shannon_entropy(value);
+    current_entropy >= max_entropy / 2.0
+}
+
 fn get_state(auth_query: &HashMap<String, String>) -> Option<String> {
     let state = auth_query.get(&"state".to_string())?;
-    // TODO check for entropy
+    if state.is_empty() || state == &"state".to_string() || state.len() < 4 || !entropy_average_up(state)
+    {
+        return None;
+    }
     Some(state.clone())
+}
+
+fn check_nonce(auth_query: &HashMap<String, String>) -> Option<String> {
+    let scopes = auth_query.get(&"scope".to_string())?;
+    if scopes.contains("openid") {
+        let nonce = auth_query.get(&"nonce".to_string())?;
+        if nonce.is_empty() || nonce == &"nonce".to_string() || nonce.len() < 4 || !entropy_average_up(nonce) {
+            return None;
+        }
+        return Some(nonce.clone())
+    }
+    Some("nonce not required".to_string())
 }
 
 fn get_prompts(auth_query: &HashMap<String, String>) -> Result<Vec<PromptType>, SSOError> {
@@ -71,16 +118,17 @@ fn get_prompts(auth_query: &HashMap<String, String>) -> Result<Vec<PromptType>, 
 fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOError> {
     for (key, value) in auth_query.iter() {
         match key.as_str() {
-            "scope" => {
-                if !is_validate_scope(value) {
+            "id_scope" => {
+                if !is_valid_scope(value) {
                     return Err(SSOError::InvalidScope);
                 }
             }
-            "response_type" => {
-                if let Err(_) = ResponseType::from_str(value) {
-                    return Err(SSOError::UnsupportedResponseType);
+            "scope" => {
+                if !is_valid_scope(value) {
+                    return Err(SSOError::InvalidScope);
                 }
             }
+            "response_type" => { let _ = ResponseType::from_str(value)?; },
             "code_challenge_method" => {
                 if value != &"S256".to_string() {
                     return Err(SSOError::InvalidRequest);
@@ -90,35 +138,36 @@ fn valid_query_params(auth_query: &HashMap<String, String>) -> Result<(), SSOErr
             _ => {}
         }
     }
+    if let None = auth_query.get("code_challenge") {
+        return Err(SSOError::InvalidRequest)
+    };
+    if let None = auth_query.get("response_type") {
+        return Err(SSOError::InvalidRequest)
+    };
     Ok(())
 }
 
+
+
 async fn handle_auth_request(
+    request: &HttpRequest,
     auth_query: &HashMap<String, String>,
     data: &Data<AppState>,
     user: Option<Identity>,
-) -> Result<Redirect, ApiError> {
-    let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
-    let frontend_url = env::var("FRONTEND_URL").map_err(|_| ApiError::InternalError)?;
+) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
+    let iss = data.config.sso.iss.clone();
     let client = match extract_client(&auth_query) {
         Some(client) => client,
-        None => {
-            let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-            return Ok(Redirect::to(not_found_url).see_other());
-        }
+        None => return Ok(redirect_to(request, &format!("{}/notFound", data.config.sso.frontend_url))),
     };
     match data
         .authorised_client(&client.id, &client.redirect_url.to_string())
         .await
     {
-        Err(_) => {
-            let url = Cow::Owned(format!("{frontend_url}/Error"));
-            return Ok(Redirect::to(url).see_other());
-        }
+        Err(_) => return Ok(redirect_to(request, &format!("{}/Error", data.config.sso.frontend_url))),
         Ok(exists) => {
             if !exists {
-                let not_found_url = Cow::Owned(format!("{frontend_url}/notFound"));
-                return Ok(Redirect::to(not_found_url).see_other());
+                return Ok(redirect_to(request, &format!("{}/notFound", data.config.sso.frontend_url)));
             }
         }
     }
@@ -126,16 +175,26 @@ async fn handle_auth_request(
         Some(state) => state,
         None => {
             return Ok(get_appropriate_response(
+                request,
                 auth_query.get("response_mode").cloned(),
                 &client.redirect_url.to_string(),
                 &[("error", "invalid_request"), ("iss", &*iss)],
             ));
         }
     };
+    if let None = check_nonce(&auth_query) {
+        return Ok(get_appropriate_response(
+            request,
+            auth_query.get("response_mode").cloned(),
+            &client.redirect_url.to_string(),
+            &[("error", "invalid_request"), ("iss", &*iss), ("state", &*state)],
+        ));
+    }
     let mut prompt = match get_prompts(&auth_query) {
         Ok(prompts) => prompts,
         Err(_) => {
             return Ok(get_appropriate_response(
+                request,
                 auth_query.get("response_mode").cloned(),
                 &client.redirect_url.to_string(),
                 &[
@@ -170,6 +229,7 @@ async fn handle_auth_request(
                     && prompt.contains(&PromptType::None)
                 {
                     return Ok(get_appropriate_response(
+                        request,
                         auth_query.get("response_mode").cloned(),
                         &client.redirect_url.to_string(),
                         &[
@@ -196,6 +256,7 @@ async fn handle_auth_request(
                             ("iss", &*iss),
                         ];
                         Ok(get_appropriate_response(
+                            request,
                             auth_query.get("response_mode").cloned(),
                             &auth_req.redirect_uri,
                             &url_params,
@@ -206,37 +267,40 @@ async fn handle_auth_request(
                         // user is logged in and consent exists, but RP asks for login & consent
                         query.insert("login_required".to_string(), "true".to_string());
                         let frontend_url = Url::parse_with_params(
-                            &format!("{frontend_url}/auth/oauth/authorise?"),
+                            &format!("{}/auth/oauth/authorise?", data.config.sso.frontend_url),
                             query,
                         )
-                        .map_err(|_| ApiError::InternalError)?;
-                        Ok(Redirect::to(frontend_url.to_string()).see_other())
+                            .map_err(|_| ApiError::InternalError)?;
+                        Ok(redirect_to(request, &frontend_url.to_string()))
                     } else if prompt.contains(&PromptType::Consent) {
                         // user is logged in and consent exists, but RP asks for consent
                         let frontend_url = Url::parse_with_params(
-                            &format!("{frontend_url}/auth/oauth/authorise?"),
+                            &format!("{}/auth/oauth/authorise?", data.config.sso.frontend_url),
                             query,
                         )
-                        .map_err(|_| ApiError::InternalError)?;
-                        Ok(Redirect::to(frontend_url.to_string()).see_other())
+                            .map_err(|_| ApiError::InternalError)?;
+                        Ok(redirect_to(request, &frontend_url.to_string()))
                     } else {
                         // user is logged in, consent exists, but RP asks for login
                         let url = construct_url(
                             &format!(
-                                "{frontend_url}/login?callbackUrl={iss}/oauth/redirect/default"
+                                "{}/login?callbackUrl={}/oauth/redirect/default",
+                                data.config.sso.frontend_url,
+                                data.config.sso.backend_url
                             ),
                             &auth_query
                                 .into_iter()
                                 .map(|(k, v)| (k.as_str(), v.as_str()))
                                 .collect::<Vec<(&str, &str)>>(),
                         );
-                        Ok(Redirect::to(url).see_other())
+                        Ok(redirect_to(request, &url))
                     }
                 } else {
-                    // user is logged in, but not consent exists
+                    // user is logged in, but consent wasn't given
                     if prompt.contains(&PromptType::None) {
                         // user has no consent, but RP asks not to ask for it
                         return Ok(get_appropriate_response(
+                            request,
                             auth_query.get("response_mode").cloned(),
                             &client.redirect_url.to_string(),
                             &[
@@ -249,11 +313,11 @@ async fn handle_auth_request(
                         query.insert("login_required".to_string(), "true".to_string());
                     }
                     let frontend_url = Url::parse_with_params(
-                        &format!("{frontend_url}/auth/oauth/authorise?"),
+                        &format!("{}/auth/oauth/authorise?", data.config.sso.frontend_url),
                         query,
                     )
-                    .map_err(|_| ApiError::InternalError)?;
-                    Ok(Redirect::to(frontend_url.to_string()).see_other())
+                        .map_err(|_| ApiError::InternalError)?;
+                    Ok(redirect_to(request, &frontend_url.to_string()))
                 }
             } else {
                 if prompt.contains(&PromptType::None) {
@@ -263,6 +327,7 @@ async fn handle_auth_request(
                         ("iss", &*iss),
                     ];
                     return Ok(get_appropriate_response(
+                        request,
                         auth_query.get("response_mode").cloned(),
                         &client.redirect_url.to_string(),
                         &url_params,
@@ -279,27 +344,27 @@ async fn handle_auth_request(
                     query.insert("max_age".to_string(), i32::MAX.to_string());
                 }
                 let frontend_url = Url::parse_with_params(
-                    &format!("{frontend_url}/login?callbackUrl={iss}/oauth/authorise"),
+                    &format!("{}/login?callbackUrl={}/oauth/authorise",
+                             data.config.sso.frontend_url,
+                             data.config.sso.backend_url
+                    ),
                     query,
                 )
-                .map_err(|_| ApiError::InternalError)?;
-                Ok(Redirect::to(frontend_url.to_string()).see_other())
+                    .map_err(|_| ApiError::InternalError)?;
+                Ok(redirect_to(request, &frontend_url.to_string()))
             }
         }
         Err(err) => {
             let mut query_params = vec![("iss", &*iss), ("state", &*state)];
             match err {
+                SSOError::InvalidScope | SSOError::UnsupportedResponseType => {
+                    return Ok(redirect_to(request, &format!("{}/notFound", data.config.sso.frontend_url)));
+                }
                 SSOError::RegistrationNotSupported => {
                     query_params.insert(0, ("error", "registration_not_supported"));
                 }
-                SSOError::InvalidScope => {
-                    query_params.insert(0, ("error", "invalid_scope"));
-                }
                 SSOError::InvalidRequest => {
                     query_params.insert(0, ("error", "invalid_request"));
-                }
-                SSOError::UnsupportedResponseType => {
-                    query_params.insert(0, ("error", "unsupported_response_type"));
                 }
                 SSOError::UnauthorizedClient => {
                     query_params.insert(0, ("error", "unauthorized_client"));
@@ -313,6 +378,7 @@ async fn handle_auth_request(
                 _ => unreachable!(),
             }
             Ok(get_appropriate_response(
+                request,
                 auth_query.get("response_mode").cloned(),
                 &client.redirect_url.to_string(),
                 &query_params,
@@ -322,39 +388,60 @@ async fn handle_auth_request(
 }
 
 #[utoipa::path(
-    post,
-    path = "authorise/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=AuthGetRequest,
-    responses(
-        (status = 200, description = "Authorizes the client", body=AuthResponse)
-    )
+    description="Authorisation endpoint",
+    summary="Authorisation for Authorisation Code flow",
+    context_path = "/oauth",
+    tag="Single-Sign On",
+    params(
+        ("response_type" = ResponseType, Query, description = "Authorisation flow: code"),
+        ("client_id" = String, Query, description = "Your client ID from Noone.click"),
+        ("redirect_uri" = String, Query, description = "Redirection URI. **Must be registered in the dashboard beforehand and use HTTPS schema**"),
+        ("scope" = String, Query, description = "White-space separated list of available scopes. **Warning! Any unregistered previously scope will be ignored**"),
+        ("code_challenge" = String, Query, description = "A challenge derived from the code verifier that is sent in the authorization request, to be verified against later."),
+        ("code_challenge_method" = PKCEMethod, Query, description = "A method that was used to derive code challenge."),
+        ("id_scope" = Option<String>, Query, description = "White-space separated list of available scopes returned in the ID token", nullable),
+        ("state" = Option<String>, Query, description = "Opaque value used to maintain state between the request and the callback. Typically, Cross-Site Request Forgery (CSRF, XSRF) mitigation is done by cryptographically binding the value of this parameter with a browser cookie."),
+        ("response_mode" = Option<ResponseMode>, Query, description = "Mechanism to be used for returning parameters from the Authorization Endpoint. Available options: query, fragment. Null defaults to query", example="query", nullable),
+        ("nonce" = Option<String>, Query, description = "Value used to associate session with an ID Token, and to mitigate replay attacks. MUST be used when `openid` scope is selected", nullable),
+        ("display" = Option<DisplayType>, Query, description = "Method to display the authentication and consent user interface pages to the End-Use. Implements only pages for now", nullable),
+        ("prompt" = Option<PromptType>, Query, description = "Space-delimited, case-sensitive list of ASCII string values that specifies if to prompt the End-User for reauthentication and consent", nullable),
+        ("max_age" = Option<u32>, Query, description = "Maximum Authentication Age. Specifies the allowable elapsed time in seconds since the last time the End-User was actively authenticated. If the elapsed time is greater than this value, the Noone.click will attempt to actively re-authenticate the End-Use", nullable),
+    ),
 )]
 #[get("/authorise")]
 pub async fn authorize_client_get(
-    auth_query: Query<HashMap<String, String>>,
+    request: HttpRequest,
+    auth_query: Query<Vec<(String, String)>>,
     data: Data<AppState>,
     user: Option<Identity>,
-) -> Result<Redirect, ApiError> {
-    handle_auth_request(&auth_query.into_inner(), &data, user).await
+) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
+    let queries = auth_query.into_inner();
+    if duplicated_params(&queries) {
+        return Ok(redirect_to(&request, &format!("{}/notFound", data.config.sso.frontend_url)));
+    }
+    handle_auth_request(&request, &queries.into_iter().collect(), &data, user).await
 }
 
 #[utoipa::path(
-    post,
-    path = "authorise/",
-    tag="Single Sign-On",
-    context_path = "api/sso/",
-    request_body=AuthRequest,
+    description="Authorisation endpoint",
+    summary="Authorisation for Authorisation Code flow",
+    tag="Single-Sign On",
+    context_path = "/oauth",
+    request_body(content=AuthoriseForm, content_type = "application/x-www-form-urlencoded"),
     responses(
-        (status = 200, description = "Authorizes the client", body=AuthResponse)
+        (status = 303, description = "Redirect")
     )
 )]
 #[post("/authorise")]
 pub async fn authorize_client(
-    payload: Form<HashMap<String, String>>,
+    request: HttpRequest,
+    payload: Form<Vec<(String, String)>>,
     data: Data<AppState>,
     user: Option<Identity>,
-) -> Result<Redirect, ApiError> {
-    handle_auth_request(&payload.into_inner(), &data, user).await
+) -> Result<HttpResponse<EitherBody<()>>, ApiError> {
+    let queries = payload.into_inner();
+    if duplicated_params(&queries) {
+        return Ok(redirect_to(&request, &format!("{}/notFound", data.config.sso.frontend_url)));
+    }
+    handle_auth_request(&request, &queries.into_iter().collect(), &data, user).await
 }

@@ -1,10 +1,7 @@
 'use client';
 import React, { useCallback } from "react";
-import { AuthHeader } from "@/app/components/header/AuthHeader";
 import {
   Button,
-  Checkbox,
-  Container,
   Group,
   Paper,
   PasswordInput,
@@ -22,6 +19,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AuthActions, getClientBasic } from "@/app/(auth)/utils";
 import { ClientInfo } from "@/app/components/dashboard/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
+import { cleanSearchParams } from "@/app/(auth)/login/utils";
+import { base64Image } from "@/app/components/utils";
+import { nprogress } from "@mantine/nprogress";
 
 
 export default function LoginForm() {
@@ -34,6 +34,7 @@ export default function LoginForm() {
   const [orangeWarning, setOrangeWarning] = React.useState<boolean>(false);
   const [banWarning, setBanWarning] = React.useState<boolean>(false);
   const [tooMuchReq, setTooMuchReq] = React.useState<boolean>(false);
+  const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     async function init() {
@@ -48,14 +49,7 @@ export default function LoginForm() {
 
   }, [])
 
-  const createQueryString = useCallback(() => {
-    const params = new URLSearchParams(searchParams.toString())
-    params.delete("callbackUrl")
-    params.delete("login_required")
-    return params.toString()
-  },
-    [searchParams]
-  )
+  const createQueryString = useCallback(() => cleanSearchParams(searchParams.toString()), [searchParams])
 
   const form = useForm({
     mode: "controlled",
@@ -70,20 +64,35 @@ export default function LoginForm() {
   });
 
   const handleSubmit = async (values: { email: string, password: string; remember: boolean }) => {
+    setLoadingBtn(true);
+    nprogress.start()
     const masterKeyHash = await getMasterKeyHash(values.password, values.email);
-    login(values.email, masterKeyHash)
+    let token: string | null | undefined;
+    if (searchParams.has("token")) {
+      token = searchParams.get("token");
+    }
+    login(values.email, masterKeyHash, token)
       .json(async (user) => {
         const stretched = await getStretchedhMasterKey(values.password, values.email);
         localStorage.setItem("stretchedMasterKey", Buffer.from(stretched).toString("hex"));
         localStorage.setItem("userKey", user.key);
         if (user.otp_enabled) {
           router.push("/login/two-factor-authentication?callbackUrl=" + callbackUrl + createQueryString())
-        } else {
+        }  else if (token !== undefined && token !== null) {
+          if (callbackUrl.startsWith("/dashboard")) {
+            router.push(callbackUrl + "?" + createQueryString() + "?onboarding=true");
+          }
+          router.push(callbackUrl + "?" + createQueryString());
+        } else  {
           router.push(callbackUrl + "?" + createQueryString());
         }
+        nprogress.complete();
+        setLoadingBtn(false);
       })
       .catch((err) => {
         form.setErrors({ "password": "Login failed; Invalid email or password.", "email": "Login failed; Invalid email or password." })
+        nprogress.complete();
+        setLoadingBtn(false);
       });
   }
 
@@ -127,27 +136,23 @@ export default function LoginForm() {
   if (isLoading) return <LoadingOverlay />
 
   return (
-    <>
-      {!client && <AuthHeader button={{ name: "Sign up", link: "/register" }} />}
-      <Container size={420} my={40}>
+    <Stack align="center" my={120}>
+      <Stack maw={520} miw={300}>
         {client ? (
           <Stack justify="center" align="center" gap={4}>
-            <Avatar style={{ marginBottom: 25 }} size="xl" src={`data:image/png;base64,${client.logo}`} />
-            <Group gap={5}><Text size="md">Sign in to</Text><Text size="md" fw={700}>No1</Text></Group>
+            <Avatar style={{ marginBottom: 25 }} size="xl" src={base64Image(client.logo)} />
+            <Group gap={5}><Text size="md">Sign in to</Text><Text size="md" fw={700}>NoOne</Text></Group>
             <Group gap={5}><Text size="lg">to continue to</Text><Text size="lg" fw={700}>{client.name}</Text></Group>
           </Stack>) : (
-          <Title ta="center">Welcome back to No1!</Title>
+          <Title ta="center">Welcome back to NoOne!</Title>
         )}
-
-
-
         <form onSubmit={form.onSubmit(submitThrottler)}>
           <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
             <>
               <TextInput
                 withAsterisk
                 label="Email"
-                placeholder="you@mantine.dev"
+                placeholder="you@noone.click"
                 required
                 key={form.key('email')}
                 {...form.getInputProps('email')}
@@ -160,14 +165,8 @@ export default function LoginForm() {
                 radius="md"
                 key={form.key('password')}
                 {...form.getInputProps('password')} />
-              <Group justify="space-between" mt="lg">
-                <Checkbox
-                  label="Remember this device"
-                  key={form.key('remember')}
-                  {...form.getInputProps('remember')}
-                />
-              </Group>
               <Button
+                loading={loadingBtn}
                 fullWidth
                 mt="xl"
                 radius="md"
@@ -175,13 +174,10 @@ export default function LoginForm() {
                 type={"submit"}>
                 Log in
               </Button></>
-
-
-
           </Paper>
         </form>
-      </Container>
-    </>
+         </Stack>
+      </Stack>
   )
 
 }

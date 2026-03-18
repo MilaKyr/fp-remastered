@@ -14,10 +14,11 @@ pub struct Model {
     pub user_id: Uuid,
     #[sea_orm(unique_key = "item")]
     pub status_id: i32,
+    pub profile_id: Uuid,
     #[sea_orm(column_type = "Text")]
     pub key: String,
-    pub expire_at: TimeDateTime,
-    pub created_at: TimeDateTime,
+    pub expire_at: TimeDate,
+    pub created_at: TimeDate,
     #[sea_orm(
         belongs_to,
         from = "status_id",
@@ -36,6 +37,14 @@ pub struct Model {
     pub relying_party: HasOne<crate::relying_party::Entity>,
     #[sea_orm(
         belongs_to,
+        from = "profile_id",
+        to = "id",
+        on_update = "NoAction",
+        on_delete = "Cascade"
+    )]
+    pub profile: HasOne<crate::profile::Entity>,
+    #[sea_orm(
+        belongs_to,
         from = "user_id",
         to = "id",
         on_update = "NoAction",
@@ -43,7 +52,7 @@ pub struct Model {
     )]
     pub user: HasOne<crate::users::Entity>,
     #[sea_orm(has_one)]
-    pub shared_profile: HasOne<crate::shared_profile::Entity>,
+    pub shared_profile_claims: HasOne<crate::shared_profile_claims::Entity>,
     #[sea_orm(has_many)]
     pub access_history: HasMany<crate::access_history::Entity>,
     #[sea_orm(has_many)]

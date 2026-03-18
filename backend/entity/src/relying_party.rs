@@ -13,11 +13,11 @@ pub struct Model {
     pub name: String,
     #[sea_orm(column_type = "Text")]
     pub logo: String,
-    #[sea_orm(column_type = "Text")]
-    pub secret: String,
-    #[sea_orm(column_type = "Text")]
-    pub public_key: String,
-    #[sea_orm(default_value = "client_secret_basic")]
+    #[sea_orm(column_type = "Text", nullable)]
+    pub secret: Option<String>,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub public_key: Option<String>,
+    #[sea_orm(default_value = "private_key_jwt")]
     pub auth_method: OidcAuthMethod,
     pub contact_email: String,
     pub created_at: TimeDateTime,

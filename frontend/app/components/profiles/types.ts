@@ -79,6 +79,23 @@ export interface ApiProfile {
   sharedWith?: SharedCompany[]
 }
 
+export interface ApiGdprProfile {
+  category: string | OtherCategory;
+  username: string | null;
+  title: string | null;
+  name: string | null;
+  surname: string | null;
+  gender: string | null;
+  photo: string | null;
+  phone: string | null;
+  email: string | null;
+  date_of_birth:  string | null;
+  address: ProfileAddress | null;
+  occupation: string | null;
+  company: string | null;
+  sharedWith?: string[]
+}
+
 export interface SharedProfileDetailsType {
   username?: ApiSharedProfileClaim | null;
   title?: ApiSharedProfileClaim | null;
@@ -122,7 +139,7 @@ export interface FormValues {
     title: string;
     name: string;
     surname: string;
-    dateOfBirth: {};
+    dateOfBirth: string;
     phone: string;
     addressCountry: string;
     addressCity: string;
@@ -130,6 +147,7 @@ export interface FormValues {
     addressNumber: string;
     occupation: string;
     company: string;
+    photo: string;
 }
 
 export interface ScopeIds {
@@ -149,7 +167,7 @@ export interface ScopeIds {
     company: number;
     photo: number;
     address: number;
-    open_id: number;
+    openid: number;
     auth_time: number;
     offline_access: number;
 }

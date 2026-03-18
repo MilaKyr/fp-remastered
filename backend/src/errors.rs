@@ -80,6 +80,8 @@ pub enum JwtError {
     UnknownKeyType,
     #[error("Missing kid")]
     MissingKid,
+    #[error("Failed to create a directory")]
+    CreateDirectoryFailed,
 }
 
 #[derive(ThisError, Debug)]
@@ -112,6 +114,12 @@ pub enum StateError {
     OtpFailed,
     #[error("OTP failed: {0}")]
     OtpTimeError(#[from] std::time::SystemTimeError),
+    #[error("Mail failed: {0}")]
+    MailError(#[from] reqwest::Error),
+    #[error("Already exists")]
+    AlreadyExists,
+    #[error("File parsing error")]
+    IOError(#[from] std::io::Error),
 }
 
 #[derive(Debug, Display, derive_more::derive::Error)]
@@ -167,7 +175,7 @@ pub enum ApiError {
     Unauthorized,
 
     #[display("already registered")]
-    UserAlreadyRegistered,
+    AlreadyRegistered,
 
     #[display("forbidden")]
     Forbidden,
@@ -179,7 +187,7 @@ impl ResponseError for ApiError {
             ApiError::BadClientData => StatusCode::BAD_REQUEST,
             ApiError::NotFound => StatusCode::NOT_FOUND,
             ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
-            ApiError::UserAlreadyRegistered => StatusCode::CONFLICT,
+            ApiError::AlreadyRegistered => StatusCode::CONFLICT,
             ApiError::Forbidden => StatusCode::FORBIDDEN,
         }
     }
@@ -198,13 +206,14 @@ impl From<StateError> for ApiError {
             StateError::DatabaseError(_) => ApiError::InternalError,
             StateError::HashIsNull | StateError::TimestampError => ApiError::InternalError,
             StateError::PasswordHashError(_) => ApiError::InternalError,
+            StateError::MailError(_) => ApiError::InternalError,
             StateError::OtpError(_) => ApiError::InternalError,
             StateError::OtpSecretError(_) => ApiError::InternalError,
             StateError::SerdeError(_) => ApiError::InternalError,
             StateError::UuidError(_) => ApiError::BadClientData,
             StateError::Request(RequestError::Unauthorised) => ApiError::Unauthorized,
             StateError::Request(RequestError::UserAlreadyRegistered) => {
-                ApiError::UserAlreadyRegistered
+                ApiError::AlreadyRegistered
             }
             StateError::Request(RequestError::Sso(SSOError::UnauthorizedClient)) => {
                 ApiError::Unauthorized
@@ -218,14 +227,19 @@ impl From<StateError> for ApiError {
             StateError::JwtError(_) => ApiError::InternalError,
             StateError::OtpFailed => ApiError::Forbidden,
             StateError::OtpTimeError(_) => ApiError::Forbidden,
+            StateError::AlreadyExists => ApiError::AlreadyRegistered,
+            StateError::IOError(_) => ApiError::InternalError,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::thread::sleep;
+    use std::time::{Duration, SystemTime};
     use super::*;
     use sea_orm::DbErr;
+    use crate::errors::StateError::OtpTimeError;
 
     #[test]
     fn test_api_error_server() {
@@ -282,6 +296,127 @@ mod tests {
     }
 
     #[test]
+    fn test_api_error_not_found() {
+        let err = ApiError::NotFound;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"not found\"))"
+        );
+    }
+
+    #[test]
+    fn test_api_error_already_registered() {
+        let err = ApiError::AlreadyRegistered;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"already registered\"))"
+        );
+    }
+
+    #[test]
+    fn test_api_error_forbidden() {
+        let err = ApiError::Forbidden;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"forbidden\"))"
+        );
+    }
+
+
+    #[test]
+    fn test_token_error_server() {
+        let err = TokenError::ServerError;
+        let response = err.error_response();
+        assert!(response.status().is_server_error());
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"server_error\"))"
+        );
+    }
+
+    #[test]
+    fn test_token_error_invalid_request() {
+        let err = TokenError::InvalidRequest;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"invalid_request\"))"
+        );
+    }
+
+    #[test]
+    fn test_token_error_invalid_client() {
+        let err = TokenError::InvalidClient;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"invalid_client\"))"
+        );
+    }
+
+    #[test]
+    fn test_token_error_invalid_grant() {
+        let err = TokenError::InvalidGrant;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"invalid_grant\"))"
+        );
+    }
+
+    #[test]
+    fn test_token_error_unsupported_token() {
+        let err = TokenError::UnsupportedTokenType;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"unsupported_token_type\"))"
+        );
+    }
+
+    #[test]
+    fn test_token_error_invalid_scope() {
+        let err = TokenError::InvalidScope;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"invalid_scope\"))"
+        );
+    }
+
+    #[test]
+    fn test_token_error_unsupported_grant() {
+        let err = TokenError::UnsupportedGrantType;
+        let response = err.error_response();
+        assert!(response.status().is_client_error());
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            format!("{:?}", response.body()),
+            "BoxBody(Bytes(b\"unsupported_grant_type\"))"
+        );
+    }
+
+    #[test]
     fn test_state_error_to_api_error_sql_error() {
         let state_err =
             StateError::DatabaseError(DatabaseError::SQLError(DbErr::UpdateGetPrimaryKey));
@@ -293,7 +428,7 @@ mod tests {
     fn test_state_error_to_api_error_not_found_error() {
         let state_err = StateError::DatabaseError(DatabaseError::NotFound("test".to_string()));
         let api_error: ApiError = state_err.into();
-        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+        assert_eq!(api_error.to_string(), ApiError::NotFound.to_string());
     }
 
     #[test]
@@ -344,4 +479,72 @@ mod tests {
         let api_error: ApiError = state_err.into();
         assert_eq!(api_error.to_string(), ApiError::Unauthorized.to_string());
     }
+
+    #[test]
+    fn test_state_env_error() {
+        let state_err = StateError::EnvError(env::VarError::NotPresent);
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_parse_int_error() {
+        let state_err = "0a1".parse::<i32>().map_err(|err| StateError::ParsingError(err));
+        let api_error: ApiError = state_err.err().unwrap().into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_jwt_error() {
+        let state_err = StateError::JwtError(JwtError::UnknownKeyType);
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_otp_failed_error() {
+        let state_err = StateError::OtpFailed;
+        let api_error: ApiError = state_err.into();
+        assert_eq!(api_error.to_string(), ApiError::Forbidden.to_string());
+    }
+
+    #[test]
+    fn test_state_otp_time_error() {
+        let sys_time = SystemTime::now();
+        sleep(Duration::from_secs(1));
+        let new_sys_time = SystemTime::now();
+        let error = sys_time.duration_since(new_sys_time).map_err(|err| OtpTimeError(err));
+        let api_error: ApiError = error.err().unwrap().into();
+        assert_eq!(api_error.to_string(), ApiError::Forbidden.to_string());
+    }
+
+    #[test]
+    fn test_state_exists_error() {
+        let error = StateError::AlreadyExists;
+        let api_error: ApiError = error.into();
+        assert_eq!(api_error.to_string(), ApiError::AlreadyRegistered.to_string());
+    }
+
+    #[test]
+    fn test_state_io_error() {
+        let error = StateError::IOError(std::io::Error::last_os_error());
+        let api_error: ApiError = error.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_otp_error() {
+        let error = StateError::OtpError(totp_rs::TotpUrlError::SecretSize(12));
+        let api_error: ApiError = error.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+    #[test]
+    fn test_state_otp_secret_error() {
+        let error = StateError::OtpSecretError(totp_rs::SecretParseError::ParseBase32);
+        let api_error: ApiError = error.into();
+        assert_eq!(api_error.to_string(), ApiError::InternalError.to_string());
+    }
+
+
 }

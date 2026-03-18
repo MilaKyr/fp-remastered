@@ -6,13 +6,22 @@ import { validateOtp, validateOtpCode } from "../../utils";
 import { nprogress } from "@mantine/nprogress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
-import { AuthHeader } from "@/app/components/header/AuthHeader";
 import { useDisclosure } from "@mantine/hooks";
+import { cleanSearchParams } from "@/app/(auth)/login/utils";
+import { LoginPinInput, MfaPinInput } from "@/app/components/forms/fields/PinInputs";
 
+/**
+ * Page for twp-factoru authenrication 
+ * Opens up after user logins with email and apssword, if they have 2FA turned on
+ */
 export default function TwoFactorAuth() {
+    // router to navigate user to the dashboard on successfull login
     const router = useRouter();
+    // search params used if user is redirected for SSO
     const searchParams = useSearchParams();
+    // destination 
     const callbackUrl = searchParams.get('callbackUrl') || '/dashboard';
+    // indicator if use should code form auth app or 
     const [isCode, { toggle }] = useDisclosure(false);
 
     const codeForm = useForm({
@@ -22,14 +31,7 @@ export default function TwoFactorAuth() {
         }
     })
 
-    const createQueryString = useCallback(() => {
-        const params = new URLSearchParams(searchParams.toString())
-        params.delete("callbackUrl")
-        params.delete("login_required")
-        return params.toString()
-    },
-        [searchParams]
-    )
+    const createQueryString = useCallback(() => cleanSearchParams(searchParams.toString()), [searchParams])
 
     async function validate(values: { code: string }) {
         nprogress.start();
@@ -52,11 +54,8 @@ export default function TwoFactorAuth() {
         }
     }
 
-
-
     return (
         <>
-            <AuthHeader button={{ name: "Sign up", link: "/register" }} />
             <Container size={520} my={120}>
                 <Paper withBorder shadow="sm" p={22} radius="md">
                     <Stack justify="center" align="center">
@@ -70,19 +69,14 @@ export default function TwoFactorAuth() {
                         </Group>
                         <form onSubmit={codeForm.onSubmit(validate)}>
                             <Stack gap={24} py={12}>
-                                <FocusTrap active={true}>
-                                    <PinInput {...codeForm.getInputProps('code')} length={isCode ? 5 : 6} />
-                                </FocusTrap>
+                                {isCode ? <LoginPinInput length={5} {...codeForm.getInputProps('code')}/> : <MfaPinInput length={6} {...codeForm.getInputProps('code')} />}
                                 <Button type="submit">Confirm</Button>
-
-
                             </Stack>
                         </form>
-                        <Group justify="flex-end" align="flex-end" gap={2}>
-                            <Text size="xs" variant="transparent">Don't have a smatphone?</Text>
-                            <UnstyledButton onClick={toggle}><Text td="underline" size="xs">Use recovery code instead</Text></UnstyledButton>
+                        <Group justify="flex-end" align="center" gap={2}>
+                            <Text size="xs" variant="transparent">Don't have a smartphone?</Text>
+                            <Button variant="subtle" td="underline" size="compact-xs" onClick={toggle}>Use recovery code instead</Button>
                         </Group>
-
                     </Stack>
                 </Paper>
             </Container>

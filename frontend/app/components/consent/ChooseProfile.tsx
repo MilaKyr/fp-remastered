@@ -1,11 +1,9 @@
-import { Group, Flex, Button, Spoiler, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Group, Button, Spoiler, SimpleGrid, Stack, Text, Title, useComputedColorScheme } from "@mantine/core";
 import { IconCircleNumber1Filled, IconCirclePlusFilled } from "@tabler/icons-react";
-import { GiCardRandom } from "react-icons/gi";
 import { ProfilePreview } from "@/app/components/profiles/ProfilePreview";
 import { ApiProfile } from "@/app/components/profiles/types";
 
 export function ChooseProfile(props: {
-    randomBtnClick: () => void,
     profiles: ApiProfile[],
     onProfileSelect: (index: number) => void
     selected: number | undefined,
@@ -13,43 +11,35 @@ export function ChooseProfile(props: {
     editBtnClick: (profileId: string) => void,
     required: string[]
 }) {
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
+    
     return (
         <>
             <Group justify='space-between' align="center">
                 <Group gap={2}>
-                    <IconCircleNumber1Filled color="gray" />
+                    <IconCircleNumber1Filled color="gray" aria-label="Step 1"/>
                     <Text size="lg">Choose a profile</Text>
                 </Group>
-
-                <Flex justify="flex-end">
-                    <Group gap={'xs'} >
-                        <Button aria-label="Create new profile"
-                            leftSection={<IconCirclePlusFilled size={20} />}
-                            autoContrast
-                            onClick={props.newBtnClick}
-                        >Create new</Button>
-                        <Button
-                            aria-label="Create random profile"
-                            leftSection={<GiCardRandom size={20} />}
-                            autoContrast
-                            variant="light"
-                            onClick={props.randomBtnClick}
-                        >Create random</Button>
-                    </Group>
-                </Flex>
+                <Button aria-label="Create new profile"
+                    leftSection={<IconCirclePlusFilled size={20} aria-label="Plus icon"/>}
+                    autoContrast
+                    onClick={props.newBtnClick}
+                >Create new</Button>
             </Group>
             {props.profiles.length == 0 ? (
 
                 <Stack justify="center" align="center">
-                    <Title order={5} c="dimmed">No profiles yet </Title>
-                    <Text c="dimmed">Create new one or random... </Text>
+                    <Title order={5} c={dimmed}>No profiles yet </Title>
+                    <Text c={dimmed}>Create a new one... </Text>
                 </Stack>
             ) : (
 
-                <Spoiler maxHeight={265} showLabel="Show more" hideLabel="Hide">
+                <Spoiler id="spoiler" maxHeight={300} showLabel="Show more" hideLabel="Hide" aria-label="Spoiler" role="group"  >
                     <SimpleGrid cols={{ base: 1, xs: 1, sm: 2, lg: 2, xl: 3 }}>
                         {props.profiles && props.profiles.map((profile, index) => (
                             <ProfilePreview
+                                aria-labelledby="spoiler"
                                 key={index}
                                 full={profile.full}
                                 required={props.required}

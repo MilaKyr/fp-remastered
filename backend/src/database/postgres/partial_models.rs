@@ -1,7 +1,7 @@
-use entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, OidcAuthMethod, ScopeType};
-use sea_orm::prelude::TimeDateTime;
-use sea_orm::DerivePartialModel;
-use time::PrimitiveDateTime;
+use entity::sea_orm_active_enums::{ConsentStatus, IssuedTokenType, OidcAuthMethod, ScopeType, VerificationStatus};
+use sea_orm::prelude::{TimeDateTime};
+use sea_orm::{DerivePartialModel};
+use time::{Date, PrimitiveDateTime};
 use uuid::Uuid;
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
@@ -28,6 +28,7 @@ pub struct SharedProfileClaimsPartialModel {
     #[sea_orm(nested)]
     pub claim: ClaimPartialModel,
     pub value: String,
+    pub original_value: String,
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
@@ -53,23 +54,16 @@ pub struct ConsentStatusPartialModel {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
-#[sea_orm(entity = "entity::shared_profile::Entity")]
-pub struct SharedProfilePartialModel {
-    pub id: Uuid,
-    pub profile_id: Option<Uuid>,
-}
-#[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "entity::consent::Entity")]
 pub struct ConsentPartialModel {
     pub id: Uuid,
-    pub expire_at: TimeDateTime,
-    pub created_at: TimeDateTime,
+    pub profile_id: Uuid,
+    pub expire_at: Date,
+    pub created_at: Date,
     #[sea_orm(nested)]
     pub status: ConsentStatusPartialModel,
     #[sea_orm(nested)]
     pub relying_party: RelyingPartyPartialModel,
-    #[sea_orm(nested)]
-    pub shared_profile: SharedProfilePartialModel,
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
@@ -84,8 +78,7 @@ pub struct TokenModel {
 pub struct TokenConsentInfo {
     pub id: Uuid,
     pub rp_id: Uuid,
-    #[sea_orm(nested)]
-    pub shared_profile: SharedProfilePartialModel,
+    pub profile_id: Uuid,
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
@@ -108,6 +101,14 @@ pub struct Auth {
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "entity::user_setting::Entity")]
+pub struct UserSettingOtp {
+    pub otp_enabled: bool,
+    pub otp_verified: bool,
+}
+
+
+#[derive(Debug, DerivePartialModel, PartialEq)]
 #[sea_orm(entity = "entity::users::Entity")]
 pub struct UserPartialModel {
     pub id: Uuid,
@@ -116,4 +117,23 @@ pub struct UserPartialModel {
     pub photo: Option<String>,
     #[sea_orm(nested)]
     pub auth: Auth,
+    #[sea_orm(nested)]
+    pub user_settings: UserSettingOtp,
+}
+
+#[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "entity::verification_status::Entity")]
+pub struct VerificationStatusPartial {
+    pub name: VerificationStatus,
+}
+
+#[derive(Debug, DerivePartialModel, PartialEq)]
+#[sea_orm(entity = "entity::relying_party::Entity")]
+pub struct ClientCredentials {
+    #[sea_orm(nested)]
+    pub verification_status: VerificationStatusPartial,
+    pub contact_email: String,
+    pub secret: Option<String>,
+    pub auth_method: OidcAuthMethod,
+    pub public_key: Option<String>,
 }

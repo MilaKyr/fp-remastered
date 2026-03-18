@@ -9,13 +9,15 @@ pub struct Model {
     #[serde(skip_deserializing)]
     pub id: Uuid,
     #[sea_orm(unique_key = "item")]
-    pub shared_profile_id: Uuid,
+    pub consent_id: Uuid,
     #[sea_orm(unique_key = "item")]
     pub claim_id: i32,
     #[sea_orm(unique_key = "item")]
     pub status_id: i32,
     #[sea_orm(column_type = "Text")]
     pub value: String,
+    #[sea_orm(column_type = "Text")]
+    pub original_value: String,
     pub created_at: TimeDateTime,
     #[sea_orm(nullable)]
     pub modified_at: Option<TimeDateTime>,
@@ -37,12 +39,12 @@ pub struct Model {
     pub claim: HasOne<crate::scope::Entity>,
     #[sea_orm(
         belongs_to,
-        from = "shared_profile_id",
+        from = "consent_id",
         to = "id",
         on_update = "NoAction",
         on_delete = "Cascade"
     )]
-    pub shared_profile: HasOne<crate::shared_profile::Entity>,
+    pub consents: HasOne<crate::consent::Entity>,
     #[sea_orm(has_many)]
     pub issued_token_claims: HasMany<crate::issued_token_claim::Entity>,
 }
