@@ -1,26 +1,19 @@
-# Identity and profile management app for privacy-orineted users
+# Identity and Profile Management App for privacy-oriented users
 
-Main features:
-
-* Users' data encryption in the browser
-* Sing-Sing On with OpenID Connect protocol + custom modifications
+## Main features:
+* User data is encrypted in the browser
+* Single Sign-On using the OpenID Connect protocol + custom modifications
 * Dashboards for users and relying parties
 
-![alt text](./readme_imgs/rating-oauch.png "General ")
+![alt text](./readme_imgs/rating-oauch.png "General")
+
+## Deployed version address: https://noone.click
 
 
-## Deployed version:
-Visit: https://backend.noone.click
+## Local version address:
 
-#### To check if it's running
+Please, get the **PRIVATE KEY** from the link added to the report, and then:
+
 ```bash
-curl -X GET https://backend.noone.click/health
-```
-
-## Local in docker:
-Visit: http://127.0.0.1:8000
-
-#### To check if it's running
-```bash
-curl -X GET http://127.0.0.1:8000/health
+sudo PRIVATE_KEY="<PRIVATE_KEY>" docker compose up
 ```

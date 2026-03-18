@@ -1,7 +1,8 @@
 export enum VerificationStatus {
     Verified = "Verified",
     Failed = "Failed",
-    InReview = "InReview"
+    InReview = "InReview",
+    Denied = "Denied",
 }
 
 export interface ClientCredentials {

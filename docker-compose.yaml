@@ -52,7 +52,7 @@ services:
     environment:
       - CLIENT_ID=85a19083-e30f-44ed-8a35-46582f8ac562
       - REDIRECT_URI=http://127.0.0.1:8080/redirect
-      - AUTH_URL=http://127.0.0.1:8000/oauth/authorise?
+      - AUTH_URL=http://127.0.0.1:8000/oauth/authorise
       - JWKS_URL=http://backend:8000/.well-known/jwks
       - TOKEN_URL=http://backend:8000/oauth/token
       - USERINFO_URL=http://backend:8000/oauth/userinfo
@@ -62,7 +62,7 @@ services:
       - PKCE_ORIGINAL=SQJG3t08SDFj3kPwCrHNfx2qhO3A9ESv
       - FRONTEND_URL=http://localhost:5173
       - PORT=8080
-
+      - PRIVATE_KEY=$PRIVATE_KEY
 
   backend:
     build:

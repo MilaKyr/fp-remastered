@@ -97,9 +97,6 @@ export const RevokeTabs = (props: {
                 const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
                         method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                        },
                         body: body
                     }
                 );

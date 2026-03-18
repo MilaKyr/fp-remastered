@@ -64,6 +64,7 @@ Jenkinsfile
 *.tsbuildinfo
 
 # Sensitive or unnecessary configuration files
+*.env
 *.pem
 .editorconfig
 .prettierrc*

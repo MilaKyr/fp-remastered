@@ -192,6 +192,16 @@ export default function RegistrationForm() {
     }
   }
 
+  const check = async (values: { email: string; password: string; confirmPassword: string; }) => {
+    const breached = await checkBreach(values.password);
+    if (breached) {
+      form.setErrors({ "password": "The password is breached! Create another one" });
+      setLoadingBtn(false);
+      return;
+    }
+    await onConfirm(values);
+  }
+
   const onConfirm = async (values: { email: string; password: string; confirmPassword: string; }) =>
     modals.openConfirmModal({
       title: 'Important!',
@@ -219,7 +229,7 @@ export default function RegistrationForm() {
             <Title ta="center" >
               Welcome to NoOne!
             </Title>
-            <form onSubmit={form.onSubmit(onConfirm)}>
+            <form onSubmit={form.onSubmit(check)}>
               <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
                 <TextInput
                   label="Email"
