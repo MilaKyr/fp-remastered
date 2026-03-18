@@ -55,7 +55,7 @@ app.use(cors(corsOptions));
 
 app.get('/api/data', (req, res) => {
   const codeChallenge = hash_to_base64url(process.env.PKCE_ORIGINAL);
-  let url = process.env.AUTH_URL + "client_id=" + process.env.CLIENT_ID;
+  let url = process.env.AUTH_URL + "?" + "client_id=" + process.env.CLIENT_ID;
   url += "&redirect_uri=" + process.env.REDIRECT_URI;
   url += "&state=" + process.env.STATE;
   url += "&nonce=" + process.env.NONCE;
