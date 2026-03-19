@@ -56,7 +56,7 @@ services:
       - JWKS_URL=http://backend:8000/.well-known/jwks
       - TOKEN_URL=http://backend:8000/oauth/token
       - USERINFO_URL=http://backend:8000/oauth/userinfo
-      - AUDIENCE=http://127.0.0.1:8000/oauth/userinfo
+      - AUDIENCE=http://127.0.0.1:8000/oauth/token
       - NONCE=tp94Jxn5s3xvpMWT
       - STATE=VD8fljqFr25k7sl1
       - PKCE_ORIGINAL=SQJG3t08SDFj3kPwCrHNfx2qhO3A9ESv

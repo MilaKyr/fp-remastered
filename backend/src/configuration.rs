@@ -61,8 +61,7 @@ pub struct SsoSettings {
     pub iss: String,
     pub frontend_url: String,
     pub backend_url: String,
-    #[serde_as(as = "DurationSeconds<u64>")]
-    pub id_token_expiration_sec: Duration,
+    pub id_token_expiration_sec: i64,
 }
 
 #[serde_with::serde_as]

@@ -226,7 +226,7 @@ impl AppState {
         let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
         let sub = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
         let last_auth = self.db.get_last_auth(&consent_id).await?;
-        let mut id_token = IdToken::new_with_scope(scopes)?;
+        let mut id_token = IdToken::new_with_scope(scopes, &self.config.sso)?;
         id_token.sub = sub;
         id_token.aud = client.id.to_string();
         id_token.nonce = self.db.get_nonce(&client).await?;
