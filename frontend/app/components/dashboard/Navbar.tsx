@@ -5,7 +5,7 @@ import { DashboardUser } from '@/app/components/dashboard/types';
 import {
   AppShell, Group, Divider, UnstyledButton,
   Box,
-  ScrollArea, useMantineColorScheme,
+  ScrollArea,
   Collapse
 } from '@mantine/core';
 import { useHover } from '@mantine/hooks';
@@ -126,7 +126,7 @@ const NavbarButton = (props: {
 
 const Navbar = (props: Props) => {
   const pathname = usePathname();
-  const [selected, setSelected] = React.useState(pathname.split("/").at(-1) || 'profiles');
+  const [selected, setSelected] = React.useState(pathname.split("/").at(-1) === "dashboard" ? "profiles": pathname.split("/").at(-1) || "profiles");
 
 
   return (

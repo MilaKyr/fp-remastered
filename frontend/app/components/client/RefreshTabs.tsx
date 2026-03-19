@@ -131,7 +131,7 @@ export const RefreshTabs = (props: {
 
 
                     <Title order={5}> Or copy the code below...</Title> </>)}
-            <Stack>
+            <Stack  mt={27}>
                 <Tabs variant="pills" value={value} onChange={setValue} color={computedColorScheme === "dark" ? "#191919" : "#d8b122"}>
                     <Tabs.List ref={setRootRef} style={{
                         marginBottom: "var(--mantine-spacing-md)",

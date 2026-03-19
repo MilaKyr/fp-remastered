@@ -3,7 +3,7 @@
 import { Stack, Text, Title, LoadingOverlay, Flex } from "@mantine/core";
 import React from "react";
 import { BluredModal } from "@/app/components/BluredModal";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useViewportSize } from "@mantine/hooks";
 import { CodeHighlight } from "@mantine/code-highlight";
 import { ClientContext } from "@/app/contexts";
 import { DevTools } from "@/app/components/client/dashboard/DevTools";
@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
 
 export default function BusinessDashboard() {
+    const { width } = useViewportSize();
     const me = React.useContext(ClientContext);
     const router = useRouter();
     const [opened, { open, close }] = useDisclosure();
@@ -67,7 +68,7 @@ export default function BusinessDashboard() {
                 }
             />
             <Stack align="center">
-                <Stack maw={1260}>
+                <Stack w={{base: width / 2, xs: width, sm: width, md: width/ 1.5, lg: width / 2, xl: width/ 2}}>
                     {authInfo && (<><InformationSection secret={authInfo.secret || "Unavailable yet ..."} authMethod={authInfo.authMethod} />
                         <DevTools
                             authMethod={authInfo?.authMethod}

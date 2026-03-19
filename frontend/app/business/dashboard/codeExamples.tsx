@@ -467,7 +467,8 @@ let encoded_jwt = encode(
 let params: [(&str, &str); 5] = [("token_type", TOKEN_TYPE), ("token", TOKEN),
                                    ("client_id", "<CLIENT_ID>"),
                                    ("client_assertion", encoded_jwt.as_str()),
-                                   ("client_assetion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
+                                   ("client_assetion_type",
+                                   "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
 let client = Client::new();
 client.post('https://backend.noone.click/oauth${endpoint}')
     .form(&params)
@@ -510,7 +511,8 @@ let encoded_jwt = encode(&header, claims, &key)?;
 let params: [(&str, &str); 5] = [("token_type", TOKEN_TYPE), ("token", TOKEN),
                                    ("client_id", "<CLIENT_ID>"),
                                    ("client_assertion", encoded_jwt.as_str()),
-                                   ("client_assetion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
+                                   ("client_assetion_type", 
+                                   "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
 let client = Client::new();
 client.post('https://backend.noone.click/oauth${endpoint}')
     .form(&params)
@@ -581,7 +583,8 @@ let encoded_jwt = encode(
 let params: [(&str, &str); 5] = [("grant_type", "refresh_token"), ("token", "<TOKEN>"),
                                 ("client_id", "<CLIENT_ID>"), 
                                 ("client_assertion", encoded_jwt.as_str()),
-                                ("client_assetion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
+                                ("client_assetion_type", 
+                                "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
 let client = Client::new();
 client.post('https://backend.noone.click/oauth/token')
     .form(&params)
@@ -624,7 +627,8 @@ let encoded_jwt = encode(&header, claims, &key)?;
 let params: [(&str, &str); 5] = [("grant_type", "refresh_token"), ("token", "<TOKEN>"),
                                 ("client_id", "<CLIENT_ID>"), 
                                 ("client_assertion", encoded_jwt.as_str()),
-                                ("client_assetion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
+                                ("client_assetion_type", 
+                                "urn:ietf:params:oauth:client-assertion-type:jwt-bearer")];
 let client = Client::new();
 client.post('https://backend.noone.click/oauth/token')
     .form(&params)

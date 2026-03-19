@@ -23,7 +23,7 @@ interface Props {
 
 const NavbarButton = (props: {
   buttonName: string,
-  selected: string,
+  selected: boolean,
   Icon: IconType,
   hovered: boolean,
   setSelected: (name: string) => void,
@@ -32,7 +32,7 @@ const NavbarButton = (props: {
   const router = useRouter();
   const { hovered, ref } = useHover();
   const Icon = props.Icon;
-  const bckgColor = props.selected === props.buttonName.toLocaleLowerCase() ? '#07040156' : hovered ? '#07040128' : 'transparent';
+  const bckgColor = props.selected ? '#07040156' : hovered ? '#07040128' : 'transparent';
 
 
   const onClick = () => {
@@ -61,8 +61,7 @@ const NavbarButton = (props: {
 
 const Navbar = (props: Props) => {
   const pathname = usePathname();
-  const [selected, setSelected] = React.useState(pathname.split("/").at(-1) || 'home');
-
+  const [selected, setSelected] = React.useState(pathname.split("/").at(-1));
 
   return (
     <AppShell.Navbar>
@@ -91,7 +90,7 @@ const Navbar = (props: Props) => {
 
       <AppShell.Section grow component={ScrollArea} style={{ paddingTop: 30, paddingLeft: 10, paddingRight: 10 }}>
         <NavbarButton
-          selected={selected}
+          selected={selected === "dashboard"}
           setSelected={setSelected}
           link='/business/dashboard'
           hovered
@@ -100,7 +99,7 @@ const Navbar = (props: Props) => {
         />
 
         <NavbarButton
-          selected={selected}
+          selected={selected === "authorisation"}
           setSelected={setSelected}
           hovered
           link='/business/dashboard/authorisation'
@@ -110,7 +109,7 @@ const Navbar = (props: Props) => {
 
         <NavbarButton
           hovered
-          selected={selected}
+          selected={selected === "api"}
           setSelected={setSelected}
           link='/business/dashboard/api'
           buttonName='API documentation'
@@ -119,7 +118,7 @@ const Navbar = (props: Props) => {
 
         <NavbarButton
           hovered
-          selected={selected}
+          selected={selected === "settings"}
           setSelected={setSelected}
           link='/business/dashboard/settings'
           buttonName='Settings'

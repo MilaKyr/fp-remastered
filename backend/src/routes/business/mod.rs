@@ -103,7 +103,7 @@ pub async fn upload_files(
     state: Data<AppState>
 ) -> Result<impl Responder, ApiError> {
     let client_id = verify_client(&client, &state).await?;
-    state.save_files(&client_id, form).await?;
+    state.save_files(&client_id, form).await.map_err(|err| {println!("{err:?}"); err })?;
     Ok(Json("success"))
 }
 
