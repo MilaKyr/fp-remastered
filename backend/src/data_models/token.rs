@@ -4,13 +4,13 @@ use crate::data_models::{AcceptedScope, Client};
 use crate::errors::{StateError, TokenError};
 use entity::sea_orm_active_enums::IssuedTokenType;
 use serde::{Deserialize, Serialize};
-use std::env;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 use time::ext::NumericalDuration;
 use time::PrimitiveDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use crate::configuration::SsoSettings;
 
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub struct TokenRequest {
@@ -179,15 +179,13 @@ pub struct IdToken {
 }
 
 impl IdToken {
-    pub fn new_with_scope(scopes: &Vec<AcceptedScope>) -> Result<Self, StateError> {
-        let expiration_sec: i64 = env::var("ID_TOKEN_EXPIRATION_SEC")?.parse()?;
+    pub fn new_with_scope(scopes: &Vec<AcceptedScope>, sso_config: &SsoSettings) -> Result<Self, StateError> {
         let now_odt = time::OffsetDateTime::now_utc();
         let expire_at = now_odt
-            .checked_add(expiration_sec.seconds())
+            .checked_add(sso_config.id_token_expiration_sec.seconds())
             .ok_or(StateError::TimestampError)?;
-        let iss = env::var("ISS_NAME")?;
         let mut res = Self {
-            iss,
+            iss: sso_config.iss.clone(),
             iat: now_odt.unix_timestamp(),
             exp: expire_at.unix_timestamp(),
             ..Default::default()
@@ -204,8 +202,11 @@ mod tests {
 
     #[test]
     fn test_id_token() {
-        env::set_var("ID_TOKEN_EXPIRATION_SEC", "15");
-        env::set_var("ISS_NAME", "ISS_NAME");
+        let sso_settings = SsoSettings {
+            iss: "ISS_NAME".to_string(),
+            frontend_url: "frontend".to_string(),
+            backend_url: "backend".to_string(),
+            id_token_expiration_sec: 300, };
         let now_odt = time::OffsetDateTime::now_utc();
         let expiration_time = now_odt
             .checked_add(15.seconds())
@@ -221,7 +222,7 @@ mod tests {
             scopes: Default::default(),
             at_hash: None,
         };
-        let result = IdToken::new_with_scope(&vec![]);
+        let result = IdToken::new_with_scope(&vec![], &sso_settings);
         assert!(result.is_ok());
         let unwrapped = result.unwrap();
         assert_eq!(unwrapped.iss, id_token.iss);

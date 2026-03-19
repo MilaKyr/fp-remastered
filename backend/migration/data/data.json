@@ -154,7 +154,7 @@
 	  "contact_email": "contact@snoopcorp.com",
 	  "documents": [],
 	  "redirect_uri": [
-		"https://rp-example-backend.onrender.com/redirect"
+		"http://127.0.0.1:8080/redirect"
 	  ],
 	  "claims": [
 		{

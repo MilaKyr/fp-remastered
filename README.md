@@ -12,8 +12,9 @@
 
 ## Local version address:
 
-Please, get the **PRIVATE KEY** from the link added to the report, and then:
+Please, get the **.env** fle with the PRIVATE KEY from the link added to the report, and then:
 
 ```bash
-sudo PRIVATE_KEY="<PRIVATE_KEY>" docker compose up
+sudo docker compose build
+sudo docker compose --env-file .env up
 ```
