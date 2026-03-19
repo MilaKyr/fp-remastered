@@ -8,11 +8,12 @@
 ![alt text](./readme_imgs/rating-oauch.png "General")
 
 ## Deployed version address: https://noone.click
+### Check SSO by authenticating on https://rp-example.onrender.com/
 
 
 ## Local version address:
 
-Please, get the **.env** fle with the PRIVATE KEY from the link added to the report, and then:
+Please, get the **.env** file with the PRIVATE KEY from the link added to the report, and then:
 
 ```bash
 sudo docker compose build
