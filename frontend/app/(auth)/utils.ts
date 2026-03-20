@@ -342,7 +342,7 @@ export async function getConsent(id: string): Promise<ConsentDetailAPI> {
 
 
 export async function newConsent(data: any): Promise<string> {
-  return api.post(data, `/api/consent/`).json()
+  return api.post(data, `/api/consent`).json()
 }
 
 export async function purgeProfiles(): Promise<any> {
