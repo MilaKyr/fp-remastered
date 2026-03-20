@@ -29,7 +29,6 @@ impl MigrationTrait for Migration {
         let current_dir = current_dir().expect("Failed to read current dir");
         let mut rp_ids = HashMap::new();
         let mut rps = vec![];
-        let mut rp_docs = vec![];
         let mut rp_redirects = vec![];
         let mut rp_claims = vec![];
         let accepted = entity::verification_status::Entity::find()
@@ -64,16 +63,6 @@ impl MigrationTrait for Migration {
                 ..Default::default()
             };
             let path = documents_directory(id.clone()).expect("Failed to create directory for rp documents");
-            for doc in rp.documents.iter() {
-                rp_docs.push(entity::rp_documents::ActiveModel {
-                    id: ActiveValue::NotSet,
-                    rp_id: Set(id.clone()),
-                    file_name: Set(doc.to_string()),
-                    file_location: Set(path.display().to_string()),
-                    created_at:  Set(PrimitiveDateTime::new(Date::parse("2025-01-02", &date_format).unwrap(), Time::parse("13:00:00", &time_format).unwrap())),
-                    modified_at: Default::default(),
-                });
-            }
 
             for uri in rp.redirect_uri.iter() {
                 rp_redirects.push(entity::redirect_uri::ActiveModel {
@@ -104,7 +93,6 @@ impl MigrationTrait for Migration {
             rps.push(active);
         }
         entity::relying_party::Entity::insert_many(rps).exec(db).await?;
-        entity::rp_documents::Entity::insert_many(rp_docs).exec(db).await?;
         entity::redirect_uri::Entity::insert_many(rp_redirects).exec(db).await?;
         entity::rp_claims::Entity::insert_many(rp_claims).exec(db).await?;
 
@@ -249,7 +237,6 @@ impl MigrationTrait for Migration {
         let db = manager.get_connection();
 
         entity::relying_party::Entity::delete_many().exec(db).await?;
-        entity::rp_documents::Entity::delete_many().exec(db).await?;
         entity::redirect_uri::Entity::delete_many().exec(db).await?;
         entity::rp_claims::Entity::delete_many().exec(db).await?;
 

@@ -29,8 +29,6 @@ pub struct Model {
     pub redirect_uris: HasMany<crate::redirect_uri::Entity>,
     #[sea_orm(has_many)]
     pub rp_claims: HasMany<crate::rp_claims::Entity>,
-    #[sea_orm(has_many)]
-    pub rp_documents: HasMany<crate::rp_documents::Entity>,
     #[sea_orm(
         belongs_to,
         from = "status_id",
