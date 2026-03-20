@@ -55,9 +55,6 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
               Business
               </Menu.Item>
               <Divider />
-              <Menu.Item leftSection={<IconBrandGithub size={14} />} component='a' href="/">
-              Github
-              </Menu.Item>
             </Menu.Dropdown>
           </Menu>
         </Group>
@@ -74,13 +71,7 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
           </Group>
 
           <Group gap={32}>
-            <Group align="center"
-              wrap="wrap">
               <ThemeColorIcon />
-              <Button size="md" leftSection={<IconBrandGithub size={20} aria-label="Github logo"/>} component={Link} href="/" variant="default">
-                Github
-              </Button>
-            </Group>
             <Group gap={6}>
               {props.loggedIn ? (
                 <Button size="md" autoContrast variant="filled" component={Link} href="/dashboard">Dashboard</Button>
