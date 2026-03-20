@@ -185,12 +185,12 @@ export function ProfileForm(props: {
 
   const setRandomValues = async () => {
     setLoading(true);
-    const fields = props.required && props.required.size > 0 ? [...props.required] : ["login", "title", "name",
+    const fields = ["login", "title", "name",
       "surname", "gender", "picture", "phone",
       "dob", "location", "occupation", "company"];
     let user;
       if (currentPath.includes("auth/oauth/authorise")) {
-       user = await randomUser(fields, true);
+       user = await randomUser(fields);
     } else {
         user = await randomUser(fields);
     }
