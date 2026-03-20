@@ -17,7 +17,6 @@ use std::collections::HashMap;
 use std::{env, fs};
 use actix_web::body::EitherBody;
 
-
 #[utoipa::path(
     description="Gets OIDC protocol specifications",
     summary="OIDC metadata",
@@ -177,13 +176,13 @@ pub async fn redirect_canceled(
 #[get("/redirect/default")]
 pub async fn redirect_to_rp(
     request: HttpRequest,
-    query: Query<AuthGetRequest>,
+    query: Query<HashMap<String, String>>,
     state: Data<AppState>,
     user: Option<Identity>,
 ) -> std::result::Result<HttpResponse<EitherBody<()>>, ApiError> {
     let user_id = verify_user(&user, &state).await?;
     let iss = env::var("ISS_NAME").map_err(|_| ApiError::InternalError)?;
-    let q = query.into_inner();
+    let q = AuthGetRequest::from(&query.into_inner());
     if state
         .authorised_client(&q.client_id, &q.redirect_uri)
         .await?

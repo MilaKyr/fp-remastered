@@ -6,7 +6,4 @@ pub enum SeedingError {
     IOError(std::io::Error),
     #[error(transparent)]
     SerdeJsonError(serde_json::Error),
-    #[error("Failed to create a parent directory")]
-    PathError
-
 }

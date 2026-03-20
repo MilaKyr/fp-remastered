@@ -1,19 +1,15 @@
 #[allow(dead_code)]
 
 use std::env::current_dir;
-use std::fs;
 use std::fs::File;
-use std::path::{PathBuf};
 use serde::Deserialize;
-
-use uuid::Uuid;
 use entity::sea_orm_active_enums::{ScopeType, OidcAuthMethod, ConsentStatus, VerificationStatus};
-use crate::errors::SeedingError;
 
 use argon2::{
     password_hash::{rand_core::OsRng, PasswordHasher, SaltString},
     Argon2,
 };
+use crate::errors::SeedingError;
 
 #[derive(Deserialize, Debug)]
 pub struct RpClaim {
@@ -29,7 +25,6 @@ pub struct RP {
     pub logo_name: String,
     pub auth_method: OidcAuthMethod,
     pub contact_email: String,
-    pub documents: Vec<String>,
     pub redirect_uri: Vec<String>,
     pub claims: Vec<RpClaim>,
     pub secret: String,
@@ -98,13 +93,6 @@ pub fn read_file() -> Result<Data, SeedingError> {
     serde_json::from_reader(file).map_err(SeedingError::SerdeJsonError)
 }
 
-pub fn documents_directory(rp_id: Uuid) -> Result<PathBuf, SeedingError> {
-    let current_dir = current_dir().map_err(SeedingError::IOError)?;
-    let full_path = current_dir.join("migration/data").join(&rp_id.to_string());
-    let prefix = full_path.parent().ok_or(SeedingError::PathError)?;
-    fs::create_dir_all(prefix).map_err(SeedingError::IOError)?;
-    Ok(full_path)
-}
 
 
 pub fn backend_hash_password(password: &String) -> String {

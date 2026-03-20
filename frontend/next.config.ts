@@ -32,7 +32,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: "connect-src https://backend.noone.click ws://noone.click https://noone.click"
+            value: "connect-src https://backend.noone.click ws://noone.click https://noone.click https://restcountries.com https://randomuser.me/api/ https://cdnjs.cloudflare.com https://cdn.jsdelivr.net;"
+            
           }
         ],
       },

@@ -126,11 +126,11 @@ export async function getProfile(id: string): Promise<ApiProfile> {
 };
 
 export async function getMyProfiles(): Promise<ApiProfile[]> {
-  return api.get(`/api/profiles/`).json();
+  return api.get(`/api/profile`).json();
 };
 
 export async function getClient(id: string, scope: string): Promise<Client> {
-  return api.post({ scopes: scope }, `/api/client/scopes/${id}`)
+  return api.post({ scopes: scope }, `/api/consent/client/scopes/${id}`)
     .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -147,7 +147,7 @@ export async function getClient(id: string, scope: string): Promise<Client> {
 };
 
 export async function getClientBasic(id: string): Promise<ClientInfo> {
-  return api.get(`/api/client/${id}`)
+  return api.get(`/api/consent/client/${id}`)
     .notFound((err) => {
       throw new ResourceNotFoundError(err.message);
     })
@@ -308,7 +308,7 @@ export async function cancelConsent(searchParams: string): Promise<{ redirect_ur
 };
 
 export async function createNewProfile(profile: UploadProfile): Promise<string> {
-  return api.post(profile, "/api/profile/").json();
+  return api.post(profile, "/api/profile").json();
 }
 
 export async function updateProfile(id: string, profile: UploadProfile): Promise<any> {
@@ -346,7 +346,7 @@ export async function newConsent(data: any): Promise<string> {
 }
 
 export async function purgeProfiles(): Promise<any> {
-  return api.delete(`/api/profiles/`)
+  return api.delete(`/api/profile`)
     .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -362,7 +362,7 @@ export async function purgeProfiles(): Promise<any> {
 }
 
 export async function purgeConsents(): Promise<any> {
-  return api.delete(`/api/consents/`)
+  return api.delete(`/api/consent`)
     .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -378,7 +378,7 @@ export async function purgeConsents(): Promise<any> {
 }
 
 export async function getConsents(): Promise<ConsentAPI[]> {
-  return api.get(`/api/consents/`)
+  return api.get(`/api/consent`)
     .unauthorized((err) => {
       throw new UnauthorisedError(err.message);
     })
@@ -419,7 +419,7 @@ export async function updateConsent(id: string, claimToDelete: number[], address
 export async function updateExpiration(id: string, expiration_date: string | null): Promise<any> {
   return api
   .json({ new_date: expiration_date })
-  .url(`/api/consent/expiration/${id}`).patch().json();
+  .url(`/api/consent/${id}`).patch().json();
 }
 
 

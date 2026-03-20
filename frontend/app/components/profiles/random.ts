@@ -84,8 +84,11 @@ async function getFakerData(incFields: string[], gender: "female" | "male"): Pro
     return result;
 }
 
-export async function randomUser(incFields: string[]): Promise<RandomProfile | undefined> {
+export async function randomUser(incFields: string[], faker?: boolean): Promise<RandomProfile | undefined> {
     const gender = female() ? "female" : "male";
+    if (faker) {
+        return await getFakerData(incFields, gender);
+    }
     let toInclude = incFields.join(",");
     let response = await fetch(`https://randomuser.me/api/?gender=${gender}&inc=${toInclude}`,
         {

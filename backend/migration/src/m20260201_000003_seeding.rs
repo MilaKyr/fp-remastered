@@ -9,7 +9,7 @@ use uuid::Uuid;
 use image_base64::to_base64;
 use time::{Date, PrimitiveDateTime, Time};
 use time::macros::format_description;
-use crate::read::{backend_hash_password, documents_directory, read_file};
+use crate::read::{backend_hash_password, read_file};
 use crate::sea_orm::ActiveValue;
 
 
@@ -62,7 +62,6 @@ impl MigrationTrait for Migration {
                 created_at: Set(PrimitiveDateTime::new(Date::parse("2025-01-02", &date_format).unwrap(), Time::parse("12:00:00", &time_format).unwrap())),
                 ..Default::default()
             };
-            let path = documents_directory(id.clone()).expect("Failed to create directory for rp documents");
 
             for uri in rp.redirect_uri.iter() {
                 rp_redirects.push(entity::redirect_uri::ActiveModel {

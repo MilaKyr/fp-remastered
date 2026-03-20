@@ -7,7 +7,7 @@ use actix_web::web::{Data, Json, Path};
 use actix_web::{delete, get, patch, post, Responder};
 use uuid::Uuid;
 
-#[post("/")]
+#[post("")]
 pub async fn create_consent(
     payload: Json<Consent>,
     state: Data<AppState>,
@@ -21,33 +21,6 @@ pub async fn create_consent(
     Ok(Json("success"))
 }
 
-
-#[get("/{consent_id}")]
-pub async fn get_consent(
-    consent_id: Path<Uuid>,
-    state: Data<AppState>,
-    user: Option<Identity>,
-) -> actix_web::Result<impl Responder, ApiError> {
-    let user_id = verify_user(&user, &state).await?;
-    let consent = state
-        .get_consent(&user_id, &consent_id.into_inner())
-        .await
-        .map_err(|err| Into::<ApiError>::into(err))?;
-    Ok(Json(consent))
-}
-
-#[get("/")]
-pub async fn get_consents_for(
-    state: Data<AppState>,
-    user: Option<Identity>,
-) -> actix_web::Result<impl Responder, ApiError> {
-    let user_id = verify_user(&user, &state).await?;
-    let consent = state
-        .get_consents_for(&user_id)
-        .await
-        .map_err(|err| Into::<ApiError>::into(err))?;
-    Ok(Json(consent))
-}
 
 #[delete("/{consent_id}")]
 pub async fn revoke_consent(
@@ -63,7 +36,7 @@ pub async fn revoke_consent(
     Ok(())
 }
 
-#[patch("/expiration/{consent_id}")]
+#[patch("/{consent_id}")]
 pub async fn change_expiration(
     consent_id: Path<Uuid>,
     payload: Json<ExpireAfter>,
@@ -78,8 +51,34 @@ pub async fn change_expiration(
     Ok(Json("success"))
 }
 
+#[get("/{consent_id}")]
+pub async fn get_consent(
+    consent_id: Path<Uuid>,
+    state: Data<AppState>,
+    user: Option<Identity>,
+) -> actix_web::Result<impl Responder, ApiError> {
+    let user_id = verify_user(&user, &state).await?;
+    let consent = state
+        .get_consent(&user_id, &consent_id.into_inner())
+        .await
+        .map_err(|err| Into::<ApiError>::into(err))?;
+    Ok(Json(consent))
+}
 
-#[delete("/")]
+#[get("")]
+pub async fn get_consents_for(
+    state: Data<AppState>,
+    user: Option<Identity>,
+) -> actix_web::Result<impl Responder, ApiError> {
+    let user_id = verify_user(&user, &state).await?;
+    let consent = state
+        .get_consents_for(&user_id)
+        .await
+        .map_err(|err| Into::<ApiError>::into(err))?;
+    Ok(Json(consent))
+}
+
+#[delete("")]
 pub async fn delete_all_consents_for(
     state: Data<AppState>,
     user: Option<Identity>,

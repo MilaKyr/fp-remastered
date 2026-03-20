@@ -22,33 +22,6 @@ async fn profile_detail(
     Ok(Json(flat_profile))
 }
 
-#[get("/")]
-async fn profiles_for(
-    state: Data<AppState>,
-    user: Option<Identity>,
-) -> actix_web::Result<impl Responder> {
-    let user_id = verify_user(&user, &state).await?;
-    let profiles = state
-        .get_profiles_for(&user_id)
-        .await
-        .map_err(|_| ApiError::InternalError)?;
-    Ok(Json(profiles))
-}
-
-#[post("/")]
-async fn create_profile(
-    state: Data<AppState>,
-    payload: Json<UploadProfile>,
-    user: Option<Identity>,
-) -> actix_web::Result<impl Responder, ApiError> {
-    let user_id = verify_user(&user, &state).await?;
-    let id = state
-        .create_profile(&user_id, payload.into_inner())
-        .await
-        .map_err(|_| ApiError::InternalError)?;
-    Ok(Json(id))
-}
-
 #[put("/{profile_id}")]
 async fn update_profile(
     profile_id: Path<Uuid>,
@@ -78,7 +51,36 @@ async fn delete_profile(
     Ok(())
 }
 
-#[delete("/")]
+#[get("")]
+async fn profiles_for(
+    state: Data<AppState>,
+    user: Option<Identity>,
+) -> actix_web::Result<impl Responder> {
+    let user_id = verify_user(&user, &state).await?;
+    let profiles = state
+        .get_profiles_for(&user_id)
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    Ok(Json(profiles))
+}
+
+#[post("")]
+async fn create_profile(
+    state: Data<AppState>,
+    payload: Json<UploadProfile>,
+    user: Option<Identity>,
+) -> actix_web::Result<impl Responder, ApiError> {
+    let user_id = verify_user(&user, &state).await?;
+    let id = state
+        .create_profile(&user_id, payload.into_inner())
+        .await
+        .map_err(|_| ApiError::InternalError)?;
+    Ok(Json(id))
+}
+
+
+
+#[delete("")]
 async fn delete_profiles(
     state: Data<AppState>,
     user: Option<Identity>,

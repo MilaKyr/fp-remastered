@@ -19,7 +19,7 @@ import { fetcher } from "@/app/fetcher";
 import { createNewProfile, getProfile, updateProfile } from "@/app/(auth)/utils";
 import { FormValues } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { UploadAvatar } from "../DropZoneAvatar";
 import { randomUser } from "./random";
 import { faker } from "@faker-js/faker";
@@ -32,6 +32,7 @@ export function ProfileForm(props: {
   onSelect?: (id: string) => void,
   submitLabel: string
 }) {
+  let currentPath = usePathname();
   const id = Math.floor(Math.random() * (11 - 1) + 1);
   const router = useRouter();
   const { data: categories, error, isLoading: loadingCategories } = useSWR("/api/config/profile_categories", fetcher);
@@ -184,10 +185,15 @@ export function ProfileForm(props: {
 
   const setRandomValues = async () => {
     setLoading(true);
-    const fields = ["login", "title", "name",
+    const fields = props.required && props.required.size > 0 ? [...props.required] : ["login", "title", "name",
       "surname", "gender", "picture", "phone",
       "dob", "location", "occupation", "company"];
-    const user = await randomUser(fields);
+    let user;
+      if (currentPath.includes("auth/oauth/authorise")) {
+       user = await randomUser(fields, true);
+    } else {
+        user = await randomUser(fields);
+    }
     if (user) {
       if (fields.includes("occupation")) {
         user.occupation = faker.person.jobTitle();

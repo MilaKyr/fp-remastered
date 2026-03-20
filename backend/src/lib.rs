@@ -100,18 +100,20 @@ fn init(cfg: &mut web::ServiceConfig) {
         .service(
             scope("/api")
                 .service(
-                    scope("/consents")
-                        .service(get_consents_for)
-                        .service(delete_all_consents_for),
-                )
-                .service(
                     scope("/consent")
+                        .service(get_consents_for)
+                        .service(delete_all_consents_for)
                         .service(create_consent)
                         .service(get_consent)
                         .service(revoke_consent)
                         .service(change_expiration)
                         .service(update_shared_claims)
                         .service(get_shared_claims)
+                        .service(
+                            scope("/client")
+                                .service(check_client_scopes)
+                                .service(get_client_basic),
+                        )
                 )
                 .service(login)
                 .service(register)
@@ -145,17 +147,9 @@ fn init(cfg: &mut web::ServiceConfig) {
                         .service(profile_detail)
                         .service(update_profile)
                         .service(delete_profile)
-                        .service(create_profile),
-                )
-                .service(
-                    scope("/profiles")
+                        .service(create_profile)
                         .service(delete_profiles)
                         .service(profiles_for),
-                )
-                .service(
-                    scope("/client")
-                        .service(check_client_scopes)
-                        .service(get_client_basic),
                 )
                 .service(
                     scope("/business")
