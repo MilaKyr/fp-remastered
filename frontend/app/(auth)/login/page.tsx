@@ -77,7 +77,7 @@ export default function LoginForm() {
         localStorage.setItem("stretchedMasterKey", Buffer.from(stretched).toString("hex"));
         localStorage.setItem("userKey", user.key);
         if (user.otp_enabled) {
-          router.push("/login/two-factor-authentication?callbackUrl=" + callbackUrl + createQueryString())
+          router.push("/login/two-factor-authentication?callbackUrl=" + callbackUrl +  "&" + createQueryString())
         }  else if (token !== undefined && token !== null) {
           if (callbackUrl.startsWith("/dashboard")) {
             router.push(callbackUrl + "?" + createQueryString() + "?onboarding=true");
