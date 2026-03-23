@@ -33,4 +33,3 @@ it('renders correctly', () => {
   const { container } = renderLight(<LoginForm />)
   expect(container).toMatchSnapshot()
 });
-

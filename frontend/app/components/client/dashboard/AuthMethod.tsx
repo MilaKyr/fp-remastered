@@ -1,5 +1,6 @@
 import { Group, Rating, Stack, Title, Tooltip, UnstyledButton, Text, useComputedColorScheme } from "@mantine/core"
 import { IconExternalLink, IconShieldCheckFilled } from "@tabler/icons-react"
+import { getMoreSecureMethod, getSecurityValue } from "./utils";
 
 /**
  * Component shows the authentication information on the Home page
@@ -9,31 +10,6 @@ import { IconExternalLink, IconShieldCheckFilled } from "@tabler/icons-react"
 export const AuthMethod = (props: { authMethod: string }) => {
     // gtet current color scheme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
-
-    // creates a string with more secure methods than currently selected
-    const getMoreSecureMethod = () => {
-        let start = "More secure methods are:"
-        if (props.authMethod === "Secret Basic") {
-            return `${start} Secret POST, Secret JWT, Private JWT`
-        } else if (props.authMethod === "Secret POST") {
-            return `${start} Secret JWT, Private JWT`
-        } else if (props.authMethod === "Secret JWT") {
-            return `${start} Private JWT`
-        }
-        return "This is the most secure method";
-    }
-
-    // computes the security level of the current authentication method from 1 to 4
-    const getSecurityValue = () => {
-        if (props.authMethod === "Secret Basic") {
-            return 1
-        } else if (props.authMethod === "Secret POST") {
-            return 2
-        } else if (props.authMethod === "Secret JWT") {
-            return 3
-        }
-        return 4;
-    }
 
     return (
         <Stack>
@@ -48,8 +24,8 @@ export const AuthMethod = (props: { authMethod: string }) => {
                 <Stack gap={5}>
                     <Group justify="space-between">
                         <Text fw={700}>{props.authMethod}</Text>
-                        <Tooltip label={getMoreSecureMethod()}>
-                            <Rating count={4} value={getSecurityValue()} readOnly
+                        <Tooltip label={getMoreSecureMethod(props.authMethod)}>
+                            <Rating id='rating' count={4} value={getSecurityValue(props.authMethod)} readOnly
                                 emptySymbol={<IconShieldCheckFilled size={16} aria-label="Blank shield" />} fullSymbol={<IconShieldCheckFilled color="teal" size={16} aria-label="Filled shield" />} />
                         </Tooltip>
                     </Group>

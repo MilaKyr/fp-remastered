@@ -17,7 +17,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { nprogress } from "@mantine/nprogress";
 import { base64Image } from "@/app/components/utils";
-import { modals } from "@mantine/modals";
 dayjs.extend(relativeTime);
 
 // Props for table head

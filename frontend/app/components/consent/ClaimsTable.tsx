@@ -105,6 +105,7 @@ export const ClaimsTable = (props: {
                     {
                         props.scope.optional ? (
                             <Checkbox
+                                id={`Select ${props.name}`}
                                 aria-label={`Select ${props.name}`}
                                 defaultChecked={props.checked}
                                 disabled={!props.scope.optional || props.disabled}
@@ -169,8 +170,16 @@ export const ClaimsTable = (props: {
                         name="Photo"
                         checked={props.selectedClaims.has("photo") && props.selectedProfile?.photo !== undefined}
                         disabled={props.selectedProfile?.photo === undefined}
-                        ProfileValue={props.selectedProfile && <Avatar alt="Avatar" src={props.selectedProfile?.photo?.value.startsWith("http") ?
+                        ProfileValue={props.selectedProfile && <Avatar id='avatar' alt="Avatar" src={props.selectedProfile?.photo?.value.startsWith("http") ?
                             props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} />}
+                    />
+
+                    <Row
+                        scope={props.scopes.title}
+                        name="Title"
+                        checked={props.selectedClaims.has("title") && props.selectedProfile?.title !== undefined}
+                        disabled={props.selectedProfile?.title === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.title?.value}</Text>}
                     />
 
                     <Row
@@ -214,6 +223,41 @@ export const ClaimsTable = (props: {
                         ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.email?.value}</Text>}
                     />
 
+                    <Row
+                        scope={props.scopes.occupation}
+                        name="Occupation"
+                        checked={props.selectedClaims.has("occupation") && props.selectedProfile?.occupation !== undefined}
+                        disabled={props.selectedProfile?.occupation === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.occupation?.value}</Text>}
+                    />
+
+
+
+                    <Row
+                        scope={props.scopes.company}
+                        name="Company"
+                        checked={props.selectedClaims.has("company") && props.selectedProfile?.company !== undefined}
+                        disabled={props.selectedProfile?.company === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.company?.value}</Text>}
+                    />
+
+
+                    <Row
+                        scope={props.scopes.phone}
+                        name="Phone"
+                        checked={props.selectedClaims.has("phone") && props.selectedProfile?.phone !== undefined}
+                        disabled={props.selectedProfile?.phone === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.phone?.value}</Text>}
+                    />
+
+                    <Row
+                        scope={props.scopes.gender}
+                        name="Gender"
+                        checked={props.selectedClaims.has("gender") && props.selectedProfile?.gender !== undefined}
+                        disabled={props.selectedProfile?.gender === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.gender?.value}</Text>}
+                    />
+
 
                     {props?.scopes.address && <Table.Tr>
                         <Table.Td>
@@ -240,6 +284,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.country}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                id="Select country"
                                 aria-label="Select country"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_country")) && props.selectedProfile?.address !== undefined}
@@ -258,6 +303,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.city}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                id="Select city"
                                 aria-label="Select city"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_city")) && props.selectedProfile?.address?.value?.city !== undefined}
@@ -276,6 +322,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.street}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                id="Select street name"
                                 aria-label="Select street name"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_street")) && props.selectedProfile?.address?.value?.street !== undefined}
@@ -294,6 +341,7 @@ export const ClaimsTable = (props: {
                         {props.selectedProfile && <Table.Td><Text>{props.selectedProfile.address?.value.street_number}</Text></Table.Td>}
                         <Table.Td>
                             <Checkbox
+                                id='Select street number'
                                 aria-label="Select street number"
                                 disabled={!props.scopes.address.optional || props.selectedProfile?.address === undefined}
                                 checked={(!props.scopes.address.optional || props.selectedClaims.has("address_number")) && props.selectedProfile?.address?.value?.street_number !== undefined}

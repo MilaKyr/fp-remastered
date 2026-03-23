@@ -163,6 +163,7 @@ const PasswordTab = () => {
         <>
             <Space h="xl" />
             <Alert
+                id='info-alert'
                 my={20}
                 radius="md" variant="light" color={computedColorScheme === "light" ? "#e8590c" : "yellow"}
                 title={<Title order={5}>Warning</Title>} icon={<IconInfoTriangle aria-label="Information icon" />}>
@@ -171,7 +172,9 @@ const PasswordTab = () => {
             <form onSubmit={form.onSubmit(submit)}>
 
                 <Stack hiddenFrom="sm">
-                    <PasswordInput required label="Current password"
+                    <PasswordInput 
+                        id='password-input'
+                        required label="Current password"
                         visibilityToggleButtonProps={{
                             'aria-label': 'Toggle password visibility',
 
@@ -180,7 +183,8 @@ const PasswordTab = () => {
                         mt="md"
                         key={form.key('current')}
                         {...form.getInputProps('current')} />
-                    <PasswordInput required label="New password"
+                    <PasswordInput
+                        id='new-password-input' required label="New password"
                         description={<Text component="span" c={dimmed} size="xs">Minimum 16 characters</Text>}
                         mt="md"
                         onMouseLeave={() => estimatePassStrength()}
@@ -194,6 +198,7 @@ const PasswordTab = () => {
 
                     <PasswordStrength passwordStrength={passStrength} />
                     <PasswordInput
+                    id='visibility-password-input'
                         visibilityToggleButtonProps={{
                             'aria-label': 'Toggle password visibility',
 
@@ -211,7 +216,8 @@ const PasswordTab = () => {
 
                 </Stack>
                 <Stack gap={5} w={'50%'} visibleFrom="sm" >
-                    <PasswordInput required label="Current password"
+                    <PasswordInput 
+                    id='current-password-input'required label="Current password"
                         visibilityToggleButtonProps={{
                             'aria-label': 'Toggle password visibility',
 
@@ -220,7 +226,8 @@ const PasswordTab = () => {
                         mt="md"
                         key={form.key('current')}
                         {...form.getInputProps('current')} />
-                    <PasswordInput required label="New password"
+                    <PasswordInput
+                    id='new-password-input2' required label="New password"
                         description={<Text component="span" c={dimmed} size="xs">Minimum 16 characters</Text>}
                         mt="md"
                         onMouseLeave={() => estimatePassStrength()}
@@ -234,6 +241,7 @@ const PasswordTab = () => {
 
                     <PasswordStrength passwordStrength={passStrength} />
                     <PasswordInput
+                    id='password-vis2'
                         visibilityToggleButtonProps={{
                             'aria-label': 'Toggle password visibility',
 

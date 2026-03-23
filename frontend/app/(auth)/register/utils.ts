@@ -17,7 +17,7 @@ export async function checkBreach(password: string): Promise<boolean> {
    * @param password  : password
    * @returns hash separated into prefix (the first 5 characters), and suffic
    */
-  function getPasswordHash(password: string): { prefix: string; suffix: string } {
+ export function getPasswordHash(password: string): { prefix: string; suffix: string } {
     var shasum = crypto.createHash('sha1');
     shasum.update(password);
     let hashed = shasum.digest('hex');
@@ -30,7 +30,7 @@ export async function checkBreach(password: string): Promise<boolean> {
    * @param data list of hashes returned from Have I Been Pwnd
    * @returns boolean if suffix exists in the list
    */
-  function existsInBreach(suffix: string, data: string[]): boolean {
+ export function existsInBreach(suffix: string, data: string[]): boolean {
     let found = false;
     data.forEach((candidate: string) => {
       const info = candidate.split(":");
@@ -46,7 +46,7 @@ export async function checkBreach(password: string): Promise<boolean> {
    * @param hash password prefix 
    * @returns list of hashes that match the send hash
    */
-  async function getPwned(hash: string): Promise<string[]> {
+ export async function getPwned(hash: string): Promise<string[]> {
     let response = await fetch(`https://api.pwnedpasswords.com/range/${hash}`);
     let responseText = await response.text();
     return responseText.split("\n");

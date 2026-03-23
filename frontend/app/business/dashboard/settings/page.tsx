@@ -94,15 +94,20 @@ export default function BusinessSettings() {
                 <form onSubmit={emailForm.onSubmit(update)}>
                     <Fieldset legend="Change email">
                         <Alert
+                            id='alert'
                             my={20}
                             radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle aria-label="Important information" />}>
                             Changing email will log you out.
                         </Alert>
-                        <TextInput required label="Current email" w={'50%'}
+                        <TextInput 
+                        id='current-email'
+                        required label="Current email" w={'50%'}
                             key={emailForm.key('old_email')}
                             {...emailForm.getInputProps('old_email')} />
 
-                        <TextInput required label="New email" w={'50%'}
+                        <TextInput 
+                         id='new-email'
+                         required label="New email" w={'50%'}
                             key={emailForm.key('new_email')}
                             {...emailForm.getInputProps('new_email')} />
 

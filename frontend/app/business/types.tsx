@@ -1,9 +1,9 @@
 // Verification status
 export enum VerificationStatus {
     Verified = "Verified",
-    Failed = "Failed",
     InReview = "InReview",
     Denied = "Denied",
+    Needed = "VerificationNeeded"
 }
 
 // Client credentials

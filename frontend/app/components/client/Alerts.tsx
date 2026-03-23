@@ -22,9 +22,9 @@ export const VerificationAlert = (props: {
     const message = props.status === "VerificationNeeded" ? "Complete the fields below to kick-off the verification process. \
     You will receive your secret after successful verification" :
         props.status === "Verified" ? "You're all operational." :
-            props.status === "InReview" ? " Upon completion, you'll be notified by email."
+            props.status === "InReview" ? "Upon completion, you'll be notified by email."
                 : "Your verification failed. More details can be found in your email.";
     return (
-        <Alert variant="light" color={color} title={title} icon={icon}>{message}</Alert>
+        <Alert id='verification-alert' variant="light" color={color} title={title} icon={icon}>{message}</Alert>
     )
 }

@@ -151,6 +151,7 @@ export default function LoginForm() {
                                         <Text size="sm" c="blue" td={"underline"}>Resend</Text></UnstyledButton></Group>
                             </Stack>
                             <LoginPinInput
+                                id="login-input"
                                 length={8}
                                 {...codeForm.getInputProps('code')} />
 
@@ -166,6 +167,7 @@ export default function LoginForm() {
                                 </Button>
 
                                 <Button
+
                                     loading={loadingBtn}
                                     mt="xl"
                                     radius="md"
@@ -181,6 +183,7 @@ export default function LoginForm() {
                     <form onSubmit={emailForm.onSubmit(submitClientEmail)}>
                         <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
                             <TextInput
+                                 id="email-input"
                                 withAsterisk
                                 label="Your company email"
                                 placeholder="you@awesome.company"

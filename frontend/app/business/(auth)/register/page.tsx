@@ -74,7 +74,7 @@ export default function RegistrationForm() {
                 <Group justify="center">
                     <Title ta="center" >Welcome to Noone!</Title>
                 </Group>
-                <Text ta="center" size="sm" c={dimmed}>We're thirlled you decided to do business with us!</Text>
+                <Text ta="center" size="sm" c={dimmed}>We're thrilled you decided to do business with us!</Text>
             </Stack>
             <>
                 <form onSubmit={form.onSubmit(submit)}>
@@ -84,6 +84,7 @@ export default function RegistrationForm() {
                         <Group justify="space-between" align="center">
 
                             <TextInput
+                                id='name-input'
                                 label="Company Legal Name"
                                 placeholder="Noone"
                                 required
@@ -103,6 +104,7 @@ export default function RegistrationForm() {
                         </Group>
 
                         <TextInput
+                            id='email-input'
                             my={12}
                             label="Company Email"
                             placeholder="you@noone.com"

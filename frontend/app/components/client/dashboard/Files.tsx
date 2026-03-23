@@ -36,6 +36,7 @@ export const File = (props: {
     return (
         <Group align="center" justify="flex-start" gap={6}>
             <FileInput
+                id='file-input'
                 w={"50%"}
                 required
                 error={props.error && "Cannot be empty!"}

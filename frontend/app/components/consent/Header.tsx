@@ -26,23 +26,23 @@ export const ConsentHeader = (props: { clientLogo: string, clientName: string })
                 src={base64Image(props.clientLogo)}
             />
         </Flex>
-        <Title visibleFrom="sm">Allow access for {props.clientName} </Title>
+        <Title visibleFrom="sm">Allow access for {props.clientName}</Title>
          <Flex gap={'md'} align={'center'} hiddenFrom="sm">
-            <NooneLogoMini size={64} aria-label="Noone.click logo"/>
+            <NooneLogoMini size={64} aria-label="Noone.click logo mini"/>
             <Image
-                alt="exchanges with"
+                alt="exchanges with (mini)"
                 radius="md"
                 h={30}
                 w={30}
                 src="/exchange.png"
             />
             <Avatar
-                alt={`${props.clientName} logo`}
+                alt={`${props.clientName} logo (mini)`}
                 h={64}
                 w={64}
                 src={base64Image(props.clientLogo)}
             />
         </Flex>
-        <Title ta="center" order={2} hiddenFrom="sm">Allow access for {props.clientName} </Title>
+        <Title ta="center" order={2} hiddenFrom="sm">Allow access for {props.clientName}</Title>
     </Stack>
 )

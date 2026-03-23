@@ -9,7 +9,9 @@ export default function ApiDoc() {
     const { height, width } = useViewportSize();
     
     return (
-        <iframe src={`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/swagger-ui/`}
+        <iframe 
+        id='api-docs'
+        src={`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/swagger-ui/`}
         width={width-70} height={height} allowFullScreen>
         </iframe>
     )

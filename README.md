@@ -7,9 +7,11 @@
 
 ![alt text](./readme_imgs/rating-oauch.png "General")
 
+
 ## Deployed version address: https://noone.click
 ### Check SSO by authenticating on https://rp-example.onrender.com/
 
+Please, take credentials to deployed and local versions from **Appendix F.** in the report!
 
 ## Local version address:
 
@@ -28,7 +30,7 @@ sudo docker exec -it uol_fp-backend-1 cargo test --all
 
 To run coverage:
 ```bash
-sudo docker exec -it uol_fp-backend-1 cargo tarpaulin
+sudo docker exec -it uol_fp-backend-1 cargo tarpaulin --engine Llvm --out Html --out Stdout
 ```
 
 #### Frontend tests
@@ -36,9 +38,4 @@ sudo docker exec -it uol_fp-backend-1 cargo tarpaulin
 To run tests :
 ```bash
 sudo docker exec -it uol_fp-www-frontend-1 npm run test
-```
-
-To run coverage:
-```bash
-sudo docker exec -it uol_fp-backend-1 npm run test:cov
 ```
