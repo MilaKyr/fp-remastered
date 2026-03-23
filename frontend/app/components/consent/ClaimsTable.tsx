@@ -142,6 +142,15 @@ export const ClaimsTable = (props: {
                         ProfileValue={props.selectedProfile && <Avatar alt="Avatar" src={props.selectedProfile?.photo?.value.startsWith("http") ? props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} />}
                     />
 
+                     <Row
+                        scope={props.scopes.title}
+                        name="Title"
+                        checked={props.selectedClaims.has("title") && props.selectedProfile?.title !== undefined}
+                        disabled={props.selectedProfile?.title === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.title?.value}</Text>}
+                    />
+
+
                     <Row
                         scope={props.scopes.name}
                         name="Name"
@@ -181,6 +190,41 @@ export const ClaimsTable = (props: {
                         checked={props.selectedClaims.has("email") && props.selectedProfile?.email !== undefined}
                         disabled={props.selectedProfile?.email === undefined}
                         ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.email?.value}</Text>}
+                    />
+
+                      <Row
+                        scope={props.scopes.occupation}
+                        name="Occupation"
+                        checked={props.selectedClaims.has("occupation") && props.selectedProfile?.occupation !== undefined}
+                        disabled={props.selectedProfile?.occupation === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.occupation?.value}</Text>}
+                    />
+
+
+
+                    <Row
+                        scope={props.scopes.company}
+                        name="Company"
+                        checked={props.selectedClaims.has("company") && props.selectedProfile?.company !== undefined}
+                        disabled={props.selectedProfile?.company === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.company?.value}</Text>}
+                    />
+
+
+                    <Row
+                        scope={props.scopes.phone}
+                        name="Phone"
+                        checked={props.selectedClaims.has("phone") && props.selectedProfile?.phone !== undefined}
+                        disabled={props.selectedProfile?.phone === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.phone?.value}</Text>}
+                    />
+
+                    <Row
+                        scope={props.scopes.gender}
+                        name="Gender"
+                        checked={props.selectedClaims.has("gender") && props.selectedProfile?.gender !== undefined}
+                        disabled={props.selectedProfile?.gender === undefined}
+                        ProfileValue={props.selectedProfile && <Text>{props.selectedProfile.gender?.value}</Text>}
                     />
 
 
