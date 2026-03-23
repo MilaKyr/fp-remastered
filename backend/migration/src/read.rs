@@ -1,9 +1,7 @@
 #[allow(dead_code)]
 
 use std::env::current_dir;
-use std::fs;
 use std::fs::File;
-use std::path::{PathBuf};
 use serde::Deserialize;
 
 use uuid::Uuid;
@@ -15,6 +13,10 @@ use argon2::{
     Argon2,
 };
 
+
+/**
+RP claims
+*/
 #[derive(Deserialize, Debug)]
 pub struct RpClaim {
     pub name: ScopeType,
@@ -22,6 +24,9 @@ pub struct RpClaim {
     pub purpose: String,
 }
 
+/**
+Relying party
+*/
 #[derive(Deserialize, Debug)]
 pub struct RP {
     pub id: Option<Uuid>,
@@ -30,13 +35,15 @@ pub struct RP {
     pub logo_name: String,
     pub auth_method: OidcAuthMethod,
     pub contact_email: String,
-    pub documents: Vec<String>,
     pub redirect_uri: Vec<String>,
     pub claims: Vec<RpClaim>,
     pub secret: String,
     pub key: Option<String>,
 }
 
+/**
+User authentication information
+*/
 #[derive(Deserialize, Debug)]
 pub struct UserAuth {
     pub email: String,
@@ -44,7 +51,9 @@ pub struct UserAuth {
     pub protected_symmetric_key: String,
 }
 
-
+/**
+Shared claims
+*/
 #[derive(Deserialize, Debug)]
 pub struct SharedClaim {
     pub name: ScopeType,
@@ -52,6 +61,9 @@ pub struct SharedClaim {
     pub original_value: String,
 }
 
+/**
+Shared company
+*/
 #[derive(Deserialize, Debug)]
 pub struct SharedCompany {
     pub company: String,
@@ -63,6 +75,9 @@ pub struct SharedCompany {
     pub shared_claims: Vec<SharedClaim>,
 }
 
+/**
+Claim
+*/
 #[derive(Deserialize, Debug)]
 pub struct Claim {
     pub name: ScopeType,
@@ -70,6 +85,9 @@ pub struct Claim {
 }
 
 
+/**
+Profile information
+*/
 #[derive(Deserialize, Debug)]
 pub struct Profile {
     pub category: String,
@@ -77,6 +95,9 @@ pub struct Profile {
     pub shared_company: Vec<SharedCompany>
 }
 
+/**
+User information
+*/
 #[derive(Deserialize, Debug)]
 pub struct User {
     pub auth: UserAuth,
@@ -86,28 +107,29 @@ pub struct User {
     pub profiles: Vec<Profile>
 }
 
+/**
+Full data about users and relying parties
+*/
 #[derive(Deserialize, Debug)]
 pub struct Data {
     pub rps: Vec<RP>,
     pub users: Vec<User>
 }
 
-
+/**
+Function that reads the data file 
+*/
 pub fn read_file() -> Result<Data, SeedingError> {
     let current_path = current_dir().map_err(|err| SeedingError::IOError(err))?;
     let file = File::open(current_path.join("migration/data").join("data.json")).map_err(SeedingError::IOError)?;
     serde_json::from_reader(file).map_err(SeedingError::SerdeJsonError)
 }
 
-pub fn documents_directory(rp_id: Uuid) -> Result<PathBuf, SeedingError> {
-    let current_dir = current_dir().map_err(SeedingError::IOError)?;
-    let full_path = current_dir.join("migration/data").join(&rp_id.to_string());
-    let prefix = full_path.parent().ok_or(SeedingError::PathError)?;
-    fs::create_dir_all(prefix).map_err(SeedingError::IOError)?;
-    Ok(full_path)
-}
 
-
+/**
+Hashes the password
+* `password` - password to hash
+*/
 pub fn backend_hash_password(password: &String) -> String {
     let salt = SaltString::generate(&mut OsRng);
     let argon2 = Argon2::default();
@@ -115,5 +137,15 @@ pub fn backend_hash_password(password: &String) -> String {
     output.to_string()
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_backend_hash_password() {
+        let data = backend_hash_password(&"abc".to_string());
+        assert!(!data.is_empty());
+    }
+}
 
 

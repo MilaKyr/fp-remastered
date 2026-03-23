@@ -39,11 +39,16 @@ interface Props {
 }
 
 
-
+/**
+ * Component that renders the profile
+ * @param props
+ * @returns 
+ */
 export const ProfilePreview = (props: Props) => {
-
+    // current color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
-    
+
+    /**Profile avatar */
     const ProfileAvatar = () => (
         <Avatar
             key={props.username}
@@ -57,6 +62,7 @@ export const ProfilePreview = (props: Props) => {
         ></Avatar>
     )
 
+    // Profile name
     const ProfileName = () => {
         let name = "";
         if (props.title) {
@@ -75,11 +81,12 @@ export const ProfilePreview = (props: Props) => {
             name += props.surname;
         }
         if (name.length > 0) {
-            return (<Group gap={6}><IconUser color="gray" size={16} aria-label="Icon user"/><Text>{name}</Text></Group>)
+            return (<Group gap={6}><IconUser color="gray" size={16} aria-label="Icon user" /><Text>{name}</Text></Group>)
         }
         return null
     }
 
+    // Profile address combined into string
     const Address = () => {
         if (!props?.address) {
             return null;
@@ -111,7 +118,7 @@ export const ProfilePreview = (props: Props) => {
                 <Stack gap={0}>
                     {countryAndCity.length > 0 && (
                         <Group gap={6}>
-                            <IconMap2 color="gray" size={16} aria-label="Icon map"/>
+                            <IconMap2 color="gray" size={16} aria-label="Icon map" />
                             <Text style={{ textWrap: "wrap" }}>{countryAndCity}</Text>
                         </Group>
                     )}
@@ -119,7 +126,7 @@ export const ProfilePreview = (props: Props) => {
                         <Text pl={22} style={{ textWrap: "wrap" }}>{street}</Text>
                     ) : (
                         <Group gap={6}>
-                            <IconMap2 color="gray" size={16} aria-label="Icon map"/>
+                            <IconMap2 color="gray" size={16} aria-label="Icon map" />
                             <Text pl={22} style={{ textWrap: "wrap" }}>{street}</Text>
                         </Group>
                     )}
@@ -128,17 +135,18 @@ export const ProfilePreview = (props: Props) => {
         )
     }
 
+    // profile gender and appropriate icon
     const ProfileGender = () => {
         if (!props.gender) {
             return null;
         }
         let icon;
         if (props.gender.toLocaleLowerCase() === "male") {
-            icon = <IconGenderMale color="gray" size={16} aria-label="Icon gender male"/>;
+            icon = <IconGenderMale color="gray" size={16} aria-label="Icon gender male" />;
         } else if ((props.gender.toLocaleLowerCase() === "female")) {
-            icon = <IconGenderFemale color="gray" size={16} aria-label="Icon gender female"/>;
+            icon = <IconGenderFemale color="gray" size={16} aria-label="Icon gender female" />;
         } else {
-            icon = <IconGenderGenderqueer color="gray" size={16} aria-label="Icon gender queer"/>;
+            icon = <IconGenderGenderqueer color="gray" size={16} aria-label="Icon gender queer" />;
         }
         return <Group gap={6}>{icon}<Text>{props.gender}</Text></Group>
     }
@@ -152,12 +160,12 @@ export const ProfilePreview = (props: Props) => {
 
                         <Stack gap={1} pt={5}>
                             <ProfileName />
-                            {props?.phone && <Group gap={6}><IconPhone color="gray" size={16} aria-label="Icon phone"/><Text>{props.phone}</Text></Group>}
-                            {props?.username && <Group gap={6}><IconAt color="gray" size={16} aria-label="Icon username"/><Text>{props?.username}</Text></Group>}
-                            {props?.email && <Group gap={6}><IconMail color="gray" size={16} aria-label="Icon email"/><Text>{props?.email}</Text></Group>}
-                            {props?.dateOfBirth && <Group gap={6}><IconCake color="gray" size={16} aria-label="Icon date of birth"/><Text>{dayjs(props.dateOfBirth).format('DD.MM.YYYY')}</Text></Group>}
-                            {props?.occupation && <Group gap={6}><IconBriefcaseFilled color="gray" size={16} aria-label="Icon occupation"/><Text>{props?.occupation}</Text></Group>}
-                            {props?.company && <Group gap={6}><IconBuildings color="gray" size={16} aria-label="Icon company"/><Text>{props?.company}</Text></Group>}
+                            {props?.phone && <Group gap={6}><IconPhone color="gray" size={16} aria-label="Icon phone" /><Text>{props.phone}</Text></Group>}
+                            {props?.username && <Group gap={6}><IconAt color="gray" size={16} aria-label="Icon username" /><Text>{props?.username}</Text></Group>}
+                            {props?.email && <Group gap={6}><IconMail color="gray" size={16} aria-label="Icon email" /><Text>{props?.email}</Text></Group>}
+                            {props?.dateOfBirth && <Group gap={6}><IconCake color="gray" size={16} aria-label="Icon date of birth" /><Text>{dayjs(props.dateOfBirth).format('DD.MM.YYYY')}</Text></Group>}
+                            {props?.occupation && <Group gap={6}><IconBriefcaseFilled color="gray" size={16} aria-label="Icon occupation" /><Text>{props?.occupation}</Text></Group>}
+                            {props?.company && <Group gap={6}><IconBuildings color="gray" size={16} aria-label="Icon company" /><Text>{props?.company}</Text></Group>}
                             <Address />
                             <ProfileGender />
                         </Stack>
@@ -165,7 +173,7 @@ export const ProfilePreview = (props: Props) => {
                     {!props.full &&
                         <Group justify="flex-end" pt={5} m={5}>
                             <Tooltip label="This profile misses required information">
-                                <IconInfoTriangle color="yellow" size={18} aria-label="Icon importan info"/>
+                                <IconInfoTriangle color="yellow" size={18} aria-label="Icon importan info" />
                             </Tooltip>
                         </Group>}
 

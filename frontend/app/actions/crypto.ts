@@ -6,7 +6,9 @@ import { SharedProfileAPI } from "../components/consent/types";
 import { DashboardUser } from "@/app/components/dashboard/types";
 import { RandomProfile } from "@/app/components/profiles/random";
 
-
+/**
+ * Consent claim data type
+ */
 export interface ConsentClaim {
     scope_type_id: number,
     scope_type: string,
@@ -14,6 +16,9 @@ export interface ConsentClaim {
     original_value: string,
 }
 
+/**
+ * New consent data type
+ */
 export interface newConsent {
     rp_id: string;
     profile_id: string;
@@ -21,8 +26,15 @@ export interface newConsent {
     scopes?: ConsentClaim[],
 }
 
+/**
+ * Creates a master key 
+ * @param email: email
+ * @param password: password
+ * @returns array buffer that contains the encrypted password with email
+ */
 async function getMasterKey(password: string, email: string): Promise<Buffer<ArrayBuffer>> {
     return new Promise(function (resolve, reject) {
+        // using PBKDF2 with 600,000 iterations
         crypto.pbkdf2(password, email, 600000, 64, 'sha256', (err, derivedKey) => {
             if (err) reject(err);
             resolve(derivedKey)
@@ -30,6 +42,12 @@ async function getMasterKey(password: string, email: string): Promise<Buffer<Arr
     });
 }
 
+/**
+ * Creates a hash of the master key 
+ * @param key: master key
+ * @param password: password
+ * @returns array buffer that contains the hash of the master key
+ */
 async function hashMasterKey(key: Buffer<ArrayBuffer>, password: string): Promise<Buffer<ArrayBuffer>> {
     return new Promise(function (resolve, reject) {
         crypto.pbkdf2(key, password, 600000, 64, 'sha256', (err, derivedKey) => {
@@ -39,6 +57,12 @@ async function hashMasterKey(key: Buffer<ArrayBuffer>, password: string): Promis
     });
 }
 
+/**
+ * Encrypts symmetric key
+ * @param stretchedKey: stretched master key
+ * @param data: symmetric key
+ * @returns hex string representing the encrypted symmetric key with salt
+ */
 export async function encryptSymmetricKey(
     stretchedKey: Uint8Array<ArrayBufferLike>,
     data: CryptoKey,
@@ -50,12 +74,19 @@ export async function encryptSymmetricKey(
     const cipher = crypto.createCipheriv('aes-256-cbc', Buffer.from(stretchedKey.buffer), iv);
     let protectedSymmetricKey = cipher.update(dataBufferArray, undefined, "hex")
     protectedSymmetricKey += cipher.final('hex');
+    // add salt
     protectedSymmetricKey += ":";
     protectedSymmetricKey += Buffer.from(iv.buffer).toString("hex");;
     return protectedSymmetricKey;
 }
 
 
+/**
+ * Encrypts symmetric key with RSA
+ * @param rsaKey: RSA public key
+ * @param data: symmetric key
+ * @returns hex string representing the encrypted symmetric key with salt
+ */
 export async function encryptSymmetricKeyRSA(
     rsaKey: CryptoKey,
     data: CryptoKey,
@@ -72,12 +103,22 @@ export async function encryptSymmetricKeyRSA(
     return protectedSymmetricKey;
 }
 
+/**
+ * Creates master key hash
+ * @param password: user's password
+ * @param email: user's email
+ * @returns hex string representing the hashed master key
+ */
 export async function getMasterKeyHash(password: string, email: string): Promise<string> {
     const masterKey = await getMasterKey(password, email);
     const hashed = await hashMasterKey(masterKey, password);
     return hashed.toString("hex")
 };
 
+/**
+ * Creates symmetric key. Used for encryption and decryption
+ * @returns crypto key
+ */
 export async function createSymmetricKey(): Promise<CryptoKey> {
     return await window.crypto.subtle.generateKey({ name: "AES-CBC", length: 256 },
         true,
@@ -85,22 +126,46 @@ export async function createSymmetricKey(): Promise<CryptoKey> {
     );
 }
 
+/**
+ * Creates encrypted symmetric key from user's credentials
+ * @param password
+ * @param email
+ * @returns hex string of hashed master key
+ */
 export async function createEncryptedKey(password: string, email: string): Promise<string> {
     const symmetricKey = await createSymmetricKey();
     return await encryptKey(password, email, symmetricKey)
 }
 
+/**
+ * Creates stretched master key from user's credentials
+ * @param password
+ * @param email
+ * @returns hex string of hashed master key
+ */
 export async function getStretchedhMasterKey(password: string, email: string): Promise<Uint8Array<ArrayBufferLike>> {
     const masterKey = await getMasterKey(password, email);
     return await stretchMasterKey(masterKey);
 }
 
+/**
+ * Stretches master key
+ * @param masterKey: master key as a buffer
+ * @returns stretched master key as a buffer
+ */
 export async function stretchMasterKey(masterKey: Buffer<ArrayBuffer>): Promise<Uint8Array<ArrayBufferLike>> {
     let enc = new TextEncoder();
     let { key } = await hkdf.compute(masterKey, 'SHA-256', 32, `${process.env.NEXT_PUBLIC_HKDF_INFO}`, enc.encode(`${process.env.NEXT_PUBLIC_HKDF_SALT}`));
     return key;
 }
 
+/**
+ * Encrypts data
+ * @param message: text to be encrypted
+ * @param key: crypto key for encryption
+ * @param algorithm: algorithm name, optional. Defaults to "AES-CBC"
+ * @returns hex string represeing the encrypted message and salt (after .)
+ */
 export async function encrypt(message: string, key: CryptoKey, algorithm?: string | undefined): Promise<string> {
     const alg = algorithm ? algorithm : "AES-CBC";
     let enc = new TextEncoder();
@@ -113,6 +178,11 @@ export async function encrypt(message: string, key: CryptoKey, algorithm?: strin
     return res;
 }
 
+/**
+ * Decrypts data
+ * @param ciphertext: text to be decrypted
+ * @returns plaintext, or null is key is not in localStorage
+ */
 export async function decryptValue(ciphertext: string): Promise<string | undefined> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -123,6 +193,12 @@ export async function decryptValue(ciphertext: string): Promise<string | undefin
     }
 }
 
+/**
+ * Encrypts multiple values.
+ * Created as a separate function for optimisation purposes
+ * @param plaintexts: list of texts to be encrypted
+ * @returns list of hex strings represeing the encrypted message and salt (after .)
+ */
 export async function encryptValues(plaintexts: string[]): Promise<string[] | undefined> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -140,6 +216,12 @@ export async function encryptValues(plaintexts: string[]): Promise<string[] | un
     return;
 }
 
+/**
+ * Encrypts value.
+ * Gets the encryption key from the local storage
+ * @param plaintexts: text to be encrypted
+ * @returns hex strings represeing the encrypted message and salt (after .)
+ */
 export async function encryptValue(plaintext: string): Promise<string | undefined> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -151,6 +233,12 @@ export async function encryptValue(plaintext: string): Promise<string | undefine
     return;
 }
 
+/**
+ * Checks if password and email produce the same stretched encrypted key as one stored in local storage  
+ * Gets the encryption key from the local storage
+ * @param plaintexts: text to be encrypted
+ * @returns hex strings represeing the encrypted message and salt (after .)
+ */
 export async function validPassword(password: string, email: string): Promise<boolean> {
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
     if (storedStretchedMasterKey) {
@@ -162,8 +250,16 @@ export async function validPassword(password: string, email: string): Promise<bo
 }
 
 
+/**
+ * Inner function to decrypt the text
+ * @param ciphertext: ciphertext
+ * @param key: Crypti Key to use
+ * @returns plaintext
+ */
 export async function decrypt(ciphertext: string, key: CryptoKey): Promise<string> {
+    // separate salt and ciphertext
     let info = ciphertext.split(".");
+    // convert the salt from hex to buffer
     let iv = Buffer.from(info[1], "hex");
     const encrypted = await window.crypto.subtle.decrypt(
         { name: "AES-CBC", iv }, key, Buffer.from(ciphertext, "hex"));
@@ -171,6 +267,13 @@ export async function decrypt(ciphertext: string, key: CryptoKey): Promise<strin
     return textDecoder.decode(encrypted);
 }
 
+/**
+ * Encrypts key with credentials and crypto key
+ * @param password: password
+ * @param email: email
+ * @param key: CryptoKey to encrypt 
+ * @returns plaintext
+ */
 async function encryptKey(
     password: string,
     email: string,
@@ -181,34 +284,70 @@ async function encryptKey(
     return await encryptSymmetricKey(stretchedMasterKey, key);
 }
 
+/**
+ * Re-encrypts key with email and crypto key
+ * @param password: password
+ * @param email: email
+ * @param newEmail: new email
+ * @param key: CryptoKey to encrypt 
+ * @returns plaintext
+ */
 export async function reEncryptKeyWithEmail(
     password: string,
     email: string,
     newEmail: string,
     key: string,
 ): Promise<string> {
+    // create current master key
     const oldMasterKey = await getMasterKey(password, email);
+    // create current stretched master key
     const oldStretchedMasterKey = await stretchMasterKey(Buffer.from(oldMasterKey.buffer));
+    // decrypt symmetric key
     const plainSymmetricKey = await decryptSymmetricKey(oldStretchedMasterKey, key);
+    // create new master key
     const newMasterKey = await getMasterKey(password, newEmail);
+    // create new master stretched master key
     const newStretchedMasterKey = await stretchMasterKey(Buffer.from(newMasterKey.buffer));
+    // re-enrypt symmetric key with new stretched master key
     return await encryptSymmetricKey(newStretchedMasterKey, plainSymmetricKey);
 }
 
+
+/**
+ * Re-encrypts key with new password and crypto key
+ * @param password: password
+ * @param newPassword: new password
+ * @param email: email
+ * @param key: CryptoKey to encrypt 
+ * @returns plaintext
+ */
 export async function reEncryptKeyWithPassword(
     password: string,
     newPassword: string,
     email: string,
     key: string,
 ): Promise<string> {
+    // create current master key
     const oldMasterKey = await getMasterKey(password, email);
+    // create current stretched master key
     const oldStretchedMasterKey = await stretchMasterKey(Buffer.from(oldMasterKey.buffer));
+     // decrypt symmetric key
     const plainSymmetricKey = await decryptSymmetricKey(oldStretchedMasterKey, key);
+    // create new master key
     const newMasterKey = await getMasterKey(newPassword, email);
+    // create new master stretched master key
     const newStretchedMasterKey = await stretchMasterKey(Buffer.from(newMasterKey.buffer));
+    // re-enrypt symmetric key with new stretched master key
     return await encryptSymmetricKey(newStretchedMasterKey, plainSymmetricKey);
 }
 
+/**
+ * Decrypts the key
+ * @param password: password
+ * @param email: email
+ * @param cipherKey: key as string
+ * @returns decrypted symmetric key
+ */
 export async function decryptKey(
     password: string,
     email: string,
@@ -219,7 +358,12 @@ export async function decryptKey(
     return await decryptSymmetricKey(stretchedMasterKey, cipherKey);
 }
 
-
+/**
+ * Inner function that decrypts the key
+ * @param stretchedKey: stretched master key
+ * @param data: key as a string
+ * @returns crypto key
+ */
 export async function decryptSymmetricKey(
     stretchedKey: Uint8Array<ArrayBufferLike>,
     data: string,
@@ -237,6 +381,11 @@ export async function decryptSymmetricKey(
 }
 
 
+/**
+ * Decrypts multiple profiles
+ * @param profiles: list of profiles
+ * @returns list of decrypted profiles
+ */
 export async function decryptProfiles(profiles: ApiProfile[]): Promise<ApiProfile[] | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -254,6 +403,11 @@ export async function decryptProfiles(profiles: ApiProfile[]): Promise<ApiProfil
     return null;
 }
 
+/**
+ * Decrypts multiple GDPR profiles
+ * @param profiles: list of profiles
+ * @returns list of decrypted profiles
+ */
 export async function decryptGdprProfiles(profiles: ApiGdprProfile[]): Promise<ApiGdprProfile[] | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -271,6 +425,11 @@ export async function decryptGdprProfiles(profiles: ApiGdprProfile[]): Promise<A
     return null;
 }
 
+/**
+ * Decrypts GDPR profile
+ * @param profiles: profiles
+ * @returns decrypted profile
+ */
 export async function decryptGdprProfile(profile: ApiGdprProfile): Promise<ApiGdprProfile | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -283,6 +442,11 @@ export async function decryptGdprProfile(profile: ApiGdprProfile): Promise<ApiGd
     return null;
 }
 
+/**
+ * Decrypts user's dahsbord information
+ * @param user: DashboardUser
+ * @returns decrypted dashboard
+ */
 export async function decryptDashboardUser(user: DashboardUser): Promise<DashboardUser | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -295,7 +459,11 @@ export async function decryptDashboardUser(user: DashboardUser): Promise<Dashboa
     return null;
 }
 
-
+/**
+ * Decrypts user's single profile
+ * @param profile: profile
+ * @returns decrypted profile
+ */
 export async function decryptProfile(profile: ApiProfile): Promise<ApiProfile | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -307,6 +475,11 @@ export async function decryptProfile(profile: ApiProfile): Promise<ApiProfile | 
     return null;
 }
 
+/**
+ * Decrypts shared data
+ * @param profile: profile
+ * @returns decrypted profile
+ */
 export async function decryptSharedProfile(profile: SharedProfileAPI): Promise<SharedProfileAPI | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -318,6 +491,12 @@ export async function decryptSharedProfile(profile: SharedProfileAPI): Promise<S
     return null;
 }
 
+/**
+ * Decrypts user with the key (inner function)
+ * @param user: dashboard user data type
+ * @param key: CryptoKey to use for decryption
+ * @returns decrypted dashboard
+ */
 async function decryptUser(user: DashboardUser, key: CryptoKey): Promise<DashboardUser> {
     if (user.name) {
         let decrypted = await decrypt(user.name, key);
@@ -342,8 +521,13 @@ async function decryptUser(user: DashboardUser, key: CryptoKey): Promise<Dashboa
 }
 
 
-
-export async function decryptProfileWithKey(profile: ApiProfile, key: CryptoKey): Promise<ApiProfile> {
+/**
+ * Inner function to decrypt the profile's data
+ * @param profile: profile
+ * @param key: CryptoKey to use for decryption
+ * @returns decrypted profile
+ */
+async function decryptProfileWithKey(profile: ApiProfile, key: CryptoKey): Promise<ApiProfile> {
 
     if (profile.name) {
         let decrypted = await decrypt(profile.name.value, key);
@@ -451,7 +635,12 @@ export async function decryptProfileWithKey(profile: ApiProfile, key: CryptoKey)
     return profile;
 }
 
-
+/**
+ * Inner function to decrypt GDPR profile's data
+ * @param profile: profile
+ * @param key: CryptoKey to use for decryption
+ * @returns decrypted profile
+ */
 export async function decryptGdprProfileWithKey(profile: ApiGdprProfile, key: CryptoKey): Promise<ApiGdprProfile> {
 
     if (profile.name) {
@@ -560,6 +749,12 @@ export async function decryptGdprProfileWithKey(profile: ApiGdprProfile, key: Cr
     return profile;
 }
 
+/**
+ * Inner function to decrypt shared profile's data
+ * @param profile: profile
+ * @param key: CryptoKey to use for decryption
+ * @returns decrypted profile
+ */
 export async function decryptSharedProfileWithKey(profile: SharedProfileAPI, key: CryptoKey): Promise<SharedProfileAPI> {
     if (profile.name) {
         let decrypted = await decrypt(profile.name.value, key);
@@ -667,6 +862,10 @@ export async function decryptSharedProfileWithKey(profile: SharedProfileAPI, key
     return profile;
 }
 
+/**
+ * Gets encrypted symmetric key from storage and decrypts it
+ * @returns crypto key
+ */
 async function decryptKeyFromStorage(): Promise<CryptoKey | null> {
     let userKey = localStorage.getItem("userKey");
     let storedStretchedMasterKey = localStorage.getItem("stretchedMasterKey");
@@ -677,11 +876,21 @@ async function decryptKeyFromStorage(): Promise<CryptoKey | null> {
     return null;
 }
 
+/**
+ * Tranforms profile category.
+ * If custom category is selected, it takes the data from `other` field
+ * @param category: category name
+ * @param other: value from 'other category' field
+ * @returns either strinf or object {Other: "..."}
+ */
 function getProfileCategory(category: string, other: string): string | { Other: string; } {
     return category === "My custom category" ? other : category;
 }
 
-
+/**
+ * Gets scope IDs either from localStorage or by requesting them from backend
+ * @returns ScopeIDs data
+ */
 export async function getScopeInformation(): Promise<ScopeIDs> {
     let storedScopes = localStorage.getItem("scopeIds");
     if (storedScopes === null) {
@@ -692,7 +901,11 @@ export async function getScopeInformation(): Promise<ScopeIDs> {
     return JSON.parse(storedScopes);
 }
 
-
+/**
+ * Encrypt profile
+ * @param values: form values about profile
+ * @returns profile to send on the backend
+ */
 export async function encryptProfile(values: FormValues): Promise<UploadProfile | null> {
     let scopes = await getScopeInformation();
     let decryptedKey = await decryptKeyFromStorage();
@@ -777,6 +990,7 @@ export async function encryptProfile(values: FormValues): Promise<UploadProfile 
                 { "id": scopes.photo, "value": encryptedPhoto }
             )
         };
+        // construct empty address
         let address: {
             country: string | undefined;
             city: string | undefined;
@@ -788,24 +1002,27 @@ export async function encryptProfile(values: FormValues): Promise<UploadProfile 
             street: undefined,
             street_number: undefined
         };
+        // if address is present and has country
         if (values.addressCountry && values.addressCountry.length > 0) {
             let encryptedCountry = await encrypt(values.addressCountry, decryptedKey);
             address.country = encryptedCountry;
         }
+        // if address is present and has city
         if (values.addressCity && values.addressCity.length > 0) {
             let encryptedCity = await encrypt(values.addressCity, decryptedKey);
             address.city = encryptedCity;
         }
+        // if address is present and has street
         if (values.addressStreet && values.addressStreet.length > 0) {
             let encryptedStreet = await encrypt(values.addressStreet, decryptedKey);
             address.street = encryptedStreet;
         }
-
+        // if address is present and has street number
         if (values.addressNumber && values.addressNumber.length > 0) {
             let encryptedNumber = await encrypt(values.addressNumber, decryptedKey);
             address.street_number = encryptedNumber;
         }
-
+        // if anything is not empty, insert address into profile details
         if (address.country ||
             address.city ||
             address.street ||
@@ -820,6 +1037,11 @@ export async function encryptProfile(values: FormValues): Promise<UploadProfile 
     return null;
 }
 
+/**
+ * Encrypt random profile
+ * @param values: random profile values
+ * @returns profile to send on the backend
+ */
 export async function encryptRandomProfile(values: RandomProfile): Promise<UploadProfile | null> {
     let scopes = await getScopeInformation();
     let decryptedKey = await decryptKeyFromStorage();
@@ -944,6 +1166,12 @@ export async function encryptRandomProfile(values: RandomProfile): Promise<Uploa
     return null;
 }
 
+/**
+ * Encrypt random profile
+ * @param values: random profile values
+ * @returns profile to send on the backend
+ * @source https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/importKey
+ */
 function str2ab(str: string) {
   const buf = new ArrayBuffer(str.length);
   const bufView = new Uint8Array(buf);
@@ -954,6 +1182,15 @@ function str2ab(str: string) {
 }
 
 
+/**
+ * Encrypt consent
+ * @param rpId: RP ID
+ * @param clientKey: RP public key
+ * @param selectedProfile: profile data
+ * @param scopes: RP registered scope's information
+ * @param selectedClaims: claims that user agreed to share
+ * @returns encrypted consent
+ */
 export async function encryptConsent(
     rpId: string,
     clientKey: string,
@@ -961,12 +1198,14 @@ export async function encryptConsent(
     scopes: ClientClaims,
     selectedClaims: Set<string>,
 ): Promise<newConsent> {
-   
+   // decrypted symmetric key to encrypt original data
     let decryptedKey = await decryptKeyFromStorage();
     let toSend: newConsent = {
         rp_id: rpId,
         profile_id: selectedProfile.id,
     };
+    // transform public key so it can be read into window.crypto library
+
     const pemHeader = "-----BEGIN PUBLIC KEY-----";
     const pemFooter = "-----END PUBLIC KEY-----";
     const pemContents = clientKey.substring(
@@ -985,11 +1224,16 @@ export async function encryptConsent(
         false,
         ["wrapKey"],
     );
+    // create new symmetric key for consent
     let aeskey = await createSymmetricKey();
     let encryptedAeskey = await window.crypto.subtle.wrapKey("raw", aeskey, key, { name: 'RSA-OAEP' });
     const toAddKey = Buffer.from(encryptedAeskey).toString("base64");
     let selectedScopes = [];
     if (selectedProfile && decryptedKey) {
+        // for every scope check if 
+        // 1) RP has this scope registered
+        // 2) scope is mandatory OR was selected by the user
+        // 3) profile has this value
         if (scopes.name && (!scopes.name.optional || selectedClaims.has("name")) && selectedProfile.name) {
 
             selectedScopes.push({
@@ -999,6 +1243,7 @@ export async function encryptConsent(
                 original_value: await encrypt(selectedProfile.name.value, decryptedKey)
             });
         }
+
         if (scopes.photo && (!scopes.photo.optional || selectedClaims.has("photo")) && selectedProfile.photo) {
             selectedScopes.push({
                 scope_type_id: scopes.photo.id,

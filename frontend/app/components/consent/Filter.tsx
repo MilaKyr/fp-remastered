@@ -2,7 +2,13 @@ import { Accordion, Button, Group, Select } from "@mantine/core";
 import { IconFilter2 } from "@tabler/icons-react";
 import React from "react";
 
-
+/**
+ * Filer to filter profiles
+ * @param gender gender options to select
+ * @param categories categories to select from
+ * @param onClick functio when filter is applied
+ * @param onReset function to reset filter
+ */
 const FilterProfiles = (
   props: {
     gender: string[],
@@ -23,7 +29,7 @@ const FilterProfiles = (
   return (
     <Accordion variant="separated">
       <Accordion.Item value="Filter">
-        <Accordion.Control icon={<IconFilter2 aria-label="Open filter"/>}>Filter</Accordion.Control>
+        <Accordion.Control icon={<IconFilter2 aria-label="Open filter" />}>Filter</Accordion.Control>
         <Accordion.Panel>
           <Group align="flex-end">
             <Group justify="flex-start" align="flex-end">

@@ -15,6 +15,7 @@ import { UserContext } from "@/app/contexts";
 import { useRouter, useSearchParams } from "next/navigation";
 import { OnboardingTour, OnboardingTourStep } from '@gfazioli/mantine-onboarding-tour';
 
+// Onboarding set-up
 const onboardingSteps: OnboardingTourStep[] = [
   {
     id: 'step-1',
@@ -95,16 +96,29 @@ const onboardingSteps: OnboardingTourStep[] = [
 ];
 
 
+// 
+/**
+ * Main user's dashbard layout
+ * @param children to render 
+ */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // router to redirect
   const router = useRouter();
+  // serahc params
   const searchParams = useSearchParams();
+  // screen width
   const { width } = useViewportSize();
+  // current user
   const [user, setUser] = React.useState<DashboardUser | undefined>();
+  // indicator if data have been fetched
   const [isLoading, setLoading] = React.useState<boolean>(true);
+  // indicator is onboarding has started
   const [started, { open, close }] = useDisclosure(false);
+  // indicator if it's mobile user
   const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
 
   React.useEffect(() => {
+    // decrypt's user data
     async function decryptUser() {
       try {
         const user = await getUser();
@@ -136,7 +150,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
 
+  // shows loading overlay durinf data fetching
   if (isLoading) return (<section><LoadingOverlay /></section>)
+
   if (user)
     return (
       <UserContext.Provider value={user}>
@@ -164,11 +180,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               }}
             >
               <header>
-                <Header opened={mobileOpened} toggle={toggleMobile}/>
+                <Header opened={mobileOpened} toggle={toggleMobile} />
               </header>
 
 
-              <Navbar started={started} user={user} onLogout={logoutUser} toggleBurger={toggleMobile}/>
+              <Navbar started={started} user={user} onLogout={logoutUser} toggleBurger={toggleMobile} />
               <AppShell.Main>
                 <Container size={`${Math.min(100, 100 / (width / 500) + 50)}%`}>
                   <ScrollArea >
@@ -179,6 +195,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </AppShell>
           </OnboardingTour>
         </section>
-        </UserContext.Provider>
+      </UserContext.Provider>
     )
 }

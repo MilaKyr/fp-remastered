@@ -1,8 +1,9 @@
 'use client';
+
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import {
-    Text, Table, Avatar, Group, Button, Center, UnstyledButton,
+    Text, Table, Avatar, Group, Button, UnstyledButton,
     LoadingOverlay,
     Stack,
     Title
@@ -19,6 +20,7 @@ import { base64Image } from "@/app/components/utils";
 import { modals } from "@mantine/modals";
 dayjs.extend(relativeTime);
 
+// Props for table head
 interface ThProps {
     children: React.ReactNode;
     reversed: boolean;
@@ -26,7 +28,14 @@ interface ThProps {
     onSort: () => void;
 }
 
-
+/**
+ * Custom table head to sort the data inside it
+ * @param children elements to render
+ * @param reversed indicator if sorting should be reversed
+ * @param sorted indicator if list should be sorted
+ * @param onSort values to sort by
+ * @returns 
+ */
 function Th({ children, reversed, sorted, onSort }: ThProps) {
     const Icon = sorted ? (reversed ? IconChevronUp : IconChevronDown) : IconSelector;
     return (
@@ -42,7 +51,12 @@ function Th({ children, reversed, sorted, onSort }: ThProps) {
     );
 }
 
-
+/**
+ * Sorts data
+ * @param data list of consents
+ * @param payload object defining the key to sort by and if sorting should be reversed
+ * @returns 
+ */
 function sortData(
     data: ConsentAPI[],
     payload: { sortBy: keyof ConsentAPI; reversed: boolean; }
@@ -73,18 +87,26 @@ function sortData(
 }
 
 
-
+/**
+ * Renders consent table
+ */
 export default function ConsentsTable() {
+    // router to redirect
     const router = useRouter();
+    // lifts of consents
     const [consents, setConsents] = React.useState<ConsentAPI[]>([]);
+    // sorted consents
     const [sortedData, setSortedData] = React.useState<ConsentAPI[]>([]);
+    // sort by key
     const [sortBy, setSortBy] = React.useState<keyof ConsentAPI | null>(null);
+    // indicator if should sorting be in reverse order
     const [reverseSortDirection, setReverseSortDirection] = React.useState(false);
+    // indicator is loading overlay should be visible
     const [isLoading, setLoading] = React.useState(true);
 
     async function init() {
-
         try {
+            // requests consents from the backend
             const consents = await getConsents();
             setConsents(consents);
             setSortedData(consents);
@@ -100,14 +122,17 @@ export default function ConsentsTable() {
         }
     }
 
-
+    // start intialisation
     React.useEffect(() => {
         nprogress.start();
         init();
         nprogress.complete();
     }, [])
 
-
+    /**
+     * Revokes consent
+     * @param consentId consent ID
+     */
     const revoke = async (consentId: string) => {
         nprogress.start();
         await revokeConsent(consentId);
@@ -115,6 +140,10 @@ export default function ConsentsTable() {
         nprogress.complete();
     }
 
+    /**
+     * Sorts the consents
+     * @param field key to sort by
+     */
     const setSorting = (field: keyof ConsentAPI) => {
         if (consents && consents.length > 0) {
             const reversed = field === sortBy ? !reverseSortDirection : false;
@@ -125,29 +154,7 @@ export default function ConsentsTable() {
 
     };
 
-    const openRevokeConsentModal = (consentId: string, rpName: string) =>
-        modals.openConfirmModal({
-            title: 'Revoke consent',
-            centered: true,
-            children: (
-                <Text size="sm">
-                    Are you sure you want to delete your consent? You'll no longer be able to login on {rpName} using current profile.
-                </Text>
-            ),
-            labels: { confirm: 'Delete my consent', cancel: "No, don't delete it" },
-            confirmProps: { color: 'red' },
-            onConfirm: async () => {
-                nprogress.start();
-                try {
-                    await revoke(consentId);
-                } finally {
-                    await init();
-                }
-                await init();
-                nprogress.complete();
-            },
-        });
-
+    // Sorted rows
     const rows = sortedData.map((consent) => (
         <Table.Tr key={consent.id}>
             <Table.Td>
@@ -177,6 +184,7 @@ export default function ConsentsTable() {
     )
     )
 
+    // Verifcal rows for mobile users
     const rowsVertical = sortedData.map((consent) => (
         <>
             <Table.Tr key={`${consent.id}-company`}>
@@ -222,7 +230,10 @@ export default function ConsentsTable() {
     )
     )
 
+    // shows loading overlay during data fetching
     if (isLoading) return <LoadingOverlay />
+
+    // redners consent table if consent list is not empty, or information that there are no consents yet
     return consents && consents.length > 0 ? (
         <>
             <Table verticalSpacing="xs" miw={700} layout="fixed" visibleFrom="sm">

@@ -1,7 +1,8 @@
 import { PinInput, PinInputProps } from "@mantine/core"
-import { UseFormReturnType } from "@mantine/form"
 
-
+/**
+ * Pin element for 2FA
+ */
 const MfaPinInput = ({ length, ...others }: PinInputProps) => {
     return (
         <PinInput
@@ -10,6 +11,9 @@ const MfaPinInput = ({ length, ...others }: PinInputProps) => {
     )
 }
 
+/**
+ * Pin element for RP's login
+ */
 const LoginPinInput = ({ length, ...others }: PinInputProps) => {
     return (
         <PinInput

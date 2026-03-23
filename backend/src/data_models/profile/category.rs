@@ -4,6 +4,9 @@ use std::str::FromStr;
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
 
+/**
+Enum containing all the profile categories
+*/
 #[derive(Clone, Debug, EnumIter, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ProfileCategory {
     #[default]
@@ -19,7 +22,9 @@ pub enum ProfileCategory {
     Other(String),
 }
 
+
 impl ProfileCategory {
+    /// returns the predefined profiles, without the Other variant
     pub fn predefined() -> Vec<Self> {
         let mut all = vec![];
         for cat in ProfileCategory::iter() {
@@ -32,6 +37,9 @@ impl ProfileCategory {
     }
 }
 
+/**
+Converts profiles from string
+*/
 impl FromStr for ProfileCategory {
     type Err = ();
 
@@ -50,6 +58,9 @@ impl FromStr for ProfileCategory {
     }
 }
 
+/**
+Converts profiles to string
+*/
 impl Display for ProfileCategory {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {

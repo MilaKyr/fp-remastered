@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+/**
+Rp's authentication method
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 pub enum ClientAuthorisation {
     #[default]
@@ -18,6 +21,9 @@ pub enum ClientAuthorisation {
     PrivateKeyJwt,
 }
 
+/**
+Converts from sea orm type to data models type
+*/
 impl From<ClientAuthorisation> for OidcAuthMethod {
     fn from(value: ClientAuthorisation) -> Self {
         match value {
@@ -29,6 +35,9 @@ impl From<ClientAuthorisation> for OidcAuthMethod {
     }
 }
 
+/**
+Relying party brief description to present to user
+*/
 #[derive(
     Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default, DerivePartialModel,
 )]
@@ -39,6 +48,9 @@ pub struct RelyingPartyUserBrief {
     pub logo: String,
 }
 
+/**
+Convert database model to RelyingPartyUserBrief
+*/
 impl From<&RelyingPartyPartialModel> for RelyingPartyUserBrief {
     fn from(value: &RelyingPartyPartialModel) -> Self {
         Self {
@@ -49,6 +61,9 @@ impl From<&RelyingPartyPartialModel> for RelyingPartyUserBrief {
     }
 }
 
+/**
+Relying party information with public key for consent page
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RelyingPartyEncrypted {
     pub id: Uuid,
@@ -57,13 +72,16 @@ pub struct RelyingPartyEncrypted {
     pub key: String,
 }
 
+/**
+Converts from database model to RelyingPartyEncrypted
+*/
 impl From<&RelyingPartyPartialModel> for RelyingPartyEncrypted {
     fn from(value: &RelyingPartyPartialModel) -> Self {
         Self {
             id: value.id.clone(),
             name: value.name.clone(),
             logo: value.logo.clone(),
-            key: value.public_key.clone()
+            key: value.public_key.clone().unwrap_or_default()
         }
     }
 }
@@ -79,7 +97,7 @@ mod tests {
             id: rp_id.clone(),
             name: "name".to_string(),
             logo: "logo".to_string(),
-            public_key: "key".to_string(),
+            public_key: Some("key".to_string()),
         };
         let expected = RelyingPartyEncrypted {
             id: rp_id.clone(),
@@ -98,7 +116,7 @@ mod tests {
             id: rp_id.clone(),
             name: "name".to_string(),
             logo: "logo".to_string(),
-            public_key: "key".to_string(),
+            public_key: Some("key".to_string()),
         };
         let expected = RelyingPartyUserBrief {
             id: rp_id.clone(),

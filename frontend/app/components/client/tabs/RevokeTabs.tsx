@@ -1,69 +1,105 @@
-import { Button, Group, Stack, Tabs, TextInput, Title, useComputedColorScheme } from "@mantine/core";
-import { BashIcon, NodeIcon, PythonIcon, RustIcon } from "./DevIcons";
+import React from "react";
+import { Stack, Select, Title, Group, Tabs, Button, TextInput, Text, useComputedColorScheme } from "@mantine/core";
 import { CodeHighlight } from "@mantine/code-highlight";
-import { refreshCurl, refreshJs, refreshPython, refreshRust } from "@/app/business/dashboard/codeExamples";
+import { pythonCode, rustCode, jsCode, curlCode } from "../../../business/dashboard/codeExamples";
+import { BashIcon, PythonIcon, NodeIcon, RustIcon } from "../DevIcons";
 import { isNotEmpty, useForm } from "@mantine/form";
 import { ClientContext } from "@/app/contexts";
-import React from "react";
 import * as jose from 'jose'
 import { notifications } from "@mantine/notifications";
 
-
-export const RefreshTabs = (props: {
-    secret: string | undefined
-    authMethod: string,
-    onCheck: (values: string) => void,
+/**
+ * Renderes revoke tab
+ * @param secret RP's secret 
+ * @param authMethod RP's authentication method
+ * @returns 
+ */
+export const RevokeTabs = (props: {
+    secret: string | undefined,
+    authMethod: string
 }) => {
+    // RP's context
     const me = React.useContext(ClientContext);
+    // root reference in the tabs
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
+    // cotrol references in the tabs
     const [controlsRefs, setControlsRefs] = React.useState<Record<string, HTMLButtonElement | null>>({});
+    // current active tab
     const [value, setValue] = React.useState<string | null>('1');
+    // color scheme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
-
+    // set control reference node
     const setControlRef = (index: string) => (node: HTMLButtonElement) => {
         controlsRefs[index] = node;
         setControlsRefs(controlsRefs);
     };
 
-
-    const onRefresh = async () => {
-        let errors = form.validate();
-        if (errors.hasErrors) {
-            return;
-        };
-
+    // sends request to revoke endpoint
+    const onRevoke = async () => {
+        const validResults = form.validate();
+        // check for error. If found, return
+        if (validResults.hasErrors) {
+        }
         const values = form.getValues();
         if (me && props.secret) {
             const body = new URLSearchParams();
-            body.set("refresh_token", values.token);
-            body.set("grant_type", "refresh_token");
+            body.set("token", values.token);
+            body.set("token_type", values.token_type);
             if (props.authMethod === "Secret Basic") {
+                // authenticate with secret basic
                 const auth = Buffer.from(`${me.id}:${props.secret}`, 'binary').toString('base64');
-                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token`,
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
                         method: "POST",
                         headers: {
                             "Authorization": `Basic ${auth}`,
                         },
-                        body: body,
+                        body: body
                     }
                 );
-                let response = await req.json();
-                props.onCheck(JSON.stringify(response, null, 2));
+                if (req.status === 200) {
+                    notifications.show({
+                        title: "Done!",
+                        message: "Token revoked successfuly",
+                        color: "teal"
+                    });
+                    return;
+
+                }
+                notifications.show({
+                    title: "Oops!",
+                    message: "Something went wrong. Try again in a few minutes...",
+                    color: "red"
+                });
+                return;
             } else if (props.authMethod === "Secret POST") {
+                // authenticate with credentials in body
                 body.set("client_id", me.id);
                 body.set("client_secret", props.secret);
-                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token`,
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
                         method: "POST",
                         body: body
                     }
                 );
 
-                let response = await req.json();
-                props.onCheck(JSON.stringify(response, null, 2));
+                if (req.status === 200) {
+                    notifications.show({
+                        title: "Done!",
+                        message: "Token revoked successfuly",
+                        color: "teal"
+                    });
+                    return;
+
+                }
+                notifications.show({
+                    title: "Oops!",
+                    message: "Something went wrong. Try again in a few minutes...",
+                    color: "red"
+                });
+                return;
             } else if (props.authMethod === "Secret JWT") {
-                
+                // create JWT and sign with secret
                 const jwt = await new jose.SignJWT({ 'jti': (Math.random() + 1).toString(36).substring(7) })
                     .setProtectedHeader({ alg: 'HS256' })
                     .setIssuer(me.id)
@@ -71,67 +107,90 @@ export const RefreshTabs = (props: {
                     .setExpirationTime('2h')
                     .setSubject(me.id)
                     .sign(new TextEncoder().encode(props.secret))
+
                 body.set("client_id", me.id);
                 body.set("client_assertion", jwt);
                 body.set("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
-                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/token`,
+                const req = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/revoke`,
                     {
                         method: "POST",
                         body: body
                     }
                 );
-                if (req.status === 400) {
-                    form.setFieldError("token", "Invalid token");
-                    return;
-                } else if (req.status === 400) {
+                if (req.status === 200) {
                     notifications.show({
-                        title: "Ooops",
-                        message: "Somethign went wrong. Try again in a few minutes",
-                        color: "red"
+                        title: "Done!",
+                        message: "Token revoked successfuly",
+                        color: "teal"
                     });
                     return;
+
                 }
-                let response = await req.json();
-                props.onCheck(JSON.stringify(response, null, 2));
+                notifications.show({
+                    title: "Oops!",
+                    message: "Something went wrong. Try again in a few minutes...",
+                    color: "red"
+                });
             }
         }
 
     }
 
+    // form for revoke endpoint
     const form = useForm({
         mode: "controlled",
         onSubmitPreventDefault: 'always',
         initialValues: {
             token: '',
+            token_type: '',
         },
         validate: {
             token: isNotEmpty("Cannot be empty")
         }
     });
 
-    return (
 
-        <Stack>
-            <Title order={2}>Refresh access token</Title>
+
+    return (
+        <Stack >
+            <Stack gap={6}>
+                <Title order={2}>Revoke your token</Title>
+                <Text c="red" size="sm">This method is destructive!</Text>
+            </Stack>
+
             {props.authMethod !== "Private JWT" && (
                 <>
-                    <form onSubmit={form.onSubmit(onRefresh)}>
-                        <Group align="flex-end" justify="flex-start">
+                    <form onSubmit={form.onSubmit(onRevoke)}>
+                        <Group align="flex-start">
 
                             <TextInput
-                                label="Refresh token"
+                                label="Token"
+                                placeholder="Your token goes here..."
                                 key={form.key('token')}
                                 {...form.getInputProps('token')}
-                                placeholder="Your token goes here..."
                             />
-                            <Button type={"submit"} >Refresh</Button>
+                            <Group align="flex-end">
 
+                                <Select
+                                    label="Type"
+                                    defaultValue={"Access"}
+                                    key={form.key('token_type')}
+                                    {...form.getInputProps('token_type')}
+                                    data={["Access", "Refresh"]} />
+                                <Button type={"submit"}>Revoke</Button>
+
+                            </Group>
                         </Group>
                     </form>
 
+                    <Stack >
+                        <Title order={5}> Or copy the code below...</Title>
+                    </Stack>
+                </>
+            )}
 
-                    <Title order={5}> Or copy the code below...</Title> </>)}
-            <Stack>
+            <Stack >
+
                 <Tabs variant="pills" value={value} onChange={setValue} color={computedColorScheme === "dark" ? "#191919" : "#d8b122"}>
                     <Tabs.List ref={setRootRef} style={{
                         marginBottom: "var(--mantine-spacing-md)",
@@ -140,27 +199,24 @@ export const RefreshTabs = (props: {
                         <Tabs.Tab
                             leftSection={<BashIcon
                                 hasColor={value === "1"}
-                                size={14} aria-label="Bash logo" />}
-                            value="1" ref={setControlRef('1')}
-                        >
+                                size={14} />}
+                            value="1" ref={setControlRef('1')}>
                             Curl
                         </Tabs.Tab>
                         <Tabs.Tab
                             leftSection={<NodeIcon
-                                hasColor={value === "2"} size={14} aria-label="Node logo" />}
-                            value="2" ref={setControlRef('2')}
-                        >
+                                hasColor={value === "2"} size={14} />}
+                            value="2" ref={setControlRef('2')}>
                             Node.js
                         </Tabs.Tab>
                         <Tabs.Tab
-                            leftSection={<PythonIcon hasColor={value === "3"} size={14} aria-label="Python logo" />}
-                            value="3" ref={setControlRef('3')}
-                        >
+                            leftSection={<PythonIcon hasColor={value === "3"} size={14} />}
+                            value="3" ref={setControlRef('3')}>
                             Python
                         </Tabs.Tab>
 
                         <Tabs.Tab
-                            leftSection={<RustIcon hasColor={value === "4"} size={14} aria-label="Rust logo" />}
+                            leftSection={<RustIcon hasColor={value === "4"} size={14} />}
                             value="4" ref={setControlRef('4')}>
                             Rust
                         </Tabs.Tab>
@@ -168,25 +224,25 @@ export const RefreshTabs = (props: {
 
                     <Tabs.Panel value="1">
                         <CodeHighlight
-                            code={refreshCurl(props.authMethod)}
+                            code={curlCode("/revoke", props.authMethod)}
                             language="shellscript"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="2">
                         <CodeHighlight
-                            code={refreshJs(props.authMethod)}
+                            code={jsCode("/revoke", props.authMethod)}
                             language="javascript"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="3">
                         <CodeHighlight
-                            code={refreshPython(props.authMethod)}
+                            code={pythonCode("/revoke", props.authMethod)}
                             language="python"
                             radius="md" />
                     </Tabs.Panel>
                     <Tabs.Panel value="4">
                         <CodeHighlight
-                            code={refreshRust(props.authMethod)}
+                            code={rustCode("/revoke", props.authMethod)}
                             language="rust"
                             radius="md" />
                     </Tabs.Panel>
@@ -197,6 +253,5 @@ export const RefreshTabs = (props: {
             </Stack>
 
         </Stack>
-
     )
 }

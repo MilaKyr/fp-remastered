@@ -19,11 +19,18 @@ import { nprogress } from "@mantine/nprogress";
 import { register } from "../../requests";
 import { UploadAvatar } from "@/app/components/DropZoneAvatar";
 
+/**
+ * RP registration page
+ */
 export default function RegistrationForm() {
+    // idicator is RP successfully started the registration
     const [success, setSuccess] = React.useState<boolean>(false);
+    // current colom scheme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // gray color according to color scheme
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057"
 
+    // Submits registartion data to the backend
     const submit = async (
         values: { email: string; name: string; photo: string; }) => {
         nprogress.start();
@@ -42,7 +49,7 @@ export default function RegistrationForm() {
         }
     }
 
-
+    // Registration form. Contains email, name and logo
     const form = useForm({
         mode: 'controlled',
         onSubmitPreventDefault: 'always',
@@ -61,64 +68,60 @@ export default function RegistrationForm() {
 
 
 
-    return (
-        <>
-            {!success ? (
-                <Container size={"lg"} my={40}>
-                    <Stack pt={24}>
-                        <Group justify="center">
-                            <Title ta="center" >Welcome to Noone!</Title>
+    return !success ? (
+        <Container size={"lg"} my={40}>
+            <Stack pt={24}>
+                <Group justify="center">
+                    <Title ta="center" >Welcome to Noone!</Title>
+                </Group>
+                <Text ta="center" size="sm" c={dimmed}>We're thirlled you decided to do business with us!</Text>
+            </Stack>
+            <>
+                <form onSubmit={form.onSubmit(submit)}>
+
+                    <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
+
+                        <Group justify="space-between" align="center">
+
+                            <TextInput
+                                label="Company Legal Name"
+                                placeholder="Noone"
+                                required
+                                radius="md"
+                                key={form.key('name')}
+                                {...form.getInputProps('name')} />
+
+                            <Stack gap={3}>
+                                <Group gap={6} justify="flex-start" align="center">
+                                    <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} aria-label="Required" />
+                                </Group>
+
+                                <UploadAvatar form={form} />
+                            </Stack>
+
+
                         </Group>
-                        <Text ta="center" size="sm" c={dimmed}>We're thirlled you decided to do business with us!</Text>
-                    </Stack>
-                    <>
-                        <form onSubmit={form.onSubmit(submit)}>
 
-                            <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
+                        <TextInput
+                            my={12}
+                            label="Company Email"
+                            placeholder="you@noone.com"
+                            description={<Text component="span" c={dimmed} size="xs">This address will be used to notify you about your application status</Text>}
+                            required
+                            radius="md"
+                            key={form.key('email')}
+                            {...form.getInputProps('email')} />
 
-                                <Group justify="space-between" align="center">
+                        <Group justify="center" grow mt="xl">
+                            <Button type="submit">Sign up</Button>
+                        </Group>
 
-                                    <TextInput
-                                        label="Company Legal Name"
-                                        placeholder="Noone"
-                                        required
-                                        radius="md"
-                                        key={form.key('name')}
-                                        {...form.getInputProps('name')} />
-
-                                    <Stack gap={3}>
-                                        <Group gap={6} justify="flex-start" align="center">
-                                            <Text size="sm">Company Logo</Text> <IconAsteriskSimple style={{ marginBottom: 2 }} color="#e03131" stroke={4} size={4.5} aria-label="Required"/>
-                                        </Group>
-
-                                        <UploadAvatar form={form} />
-                                    </Stack>
-
-
-                                </Group>
-
-                                <TextInput
-                                    my={12}
-                                    label="Company Email"
-                                    placeholder="you@noone.com"
-                                    description={<Text c={dimmed} size="xs">This address will be used to notify you about your application status</Text>}
-                                    required
-                                    radius="md"
-                                    key={form.key('email')}
-                                    {...form.getInputProps('email')} />
-
-                                <Group justify="center" grow mt="xl">
-                                    <Button type="submit">Sign up</Button>
-                                </Group>
-
-                            </Paper>
+                    </Paper>
 
 
 
-                        </form>
-                    </>
-                </Container>
-            ) : <RegistrationEmail email={form.values.email} />}
-        </>
-    )
+                </form>
+            </>
+        </Container>
+    ) : <RegistrationEmail email={form.values.email} />
 }

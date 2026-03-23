@@ -1,11 +1,17 @@
 import { Box, BoxProps, ElementProps } from "@mantine/core";
 import { rem } from '@mantine/core';
 
+/**
+ * Props for lofo
+ * @param size logo size
+ */
 export interface LogoProps extends BoxProps, ElementProps<'svg', 'display' | 'opacity'> {
     size?: number;
 }
 
-
+/**
+ * Noone logo with name
+ */
 export const NooneLogo = ({
     size, style,
     ...others }: LogoProps) => (
@@ -54,6 +60,9 @@ export const NooneLogo = ({
     </Box>
 )
 
+/**
+ * Noone mini logo (only the square)
+ */
 export const NooneLogoMini = ({
     size, style,
     ...others }: LogoProps) => (

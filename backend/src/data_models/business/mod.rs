@@ -4,17 +4,26 @@ use uuid::Uuid;
 use entity::sea_orm_active_enums::OidcAuthMethod;
 use crate::database::postgres::partial_models::ClientCredentials as DbClientCredentials;
 
+/**
+Client email
+*/
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ClientEmail {
     pub email: String,
 }
 
+/**
+Client login credentials
+*/
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ClientLogin {
     pub email: String,
     pub code: String,
 }
 
+/**
+Verification status
+*/
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum VerificationStatus {
     Verified,
@@ -23,6 +32,9 @@ pub enum VerificationStatus {
     VerificationNeeded,
 }
 
+/**
+implements the conversion from sea orm type to data models type
+*/
 impl From<&entity::sea_orm_active_enums::VerificationStatus> for VerificationStatus {
     fn from(o: &entity::sea_orm_active_enums::VerificationStatus) -> Self {
         match o {
@@ -34,6 +46,9 @@ impl From<&entity::sea_orm_active_enums::VerificationStatus> for VerificationSta
     }
 }
 
+/**
+OIDC authentication methods
+*/
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq)]
 pub enum OIDCAuthMethod {
     #[serde(rename(serialize = "Secret Basic"), alias="Secret Basic")]
@@ -46,6 +61,9 @@ pub enum OIDCAuthMethod {
     PrivateJwt,
 }
 
+/**
+Implements conversion from sea orm type to data models type
+*/
 impl From<&OidcAuthMethod> for OIDCAuthMethod {
     fn from(o: &OidcAuthMethod) -> Self {
         match o {
@@ -57,7 +75,9 @@ impl From<&OidcAuthMethod> for OIDCAuthMethod {
     }
 }
 
-
+/**
+Implements conversion from data model type to sea orm type
+*/
 impl From<&OIDCAuthMethod> for OidcAuthMethod {
     fn from(o: &OIDCAuthMethod) -> Self {
         match o {
@@ -68,6 +88,10 @@ impl From<&OIDCAuthMethod> for OidcAuthMethod {
         }
     }
 }
+
+/**
+Client credentials
+*/
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq)]
 pub struct ClientCredentials {
     pub key: Option<String>,
@@ -78,6 +102,9 @@ pub struct ClientCredentials {
     pub verification_status: VerificationStatus,
 }
 
+/**
+Converts from database model to structure
+*/
 impl From<DbClientCredentials> for ClientCredentials {
     fn from(value: DbClientCredentials) -> Self {
         Self {
@@ -89,6 +116,10 @@ impl From<DbClientCredentials> for ClientCredentials {
     }
 }
 
+/**
+Brief information about client.
+Contains id, logo and name
+*/
 #[derive(Debug, Serialize, Deserialize)]
 pub struct AboutClient {
     pub id: Uuid,
@@ -96,6 +127,10 @@ pub struct AboutClient {
     pub name: String,
 }
 
+/**
+New client basic information.
+Contains logo, name and contact email
+*/
 #[derive(Debug, Serialize, Deserialize)]
 pub struct NewClient {
     pub logo: String,
@@ -103,6 +138,10 @@ pub struct NewClient {
     pub contact_email: String,
 }
 
+/**
+RP's authentication settings.
+Constains authentication method, public key and redirect URIs
+*/
 #[derive(Debug, Serialize, Deserialize)]
 pub struct AuthSettings {
     pub auth_method: OIDCAuthMethod,
@@ -110,6 +149,9 @@ pub struct AuthSettings {
     pub redirects: Vec<Url>
 }
 
+/**
+Holds the updated contact email
+*/
 #[derive(Debug, Serialize, Deserialize,)]
 pub struct UpdateEmail {
     pub email: String,

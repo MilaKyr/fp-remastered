@@ -3,15 +3,23 @@ import { UseFormReturnType } from "@mantine/form";
 import { randomId } from "@mantine/hooks";
 import { IconTrash } from "@tabler/icons-react";
 
-
+/**
+ * Redners the list of redirect URL's 
+ * @param addresses list of URL addresses already registered
+ * @param form authentication form to submit
+ * @param removeUrl function to remove URL from the list
+ * @returns 
+ */
 export const RedirectUrls = (props: {
     addresses: string[],
     form: UseFormReturnType<any>,
     removeUrl: (index: number) => void,
 }) => {
-    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    // current color scheme
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // appropriate gray color
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
-    
+
     return (
         <>
             <Stack gap={5}>
@@ -24,14 +32,14 @@ export const RedirectUrls = (props: {
 
             {props.addresses.map((id, index) => (
                 <Group
-                 py={12}
+                    py={12}
                     w={"100%"}
                     gap={4} key={id} justify="space-between" align="center">
                     <ActionIcon
                         onClick={() => props.removeUrl(index)}
                         variant="subtle"
                         color="red">
-                        <IconTrash aria-label="Delete icon"/>
+                        <IconTrash aria-label="Delete icon" />
                     </ActionIcon>
 
                     <TextInput required

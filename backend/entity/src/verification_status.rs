@@ -2,6 +2,9 @@ use crate::sea_orm_active_enums::VerificationStatus;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
+/**
+Definition of verification status table
+*/
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "verification_status")]

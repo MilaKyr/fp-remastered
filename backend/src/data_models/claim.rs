@@ -5,6 +5,9 @@ use std::fmt;
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 
+/**
+Enum containing the possible claims
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Copy, Default)]
 pub enum ClaimName {
     #[default]
@@ -34,6 +37,9 @@ pub enum ClaimName {
     Phone,
 }
 
+/**
+Address subclaims
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone, Default)]
 pub struct Address {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -46,6 +52,9 @@ pub struct Address {
     pub street_number: Option<String>,
 }
 
+/**
+Claim value. Either string or address
+*/
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum ClaimValue {
@@ -53,6 +62,9 @@ pub enum ClaimValue {
     Address(Address),
 }
 
+/**
+Display trait implementation for claim value
+*/
 impl Display for ClaimValue {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
@@ -64,6 +76,9 @@ impl Display for ClaimValue {
     }
 }
 
+/**
+Converts claim name to string
+*/
 impl Display for ClaimName {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
@@ -83,6 +98,10 @@ impl Display for ClaimName {
     }
 }
 
+/**
+Converts string to claim name. If string is unknown,
+returns the `SSOError`
+*/
 impl FromStr for ClaimName {
     type Err = SSOError;
 
@@ -105,6 +124,10 @@ impl FromStr for ClaimName {
     }
 }
 
+/**
+Converts from Scope type to Claim name.
+If fails, returns SSOError
+*/
 impl TryFrom<&ScopeType> for ClaimName {
     type Error = SSOError;
 
@@ -127,6 +150,9 @@ impl TryFrom<&ScopeType> for ClaimName {
     }
 }
 
+/**
+Converts reference of claim name to scope type
+*/
 impl From<&ClaimName> for ScopeType {
     fn from(value: &ClaimName) -> Self {
         match value {
@@ -146,6 +172,9 @@ impl From<&ClaimName> for ScopeType {
     }
 }
 
+/**
+Converts claim name to scope type
+*/
 impl TryFrom<ScopeType> for ClaimName {
     type Error = SSOError;
 
@@ -154,6 +183,9 @@ impl TryFrom<ScopeType> for ClaimName {
     }
 }
 
+/**
+Holds updated claims.
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, Hash, PartialEq, Clone)]
 pub struct UpdatedClaims {
     pub ids: Vec<i32>,

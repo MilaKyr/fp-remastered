@@ -2,11 +2,15 @@
 
 import { createShikiAdapter } from '@mantine/code-highlight';
 
+/**
+ * Code styles 
+ */
 async function loadShiki() {
   const { createHighlighter } = await import('shiki');
   const shiki = await createHighlighter({
+    // languages
     langs: ['javascript', 'rust', 'python', 'shellscript', "json"],
-    // You can load supported themes here
+    // themes
     themes: ["andromeeda"],
   });
 

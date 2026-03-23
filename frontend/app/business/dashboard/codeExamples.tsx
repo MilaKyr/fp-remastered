@@ -1,3 +1,4 @@
+// Code snippets for Javascript
 export function jsCode(endpoint: string, authMethod: string): string {
     const start = `
 const response = await fetch("https://backend.noone.click/oauth${endpoint}", {
@@ -72,7 +73,7 @@ ${end};
 `;
 }
 
-
+// Code snippets to refresh the tokens for Javascript
 export function refreshJs(authMethod: string): string {
     const start = `
 const response = await fetch("https://backend.noone.click/oauth/token", {
@@ -152,7 +153,7 @@ ${end};
 }
 
 
-
+// Code snippets for Curl
 export function curlCode(endpoint: string, authMethod: string): string {
     return authMethod === "Secret Basic" ? `
 curl --request POST
@@ -178,7 +179,7 @@ curl --request POST
 `;
 }
 
-
+// Code snippets to refresh tokens for Curl
 export function refreshCurl(authMethod: string): string {
     return authMethod === "Secret Basic" ? `
 curl --request POST
@@ -203,6 +204,7 @@ curl --request POST
 `;
 }
 
+// Code snippets for Python
 export function pythonCode(endpoint: string, authMethod: string): string {
     return authMethod === "Secret Basic" ? `
 import requests
@@ -300,7 +302,7 @@ print(response)
 `;
 }
 
-
+// Code snippets to refresh tokens for Python
 export function refreshPython(authMethod: string): string {
     return authMethod === "Secret Basic" ? `
 import requests
@@ -398,7 +400,7 @@ print(response)
 `;
 }
 
-
+// Code snippets for Rust
 export function rustCode(endpoint: string, authMethod: string): string {
     return authMethod === "Secret Basic" ? `
 use serde::{Serialize};
@@ -519,7 +521,7 @@ client.post('https://backend.noone.click/oauth${endpoint}')
 `;
 }
 
-
+// Code snippets to refresh tokens for Rust
 export function refreshRust(authMethod: string): string {
     return authMethod === "Secret Basic" ? `
 use reqwest::Client;

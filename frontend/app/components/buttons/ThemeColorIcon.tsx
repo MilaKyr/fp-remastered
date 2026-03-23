@@ -2,6 +2,10 @@ import { ActionIcon, useComputedColorScheme, useMantineColorScheme, Text, Group 
 import { IconSun } from "@tabler/icons-react"
 import { BsMoonStarsFill } from "react-icons/bs"
 
+/**
+ * Icon indicating light or dark theme
+ * @returns renders icon
+ */
 export const ThemeColorIcon = () => {
     const { setColorScheme } = useMantineColorScheme();
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });

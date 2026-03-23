@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 use crate::configuration::EmailSettings;
 
-
-
+/**
+Email's from address
+*/
 #[derive(Clone, Serialize, Deserialize, Eq, PartialEq, Debug)]
 pub struct FromAddress {
     pub email: String,
@@ -10,6 +11,8 @@ pub struct FromAddress {
 }
 
 impl FromAddress {
+    /// Generates new FromAddress from email configuration
+    /// `email_config` - email settings
     fn from_config(email_config: &EmailSettings) -> Self {
         Self {
             email: email_config.from.clone(),
@@ -18,11 +21,17 @@ impl FromAddress {
     }
 }
 
+/**
+Email's TO address
+*/
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq, Debug)]
 pub struct ToAddress {
     pub email: String,
 }
 
+/**
+Template information
+*/
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq, Debug)]
 pub struct TemplateVariables {
     pub company_info_name: String,
@@ -43,6 +52,7 @@ pub struct TemplateVariables {
 }
 
 impl TemplateVariables {
+    /// create new TemplateVariables
     pub fn new(email_config: &EmailSettings) -> Self {
         Self {
             company_info_name: email_config.name.clone(),
@@ -59,7 +69,9 @@ impl TemplateVariables {
     }
 }
 
-
+/**
+Email structure
+*/
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Debug)]
 pub struct EmailStructure {
     pub from: FromAddress,
@@ -69,7 +81,8 @@ pub struct EmailStructure {
 }
 
 impl EmailStructure {
-
+    /// create new 'Welcome user' email
+    /// * `token` - token to sent in email to finish the registration process
     pub fn new_welcome(name: String, token: String, email_config: &EmailSettings) -> EmailStructure {
         let mut template_variables = TemplateVariables::new(email_config);
         template_variables.token = Some(token);
@@ -83,6 +96,10 @@ impl EmailStructure {
         }
     }
 
+    /// create new 'Email changed' email
+    /// * `name` user's name to address
+    /// * `email` - new user's email
+    /// * `email_config` - email configurations
     pub fn new_email_change(name: String, email: String, email_config: &EmailSettings) -> EmailStructure {
         let mut template_variables = TemplateVariables::new(email_config);
         template_variables.email = Some(email);
@@ -95,6 +112,10 @@ impl EmailStructure {
         }
     }
 
+    /// create new 'New consent' email
+    /// * `name` user's name to address
+    /// * `rp_name` - RP's name
+    /// * `email_config` - email configurations
     pub fn new_consent(name: String, rp_name: String, email_config: &EmailSettings) -> EmailStructure {
         let mut template_variables = TemplateVariables::new(email_config);
         template_variables.rp_name = Some(rp_name);
@@ -107,6 +128,9 @@ impl EmailStructure {
         }
     }
 
+    /// create new 'New login' email for RP 
+    /// * `token` code to use during RP's login
+    /// * `email_config` - email configurations
     pub fn new_business_login(token: &String, email_config: &EmailSettings) -> EmailStructure {
         let mut template_variables = TemplateVariables::new(email_config);
         template_variables.token = Some(token.clone());
@@ -118,6 +142,10 @@ impl EmailStructure {
         }
     }
 
+    /// create new 'Welcome' email for RP
+    /// * `name` RP's company name
+    /// * `token` - code to use during login
+    /// * `email_config` - email configurations
     pub fn business_welcome(name: &String, token: &String, email_config: &EmailSettings) -> EmailStructure {
         let mut email = Self::new_welcome(name.clone(), token.clone(), email_config);
         email.template_uuid = email_config.templates.business.welcome.clone();

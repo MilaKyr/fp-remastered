@@ -1,5 +1,10 @@
 use crate::data_models::Scope;
 
+/**
+Finds new scope
+* `look_for` - iterator over scope to look for
+* `look_in` - iterator over scope to look in
+*/
 pub fn find_new_scope<T: Scope + Clone, A: Scope + Clone>(look_for: &[T], look_in: &[A]) -> Vec<T> {
     let mut new = vec![];
     for elem_a in look_for.into_iter() {
@@ -16,6 +21,11 @@ pub fn find_new_scope<T: Scope + Clone, A: Scope + Clone>(look_for: &[T], look_i
     new
 }
 
+/**
+Finds modified scope
+* `look_for` - iterator over scope to look for
+* `look_in` - iterator over scope to look in
+*/
 pub fn find_modified_scope<T: Scope + Clone, A: Scope + Clone>(look_for: &[T], look_in: &[A]) -> Vec<T> {
     let mut modified = vec![];
     for elem_a in look_for.into_iter() {
@@ -34,6 +44,9 @@ pub fn find_modified_scope<T: Scope + Clone, A: Scope + Clone>(look_for: &[T], l
     modified
 }
 
+/**
+Finds new elements by comparing if element from `look_for` exists in `look_in`
+*/
 pub fn find_new<T: Eq + Clone>(look_for: &[T], look_in: &[T]) -> Vec<T> {
     let mut new = vec![];
     for elem_a in look_for.into_iter() {

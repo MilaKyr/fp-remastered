@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 
+/**
+Holds updated user personal data
+*/
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct PartialUserUpload {
     pub username: Option<String>,
@@ -11,6 +14,9 @@ pub struct PartialUserUpload {
     pub photo: Option<String>,
 }
 
+/**
+User information
+*/
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct User {
     pub id: Uuid,
@@ -22,6 +28,9 @@ pub struct User {
     pub otp_enabled: bool,
 }
 
+/**
+Converts from user's partial database model to user
+*/
 impl From<UserPartialModel> for User {
     fn from(user_db: UserPartialModel) -> Self {
         Self {
@@ -36,6 +45,9 @@ impl From<UserPartialModel> for User {
     }
 }
 
+/**
+Logged user
+*/
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, FromQueryResult)]
 pub struct LoggedUserModel {
     pub id: Uuid,
@@ -43,6 +55,9 @@ pub struct LoggedUserModel {
     pub key: String,
 }
 
+/**
+Response after user logins
+*/
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 pub struct LoggedUserResponse {
     pub id: Uuid,

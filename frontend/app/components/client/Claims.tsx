@@ -1,27 +1,28 @@
-import { getAuthorisation, getDomainFile, getFeaturesFile, getMyScopes, updateScopes } from "@/app/business/requests";
-import { Title, Text, ActionIcon, Group, Button, TextInput, Select, Tooltip, Switch, Stack, Alert, FileInput, Divider, useComputedColorScheme, Fieldset } from "@mantine/core";
-import { useForm, UseFormReturnType } from "@mantine/form";
+import { Text, ActionIcon, Group, Button, TextInput, Select, Tooltip, Switch, Stack, Alert, useComputedColorScheme, Fieldset } from "@mantine/core";
+import { UseFormReturnType } from "@mantine/form";
 import { randomId } from "@mantine/hooks";
 import { IconExclamationCircle, IconTrash } from "@tabler/icons-react";
 import React from "react";
-import LoadingOverlay from "../LoadingOverlay";
-import { ClientCredentials } from "@/app/business/types";
-import { notifications } from "@mantine/notifications";
-import { UnauthorisedError } from "../errorTypes";
-import { getScopeIds } from "@/app/(auth)/utils";
-import { useRouter } from "next/navigation";
 
+// Cliams form information
 interface ClaimsForm {
-    name: string, 
-    purpose: string, 
-    mandatory: boolean, 
+    name: string,
+    purpose: string,
+    mandatory: boolean,
     key: string
 }
 
+// Claims group
 interface ClaimsGroup {
     group: string,
     items: { label: string, value: string, disabled: boolean }[]
 }
+
+/**
+ * Disables the used claims. 
+ * @param selectedClaims set of selected claim names
+ * @returns set of claims with changed 'disabled' attribute
+ */
 const disableUsedClaims = (selectedClaims: Set<string>): ClaimsGroup[] => {
     let newClaims = [...claims]
     for (let i = 0; i < newClaims.length; i++) {
@@ -35,6 +36,9 @@ const disableUsedClaims = (selectedClaims: Set<string>): ClaimsGroup[] => {
     return newClaims;
 }
 
+/**
+ * Constact claims available on the frontend, groups by theme
+ */
 const claims: ClaimsGroup[] = [
     {
         group: 'Personal information',
@@ -69,7 +73,13 @@ const claims: ClaimsGroup[] = [
     },
 ]
 
-
+/**
+ * Claims component in the authentication process
+ * @param form authorisation form 
+ * @param usedClaims set of claims already declared
+ * @param verificationStatus verification status
+ * @returns 
+ */
 export const Claims = (props: {
     form: UseFormReturnType<{
         auth_method: string;
@@ -81,11 +91,15 @@ export const Claims = (props: {
     usedClaims: Set<string>,
     verificationStatus: string | undefined
 }) => {
-    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    // current color scheme
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // current gray color
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
-
+    // current claims with disabled attribute checked
     const [data, setData] = React.useState(disableUsedClaims(props.usedClaims));
 
+    // Remove claim from the list
+    // In addition, changes it's 'disabled' attribute to false
     const onRemoveClaim = (index: number) => {
         let available = props.form.getValues().claims[index].name;
         for (let i = 0; i < data.length; i++) {
@@ -101,12 +115,14 @@ export const Claims = (props: {
 
     }
 
+    // add new claim to the list
     const addNewClaim = () => {
         let selectedClaims = new Set(props.form.getValues().claims.map((item) => item.name));
         setData([...disableUsedClaims(selectedClaims)]);
         props.form.insertListItem('claims', { name: '', purpose: '', mandatory: false, key: randomId() });
     }
 
+    // claims to render
     const claims = props.form.getValues().claims.map((item) => item.key);
 
     return (
@@ -120,8 +136,6 @@ export const Claims = (props: {
 
             </Stack>
             <Stack w={"100%"} >
-
-
                 {claims.map((id, index) => (
                     <Fieldset key={index} legend={`${claims[index]}`} styles={{
                         root: { borderColor: "transparent", padding: 0 },

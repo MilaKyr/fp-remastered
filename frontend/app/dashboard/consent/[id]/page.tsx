@@ -13,12 +13,11 @@ import {
     ActionIcon,
     UnstyledButton,
     useComputedColorScheme,
-    ScrollArea,
 } from "@mantine/core";
 import { IconArrowLeft, IconClock, IconInfoCircle, IconPencil, IconSignature, IconX } from "@tabler/icons-react";
 import { useParams, useRouter } from "next/navigation";
 import { DatePicker } from '@mantine/dates';
-import { AreaChart, BubbleChart } from '@mantine/charts';
+import { AreaChart } from '@mantine/charts';
 import InfoIcon from "@/app/components/infoIcon/InfoIcon";
 import { useForm } from "@mantine/form";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
@@ -31,18 +30,27 @@ import { base64Image } from "@/app/components/utils";
 import { SharedClaims } from "@/app/components/consent/SharedData";
 dayjs.extend(relativeTime);
 
-
+/**
+ * Renders the consent page
+ */
 export default function ConsentPage() {
+    // get consent ID from URL params
     const params = useParams<{ id: string }>();
     const consentId = params.id;
+    // current color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // router for navigation
     const router = useRouter();
+    // consent expiration date
     const [expirationDate, setExpirationDate] = React.useState<boolean>(false);
+    // indicator if data is laoded
     const [isLoading, setLoading] = React.useState(true);
+    // consent information
     const [consent, setConsent] = React.useState<ConsentDetailAPI>();
+    // RP information
     const [client, setClient] = React.useState<Client>();
 
-
+    // initialises by fetching the consent, decryprt original snapshot data
     async function init() {
         try {
             let consent = await getConsent(consentId);
@@ -78,6 +86,7 @@ export default function ConsentPage() {
         init();
     }, [params.id]);
 
+    // form to change consent expiration date
     const form = useForm({
         mode: "controlled",
         onSubmitPreventDefault: 'always',
@@ -87,6 +96,7 @@ export default function ConsentPage() {
     });
 
 
+    // changes expiration date
     const setExpiration = async (values: { expire_at: string }) => {
         let status = await updateExpiration(consentId, values.expire_at);
         if (status === "success") {
@@ -94,7 +104,7 @@ export default function ConsentPage() {
         }
     }
 
-
+    // loading overlay during data fetching
     if (isLoading || !client) return <LoadingOverlay />
     return (
         <>

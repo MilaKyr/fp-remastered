@@ -3,7 +3,10 @@ use super::shared_profile::FlatSharedProfile;
 use crate::data_models::{ClaimValue};
 use serde::{Deserialize, Serialize};
 
-
+/**
+GDPR profile details.
+Only contain the values
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct GdprProfile {
     pub category: ProfileCategory,
@@ -36,7 +39,9 @@ pub struct GdprProfile {
     pub shared_with: Option<Vec<String>>,
 }
 
-
+/**
+GDPR consented profile
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct GdprConsentProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,7 +70,9 @@ pub struct GdprConsentProfile {
     pub address: Option<ClaimValue>,
 }
 
-
+/**
+Converts flat shared profile to GDPR consented profile
+*/
 impl From<FlatSharedProfile> for GdprConsentProfile {
     fn from(value: FlatSharedProfile) -> Self {
         Self {

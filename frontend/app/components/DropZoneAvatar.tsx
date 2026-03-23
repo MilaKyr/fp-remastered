@@ -6,19 +6,31 @@ import React from "react"
 import Resizer from "react-image-file-resizer";
 import { UseFormReturnType } from "@mantine/form"
 
+/**
+ * Drop-zone component for avatar
+ * @param form form to add the avatar into, optional
+ * @param initial initial avatar, optional
+ * @returns 
+ */
 export const UploadAvatar = (props: {
     form?: UseFormReturnType<any>,
     initial?: string
 }
 ) => {
+    // current avatar
     const [avatar, setAvatar] = React.useState<string | undefined>(props.initial);
 
+    // removes avatar from form and state
     const removeAvatar = () => {
         props.form?.setValues({ "photo": "" });
         setAvatar(undefined);
     }
 
-
+    /**
+     * Accepts the file and resizes it to 54x54
+     * @param file image
+     * Tranforms the image into base64 string and adds to state and/or from
+     */
     const acceptFile = async (file: File | null) => {
         if (file) {
             try {
@@ -41,7 +53,6 @@ export const UploadAvatar = (props: {
 
     return (
         <Group align="flex-start" gap={0}>
-
             <Dropzone
                 role="button"
                 multiple={false}

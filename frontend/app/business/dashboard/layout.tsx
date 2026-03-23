@@ -14,6 +14,11 @@ import { Client } from "../types";
 import { getClientData } from "../requests";
 
 
+/**
+ * Layout for RP dashboard
+ * @param children : children components to be rendered inside layout
+ * @returns redners layout of the page
+ */
 export default function ClientDashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [opened, {toggle}] = useDisclosure();
@@ -23,6 +28,7 @@ export default function ClientDashboardLayout({ children }: { children: React.Re
   React.useEffect(() => {
     async function init() {
       try {
+        // get the current RP data
         const client = await getClientData();
         if (client) {
           setClient(client);
@@ -42,6 +48,7 @@ export default function ClientDashboardLayout({ children }: { children: React.Re
     init();
   }, [])
 
+  // logout RP
   const logoutClient = async () => {
     await logout();
     router.push("/");

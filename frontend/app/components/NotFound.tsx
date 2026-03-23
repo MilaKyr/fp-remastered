@@ -1,8 +1,13 @@
 import Link from 'next/link'
 import { Container, Stack, Title, Image, Text, useComputedColorScheme } from '@mantine/core'
 
+/**
+ * Not found component
+ * @returns 
+ */
 export const NotFound = () => {
 
+  // current color theme
   const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
   return (

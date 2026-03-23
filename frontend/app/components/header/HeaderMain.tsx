@@ -12,7 +12,13 @@ import { useDisclosure } from '@mantine/hooks';
 import { NooneLogo, NooneLogoMini } from '../Logo';
 import { ThemeColorIcon } from '../buttons/ThemeColorIcon';
 
+/**
+ * Header on the index page
+ * @param loggedIn indicator if user is logged in.
+ * If user is logged in, renders the Dashboard button
+ */
 export const HeaderMain = (props: { loggedIn: boolean }) => {
+  // should be burger menu be open
   const [opened, { toggle }] = useDisclosure();
 
   return (
@@ -35,34 +41,32 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
             </Menu.Target>
             <Menu.Dropdown>
 
-             
+
               {props.loggedIn ? (
                 <>
-                  <Menu.Item leftSection={<IconLogin2 size={14} aria-label="Login icon"/>} component='a' href="/login">
+                  <Menu.Item leftSection={<IconLogin2 size={14} aria-label="Login icon" />} component='a' href="/login">
                     Login
                   </Menu.Item>
                   <Menu.Item leftSection={<IconUserPlus size={14} aria-label="Sign up" />} component='a' href="/register">
-                  Sign up
+                    Sign up
                   </Menu.Item>
                 </>) : (
                 <Menu.Item leftSection={<IconLogin2 size={14} aria-label="Back to dashboard" />} component='a' href="/dashboard">
                   Dashboard
                 </Menu.Item>
               )}
-
               <Divider />
-               <Menu.Item leftSection={<IconTie size={14} />}  component='a' href="/business/login">
-              Business
+              <Menu.Item leftSection={<IconTie size={14} />} component='a' href="/business/login">
+                Business
               </Menu.Item>
               <Divider />
               <Menu.Item leftSection={<IconBrandGithub size={14} />} component='a' href="/">
-              Github
+                Github
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
         </Group>
       </Group>
-
 
       <Group px={128} visibleFrom='sm' justify='space-between' aria-label='visible-from-sm'>
         <Link href="/" >
@@ -72,12 +76,11 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
         <Group align="center" justify="space-between">
           <Group align="center" justify="center">
           </Group>
-
           <Group gap={32}>
             <Group align="center"
               wrap="wrap">
               <ThemeColorIcon />
-              <Button size="md" leftSection={<IconBrandGithub size={20} aria-label="Github logo"/>} component={Link} href="/" variant="default">
+              <Button size="md" leftSection={<IconBrandGithub size={20} aria-label="Github logo" />} component={Link} href="/" variant="default">
                 Github
               </Button>
             </Group>
@@ -92,14 +95,9 @@ export const HeaderMain = (props: { loggedIn: boolean }) => {
               )}
               <Button size="md" autoContrast variant="subtle" component={Link} href="/business/login">Business</Button>
             </Group>
-
           </Group>
-
         </Group>
       </Group>
-
-
-
     </Header>
   )
 };

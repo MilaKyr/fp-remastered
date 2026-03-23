@@ -7,6 +7,9 @@ use actix_identity::Identity;
 use actix_web::web::Json;
 use actix_web::{delete, get, patch, put, web::Data, Responder};
 
+/**
+Return current user
+*/
 #[get("/")]
 pub async fn who_am_i(
     user: Option<Identity>,
@@ -20,6 +23,9 @@ pub async fn who_am_i(
     Ok(Json(me))
 }
 
+/**
+Update user's credentials
+*/
 #[put("/auth")]
 async fn update_credentials(
     state: Data<AppState>,
@@ -37,6 +43,9 @@ async fn update_credentials(
     Ok(())
 }
 
+/**
+Update user's information
+*/
 #[patch("/")]
 async fn partial_update_user(
     state: Data<AppState>,
@@ -51,7 +60,9 @@ async fn partial_update_user(
     Ok(())
 }
 
-
+/**
+Delete user
+*/
 #[delete("/")]
 async fn delete_user(
     state: Data<AppState>,

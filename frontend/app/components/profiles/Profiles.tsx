@@ -15,33 +15,42 @@ import { FilterProfiles } from "@/app/components/consent/Filter";
 import { modals } from '@mantine/modals';
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { OnboardingTour } from "@gfazioli/mantine-onboarding-tour";
-
-function chunk<T>(array: T[], size: number): T[][] {
-    if (!array.length) {
-        return [];
-    }
-    const head = array.slice(0, size);
-    const tail = array.slice(size);
-    return [head, ...chunk(tail, size)];
-}
+import { chunk } from "@/app/components/security/utils";
 
 
+/**
+ * Renders available profiles
+ */
 export default function Profiles() {
-
+    // router for redirection
     const router = useRouter();
+    // list of profiles
     const [profiles, setProfiles] = React.useState<ApiProfile[][]>();
+    // filtered profiles
     const [filteredProfiles, setFilteredProfiles] = React.useState<ApiProfile[][] | undefined>();
+    // visible profiles on the page
     const [visibleProfiles, setVisibleProfiles] = React.useState<ApiProfile[]>();
+    // selected profile to edit
     const [selectedToEdit, setSelectedToEdit] = React.useState<string | undefined>();
+    // indicator in modal to create a new profile visible
     const [newSeen, { open: openNew, close: closeNew }] = useDisclosure();
+    // indicator in modal to edit the profile visible
     const [editSeen, { open: openEdit, close: closeEdit }] = useDisclosure();
+    // pagination's current page
     const [activePage, setPage] = React.useState(1);
+    // available categories
     const [categories, setCategories] = React.useState<string[]>([]);
+    // available genders
     const [gender, setGender] = React.useState<string[]>([]);
+    // indicator if show loading overlay during data fetching
     const [isLoading, setLoading] = React.useState(true);
+    // current color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
-
+    /**
+     * Renew the list of profiles
+     * @returns the new list of profiles, categories and genders
+     */
     async function renew(): Promise<{ data: ApiProfile[][], categories: string[], gender: string[] } | undefined> {
         try {
             const profiles = await getMyProfiles();
@@ -67,6 +76,9 @@ export default function Profiles() {
             }
         }
     }
+
+    // intialises the profiles by
+    // fetching anf decrypting the profiles
     async function init() {
         try {
             const profiles = await getMyProfiles();
@@ -102,6 +114,10 @@ export default function Profiles() {
         init();
     }, [])
 
+    /**
+     * Deletes the profile
+     * @param id profile ID
+     */
     const deleteProf = async (id: string) => {
         nprogress.start()
         let _ = await deleteProfile(id);
@@ -116,6 +132,10 @@ export default function Profiles() {
         nprogress.complete();
     }
 
+    /**
+     * Selects new profiles
+     * @param id profile ID
+     */
     const SelectNew = async (id: string) => {
         nprogress.start()
         closeNew();
@@ -123,6 +143,9 @@ export default function Profiles() {
         nprogress.complete();
     }
 
+    /**
+     * On select in editing modal
+     */
     const SelectEdited = async () => {
         nprogress.start()
         closeEdit();
@@ -137,6 +160,7 @@ export default function Profiles() {
         nprogress.complete();
     }
 
+    // filters profile based on gender or category
     const filter = (gender: string | null, category: string | null) => {
         if (profiles) {
             let filteredProfiles = structuredClone(profiles).flat();
@@ -166,7 +190,7 @@ export default function Profiles() {
         }
 
     }
-
+    // resets filter
     const resetFilter = () => {
         if (profiles) {
             setFilteredProfiles(undefined);
@@ -174,6 +198,7 @@ export default function Profiles() {
         }
     }
 
+    // Delete modal for user confirmation
     const openDeleteModal = (id: string) =>
         modals.openConfirmModal({
             title: 'Delete profile',
@@ -193,7 +218,9 @@ export default function Profiles() {
             },
         });
 
+    // loading overlay furing data fetching
     if (isLoading) return <LoadingOverlay />
+
     return (
         <>
             <BluredModal

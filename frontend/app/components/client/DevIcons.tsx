@@ -2,11 +2,19 @@
 import { Box, rem } from '@mantine/core';
 import type { BoxProps, ElementProps } from '@mantine/core';
 
+/**
+ * Props for svg icon. 
+ * @param hasColor indicator if current svg should be colored or gray
+ * @param size size of the svg logo
+ */
 export interface DevIconProps extends BoxProps, ElementProps<'svg', 'display' | 'opacity'> {
   size?: number;
   hasColor: boolean
 }
 
+/**
+ * Rust language logo
+ */
 function RustIcon({ size, hasColor, style, ...others }: DevIconProps) {
   return (
     <Box
@@ -25,7 +33,9 @@ function RustIcon({ size, hasColor, style, ...others }: DevIconProps) {
   );
 }
 
-
+/**
+ * Node.js language logo
+ */
 function NodeIcon({ size, hasColor, style, ...others }: DevIconProps) {
   return (
     <Box
@@ -43,6 +53,9 @@ function NodeIcon({ size, hasColor, style, ...others }: DevIconProps) {
   )
 }
 
+/**
+ * Python language logo
+ */
 function PythonIcon({ size, hasColor, style, ...others }: DevIconProps) {
   console.log("here!");
   return (
@@ -108,7 +121,9 @@ function PythonIcon({ size, hasColor, style, ...others }: DevIconProps) {
   )
 }
 
-
+/**
+ * Bash language logo (for curl code snippets)
+ */
 function BashIcon({ size, hasColor, style, ...others }: DevIconProps) {
   return (
     <Box

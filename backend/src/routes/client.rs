@@ -9,17 +9,26 @@ use actix_web::{get, post, Responder};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+/**
+Scope to check for RP
+*/
 #[derive(Serialize, Deserialize, Debug, Default)]
 pub struct ScopeToCheck {
     pub scopes: Option<String>,
 }
 
+/**
+Scope response after validation
+*/
 #[derive(Serialize, Deserialize, Debug, Default)]
 pub struct ScopeResponse {
     pub scopes: ConsentScope,
     pub rp: RelyingPartyEncrypted,
 }
 
+/**
+Checks and filters scope according to the registered and requested
+*/
 #[post("/scopes/{client_id}")]
 pub async fn check_client_scopes(
     client_id: Path<Uuid>,
@@ -41,6 +50,10 @@ pub async fn check_client_scopes(
     Ok(Json(response))
 }
 
+
+/**
+Basic RP information
+*/
 #[get("/{client_id}")]
 pub async fn get_client_basic(
     client_id: Path<Uuid>,

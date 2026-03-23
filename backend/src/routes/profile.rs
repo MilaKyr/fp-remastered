@@ -7,6 +7,9 @@ use actix_web::web::{Json, Path};
 use actix_web::{delete, get, post, put, web::Data, Responder};
 use uuid::Uuid;
 
+/**
+Return profile
+*/
 #[get("/{profile_id}")]
 async fn profile_detail(
     profile_id: Path<Uuid>,
@@ -22,6 +25,9 @@ async fn profile_detail(
     Ok(Json(flat_profile))
 }
 
+/**
+Return all profiles
+*/
 #[get("/")]
 async fn profiles_for(
     state: Data<AppState>,
@@ -35,6 +41,9 @@ async fn profiles_for(
     Ok(Json(profiles))
 }
 
+/**
+Create new profile
+*/
 #[post("/")]
 async fn create_profile(
     state: Data<AppState>,
@@ -49,6 +58,9 @@ async fn create_profile(
     Ok(Json(id))
 }
 
+/**
+Update profile
+*/
 #[put("/{profile_id}")]
 async fn update_profile(
     profile_id: Path<Uuid>,
@@ -64,6 +76,9 @@ async fn update_profile(
     Ok(Json("success"))
 }
 
+/**
+Delete profile
+*/
 #[delete("/{profile_id}")]
 async fn delete_profile(
     profile_id: Path<Uuid>,
@@ -78,6 +93,9 @@ async fn delete_profile(
     Ok(())
 }
 
+/**
+Delete all profiles
+*/
 #[delete("/")]
 async fn delete_profiles(
     state: Data<AppState>,

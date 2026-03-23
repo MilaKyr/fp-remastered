@@ -6,7 +6,6 @@ import {
     TextInput,
     Title,
     Stack,
-    PinInput,
     Group,
     Text,
     UnstyledButton,
@@ -21,13 +20,20 @@ import { nprogress } from "@mantine/nprogress";
 import { completeRegistration } from "../../requests";
 import { LoginPinInput } from "@/app/components/forms/fields/PinInputs";
 
-
+/**
+ * RP login page
+ */
 export default function LoginForm() {
+    // query parameters from URL
     const searchParams = useSearchParams();
+    // router to redirect RP
     const router = useRouter();
+    // indicator if resources has been loaded
     const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
-    const [codeSent, {toggle}] = useDisclosure();
+    // inidcator if code was sent on email
+    const [codeSent, { toggle }] = useDisclosure();
 
+    // login form
     const emailForm = useForm({
         mode: "controlled",
         onSubmitPreventDefault: 'always',
@@ -40,6 +46,7 @@ export default function LoginForm() {
         },
     });
 
+    // Code form
     const codeForm = useForm({
         mode: "controlled",
         onSubmitPreventDefault: 'always',
@@ -49,57 +56,66 @@ export default function LoginForm() {
         validateInputOnChange: false,
     });
 
+    /**
+     * Submits client email to the backend
+     */
     const submitClientEmail = async (values: { email: string }) => {
         setLoadingBtn(true);
         nprogress.start();
         try {
-            const token =  searchParams.get("token")
+            // if token is present, RP finishes up the registration and doesn't need the code to be sent.
+            // redirects directly to the dashboard
+            const token = searchParams.get("token")
             if (token) {
                 const status = await completeRegistration(emailForm.values.email, token);
                 if (status === "success") {
-                     nprogress.complete();
-                     setLoadingBtn(false);
-                     router.push("/business/dashboard");
-                     return;
+                    nprogress.complete();
+                    setLoadingBtn(false);
+                    router.push("/business/dashboard");
+                    return;
                 }
             }
+            // send email
             let status = await sendClientEmail(values.email);
             if (status === "success") {
                 toggle();
             }
         } catch (err) {
-            emailForm.setErrors({email: "Invalid email"});
+            emailForm.setErrors({ email: "Invalid email" });
         } finally {
             nprogress.complete();
             setLoadingBtn(false);
         }
     }
 
+    // Prevents multiple form submittions
     const resendThrottler = useThrottledCallback(async (values:
-    { email: string; }) => await resend(values), {
-    // Dynamic wait time based on execution count
-    wait: (throttler) => {
-      return throttler.store.state.executionCount * 1_000 // Increase wait time with each execution
-    },
-    // Dynamic enabled state based on execution count
-    enabled: (throttler) => {
-      return throttler.store.state.executionCount < 10 // Disable after 10 executions
-    }
-  });
+        { email: string; }) => await resend(values), {
+        // Dynamic wait time based on execution count
+        wait: (throttler) => {
+            return throttler.store.state.executionCount * 1_000 // Increase wait time with each execution
+        },
+        // Dynamic enabled state based on execution count
+        enabled: (throttler) => {
+            return throttler.store.state.executionCount < 10 // Disable after 10 executions
+        }
+    });
 
+    // Resends the code to the email
     const resend = async (values: { email: string }) => {
         setLoadingBtn(true);
         nprogress.start();
         try {
             let status = await sendClientEmail(values.email);
         } catch (err) {
-            emailForm.setErrors({email: "Invalid email"});
+            emailForm.setErrors({ email: "Invalid email" });
         } finally {
             nprogress.complete();
             setLoadingBtn(false);
         }
     }
 
+    // Submit the code to the backend
     const submitCode = async (values: { code: string }) => {
         setLoadingBtn(true);
         nprogress.start()
@@ -115,7 +131,7 @@ export default function LoginForm() {
         } finally {
             nprogress.complete();
             setLoadingBtn(false);
-        }  
+        }
     }
 
     return (
@@ -129,10 +145,10 @@ export default function LoginForm() {
                             <Stack py={20} gap={5} justify="center" align="center">
                                 <Title order={5}>Enter the code from the email</Title>
                                 <Group gap={5}>
-                                <Text size="sm">The code will be active for 5 minutes.</Text>
-                                <UnstyledButton 
-                                onClick={() => resendThrottler(emailForm.getValues())}>
-                                    <Text size="sm" c="blue" td={"underline"}>Resend</Text></UnstyledButton></Group>
+                                    <Text size="sm">The code will be active for 5 minutes.</Text>
+                                    <UnstyledButton
+                                        onClick={() => resendThrottler(emailForm.getValues())}>
+                                        <Text size="sm" c="blue" td={"underline"}>Resend</Text></UnstyledButton></Group>
                             </Stack>
                             <LoginPinInput
                                 length={8}
@@ -141,7 +157,7 @@ export default function LoginForm() {
                             <Group justify="space-around">
                                 <Button
                                     onClick={toggle}
-                                    leftSection={<IconArrowLeft size={16} aria-label="Go back icon"/>}
+                                    leftSection={<IconArrowLeft size={16} aria-label="Go back icon" />}
                                     mt="xl"
                                     radius="md"
                                     variant="subtle"
@@ -183,8 +199,6 @@ export default function LoginForm() {
                         </Paper>
                     </form>
                 )}
-
-
             </Stack>
         </Stack>
     )

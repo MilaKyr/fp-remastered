@@ -8,13 +8,26 @@ import { decryptSharedProfile } from "@/app/actions/crypto";
 import { nprogress } from "@mantine/nprogress";
 import { modals } from "@mantine/modals";
 
+/**
+ * 
+ * @param id consent ID 
+ * @param scopes RP's scopes
+ * @param onRevokeAll function when all claims shoud be revoked
+ * @returns 
+ */
 export const SharedClaims = (props: {
     id: string,
     scopes: ClientClaims,
     onRevokeAll: () => Promise<void>,
 }) => {
+    // currentl color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // appropariate gray color
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
+    // shared profile data
+    const [profile, setProfile] = React.useState<SharedProfileAPI | undefined>();
+
+    // revoke form handles all the scopes that can be revokes
     const revokeForm = useForm({
         mode: 'uncontrolled',
         initialValues: {
@@ -32,6 +45,7 @@ export const SharedClaims = (props: {
         },
     })
 
+    // address form for detailed address components
     const addressForm = useForm({
         mode: "uncontrolled",
         onSubmitPreventDefault: 'always',
@@ -43,8 +57,7 @@ export const SharedClaims = (props: {
         }
     });
 
-    const [profile, setProfile] = React.useState<SharedProfileAPI | undefined>();
-
+    // intiialtes the components by fetching shared claims and decrypting them
     async function init() {
         let profile = await getSharedClaims(props.id);
         const decrypted = await decryptSharedProfile(profile);
@@ -57,6 +70,7 @@ export const SharedClaims = (props: {
         init();
     }, [])
 
+    // Modal is shown when user chooses to revoke all claims
     const openRevokeConsentModal = () =>
         modals.openConfirmModal({
             title: 'Revoke consent',
@@ -80,7 +94,9 @@ export const SharedClaims = (props: {
             },
         });
 
+    // revokes selected claims
     const revokeSelected = async () => {
+        // preprate list of address parameters to revoke
         let toRemove = [];
 
         if (addressForm.values.country) {
@@ -97,6 +113,7 @@ export const SharedClaims = (props: {
         }
         let selectedInForm = new Set();
         let revokedScopes: number[] = [];
+        // if profile exist, fill the revokedScopes array with IDs of the selected claims
         if (profile) {
             Object.entries(revokeForm.getValues()).forEach(([key, value]) => {
                 if (value) {
@@ -126,12 +143,12 @@ export const SharedClaims = (props: {
                 <Grid justify="flex-start" align="center">
                     {profile?.photo && (
                         <>
-                        <Grid.Col span={12}><Stack gap={1}>
+                            <Grid.Col span={12}><Stack gap={1}>
                                 <Text>Photo</Text>
                                 <Text size="sm" c={dimmed}>{props.scopes.photo.purpose}</Text>
                             </Stack>
-                        </Grid.Col>
-                        
+                            </Grid.Col>
+
                             <Grid.Col span={1}>{
                                 props.scopes.photo.optional ? (
                                     <Checkbox
@@ -160,7 +177,7 @@ export const SharedClaims = (props: {
 
                     {profile?.title && (
                         <>
-                        <Grid.Col span={12}><Stack gap={1}>
+                            <Grid.Col span={12}><Stack gap={1}>
                                 <Text>Title</Text>
                                 <Text size="sm" c={dimmed}>{props.scopes.title.purpose}</Text>
                             </Stack>
@@ -220,13 +237,13 @@ export const SharedClaims = (props: {
                             }</Grid.Col>
                             <Grid.Col span={11}>{profile && <Text>{profile.gender.value}</Text>}</Grid.Col>
                             <Grid.Col span={12}> <Divider /></Grid.Col>
-                            
+
 
                         </>)}
 
                     {profile?.name && (
                         <>
-                        <Grid.Col span={12}>
+                            <Grid.Col span={12}>
                                 <Stack gap={1}>
                                     <Text>Name</Text>
                                     <Text size="sm" c={dimmed}>{props.scopes.name.purpose}</Text>
@@ -260,353 +277,19 @@ export const SharedClaims = (props: {
 
                     {profile?.surname && (
                         <>
-                         <Grid.Col span={12}>
+                            <Grid.Col span={12}>
                                 <Stack gap={1}>
                                     <Text>Surname</Text>
                                     <Text size="sm" c={dimmed}>{props.scopes.surname.purpose}</Text>
                                 </Stack>
                             </Grid.Col>
                             <Grid.Col span={1}>
-                                 {
-                            props.scopes.surname.optional ? (
-                                <Checkbox
-                                    aria-label="Select surname"
-                                    key={revokeForm.key('surname')}
-                                    {...revokeForm.getInputProps('surname', { type: "checkbox" })}
-                                >
-                                </Checkbox>
-                            ) : (
-                                <Tooltip label="This information is mandatory and can only be purged">
-                                    <Checkbox
-                                        aria-label="Disabled checkbox"
-                                        indeterminate
-                                        defaultChecked
-                                        disabled
-                                    >
-                                    </Checkbox>
-                                </Tooltip>
-                            )
-                        }
-                            </Grid.Col>
-                            <Grid.Col span={11}>
-                                <Text>{profile.surname.value}</Text>
-                            </Grid.Col>
-                           <Grid.Col span={12}> <Divider /></Grid.Col>
-                        </>
-                )}
-
-                {profile?.date_of_birth && (
-                    <>
-                    <Grid.Col span={12}>
-                         <Stack gap={1}>
-                                <Text>Date of birth</Text>
-                                <Text size="sm" c={dimmed}>{props.scopes.date_of_birth.purpose}</Text>
-                            </Stack>
-                     </Grid.Col>
-                    <Grid.Col span={1}>
-                         {
-                                props.scopes.date_of_birth.optional ? (
-                                    <Checkbox
-                                        aria-label="Select date of birth"
-                                        key={revokeForm.key('date_of_birth')}
-                                        {...revokeForm.getInputProps('date_of_birth', { type: "checkbox" })}
-                                    >
-                                    </Checkbox>
-                                ) : (
-                                    <Tooltip label="This information is mandatory and can only be purged">
+                                {
+                                    props.scopes.surname.optional ? (
                                         <Checkbox
-                                            aria-label="Disabled checkbox"
-                                            indeterminate
-                                            defaultChecked
-                                            disabled
-                                        >
-                                        </Checkbox>
-                                    </Tooltip>
-                                )
-                            }
-                    </Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.date_of_birth.value}</Text></Grid.Col>
-                     <Grid.Col span={12}> <Divider /></Grid.Col>
-                    </>
-                )}
-
-                {profile?.username && (
-                    <>
-                    <Grid.Col span={12}>
-                         <Stack gap={1}>
-                                <Text>Username</Text>
-                                <Text size="sm" c={dimmed}>{props.scopes.username.purpose}</Text>
-                            </Stack>
-                     </Grid.Col>
-                    <Grid.Col span={1}>
-                        {
-                                props.scopes.username.optional ? (
-                                    <Checkbox
-                                        aria-label="Select username"
-                                        key={revokeForm.key('username')}
-                                        {...revokeForm.getInputProps('username', { type: "checkbox" })}
-                                    >
-                                    </Checkbox>
-                                ) : (
-                                    <Tooltip label="This information is mandatory and can only be purged">
-                                        <Checkbox
-                                            aria-label="Disabled checkbox"
-                                            indeterminate
-                                            defaultChecked
-                                            disabled
-                                        >
-                                        </Checkbox>
-                                    </Tooltip>
-                                )
-                            }
-                    </Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.username.value}</Text></Grid.Col>
-                     <Grid.Col span={12}> <Divider /></Grid.Col>
-                    </>
-                )}
-
-                {profile?.email && (
-                    <>
-                    <Grid.Col span={12}>
-                        <Stack gap={1}>
-                                <Text>Email</Text>
-                                <Text size="sm" c={dimmed}>{props.scopes.email.purpose}</Text>
-                            </Stack>
-                     </Grid.Col>
-                    <Grid.Col span={1}>
-                        {
-                                props.scopes.email.optional ? (
-                                    <Checkbox
-                                        aria-label="Select email"
-                                        key={revokeForm.key('email')}
-                                        {...revokeForm.getInputProps('email', { type: "checkbox" })}
-                                    >
-                                    </Checkbox>
-                                ) : (
-                                    <Tooltip label="This information is mandatory and can only be purged">
-                                        <Checkbox
-                                            aria-label="Disabled checkbox"
-                                            indeterminate
-                                            defaultChecked
-                                            disabled
-                                        >
-                                        </Checkbox>
-                                    </Tooltip>
-                                )
-                            }
-                    </Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.email.value}</Text></Grid.Col>
-                     <Grid.Col span={12}> <Divider /></Grid.Col>
-                    </>
-                )}
-
-                {profile?.occupation && (
-                    <>
-                    <Grid.Col span={12}>
-                        <Stack gap={1}>
-                                <Text>Occupation</Text>
-                                <Text size="sm" c={dimmed}>{props.scopes.occupation.purpose}</Text>
-                            </Stack>
-                     </Grid.Col>
-                    <Grid.Col span={1}>
-                        {
-                                props.scopes.occupation.optional ? (
-                                    <Checkbox
-                                        aria-label="Select occupation"
-                                        key={revokeForm.key('occupation')}
-                                        {...revokeForm.getInputProps('occupation', { type: "checkbox" })}
-                                    >
-                                    </Checkbox>
-                                ) : (
-                                    <Tooltip label="This information is mandatory and can only be purged">
-                                        <Checkbox
-                                            aria-label="Disabled checkbox"
-                                            indeterminate
-                                            defaultChecked
-                                            disabled
-                                        >
-                                        </Checkbox>
-                                    </Tooltip>
-                                )
-                            }
-                    </Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.occupation.value}</Text></Grid.Col>
-                     <Grid.Col span={12}> <Divider /></Grid.Col>
-                    </>
-                )}
-                {profile?.company && (
-                    <>
-                    <Grid.Col span={12}>
-                        <Stack gap={1}>
-                                <Text>Company</Text>
-                                <Text size="sm" c={dimmed}>{props.scopes.company.purpose}</Text>
-                            </Stack>
-                     </Grid.Col>
-                    <Grid.Col span={1}>
-                        {
-                                props.scopes.company.optional ? (
-                                    <Checkbox
-                                        aria-label="Select company"
-                                        key={revokeForm.key('company')}
-                                        {...revokeForm.getInputProps('company', { type: "checkbox" })}
-                                    >
-                                    </Checkbox>
-                                ) : (
-                                    <Tooltip label="This information is mandatory and can only be purged">
-                                        <Checkbox
-                                            aria-label="Disabled checkbox"
-                                            indeterminate
-                                            defaultChecked
-                                            disabled
-                                        >
-                                        </Checkbox>
-                                    </Tooltip>
-                                )
-                            }
-                    </Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.company.value}</Text></Grid.Col>
-                     <Grid.Col span={12}> <Divider /></Grid.Col>
-                    </>
-                )}
-
-                {profile?.phone && (
-                    <>
-                     <Grid.Col span={12}>
-                        <Stack gap={1}>
-                                <Text>Phone</Text>
-                                <Text size="sm" c={dimmed}>{props.scopes.phone.purpose}</Text>
-                            </Stack>
-                     </Grid.Col>
-                    <Grid.Col span={1}>
-                        {
-                                props.scopes.phone.optional ? (
-                                    <Checkbox
-                                        aria-label="Select phone"
-                                        key={revokeForm.key('phone')}
-                                        {...revokeForm.getInputProps('phone', { type: "checkbox" })}
-                                    >
-                                    </Checkbox>
-                                ) : (
-                                    <Tooltip label="This information is mandatory and can only be purged">
-                                        <Checkbox
-                                            aria-label="Disabled checkbox"
-                                            indeterminate
-                                            defaultChecked
-                                            disabled
-                                        >
-                                        </Checkbox>
-                                    </Tooltip>
-                                )
-                            }
-                    </Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.phone.value}</Text></Grid.Col>
-                    <Grid.Col span={12}> <Divider /></Grid.Col>
-                    </>
-                )}
-
-
-                {props?.scopes.address && profile?.address && (
-                     <Grid.Col span={12}>
-                            <Stack gap={1}>
-                                <Text>Address</Text>
-                                <Text size="sm" c={dimmed}>{props.scopes.address.purpose}</Text>
-                            </Stack>
-                            </Grid.Col>
-                )}
-
-                {props?.scopes.address && profile?.address?.value.country && (
-                    <>
-                    <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>Country</Text></Grid.Col>
-                    <Grid.Col span={1}>{
-                            props.scopes.address.optional ? (
-                                <Checkbox
-                                    aria-label="Select country"
-                                    key={revokeForm.key('country')}
-                                    {...addressForm.getInputProps('country', { type: "checkbox" })}
-                                >
-                                </Checkbox>
-                            ) : (
-                                <Tooltip label="This information is mandatory and can only be purged">
-                                    <Checkbox
-                                        aria-label="Disabled checkbox"
-                                        indeterminate
-                                        defaultChecked
-                                        disabled
-                                    >
-                                    </Checkbox>
-                                </Tooltip>
-                            )
-                        }</Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.address?.value.country}</Text></Grid.Col>
-                    
-                    </>
-                )}
-
-                {props?.scopes.address && profile?.address?.value.city && (
-                    <>
-                    <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>City</Text></Grid.Col>
-                    <Grid.Col span={1}>{
-                            props.scopes.address.optional ? (
-                                <Checkbox
-                                    aria-label="Select city"
-                                    key={revokeForm.key('city')}
-                                    {...addressForm.getInputProps('city', { type: "checkbox" })}
-                                >
-                                </Checkbox>
-                            ) : (
-                                <Tooltip label="This information is mandatory and can only be purged">
-                                    <Checkbox
-                                        aria-label="Disabled checkbox"
-                                        indeterminate
-                                        defaultChecked
-                                        disabled
-                                    >
-                                    </Checkbox>
-                                </Tooltip>
-                            )
-                        }</Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.address?.value.city}</Text></Grid.Col>
-                    </>
-                )}
-
-
-                {props?.scopes.address && profile?.address?.value.street && (
-                    <>
-                     <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>Street name</Text></Grid.Col>
-                    <Grid.Col span={1}>{
-                            props.scopes.address.optional ? (
-                                <Checkbox
-                                    aria-label="Select address street"
-                                    key={revokeForm.key('street')}
-                                    {...addressForm.getInputProps('street', { type: "checkbox" })}
-                                >
-                                </Checkbox>
-                            ) : (
-                                <Tooltip label="This information is mandatory and can only be purged">
-                                    <Checkbox
-                                        aria-label="Disabled checkbox"
-                                        indeterminate
-                                        defaultChecked
-                                        disabled
-                                    >
-                                    </Checkbox>
-                                </Tooltip>
-                            )
-                        }</Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.address?.value.street}</Text></Grid.Col>
-                   
-                    </>
-                )}
-
-                {props?.scopes.address && profile?.address?.value.street_number && (
-                    <>
-                    <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>Street number</Text></Grid.Col>
-                    <Grid.Col span={1}>{
-                                    props.scopes.address.optional ? (
-                                        <Checkbox
-                                            aria-label="Select street number"
-                                            key={revokeForm.key('street_number')}
-                                            {...addressForm.getInputProps('street_number', { type: "checkbox" })}
+                                            aria-label="Select surname"
+                                            key={revokeForm.key('surname')}
+                                            {...revokeForm.getInputProps('surname', { type: "checkbox" })}
                                         >
                                         </Checkbox>
                                     ) : (
@@ -620,9 +303,343 @@ export const SharedClaims = (props: {
                                             </Checkbox>
                                         </Tooltip>
                                     )
-                                }</Grid.Col>
-                    <Grid.Col span={11}><Text>{profile.address?.value.street_number}</Text></Grid.Col>
-                    </>)}
+                                }
+                            </Grid.Col>
+                            <Grid.Col span={11}>
+                                <Text>{profile.surname.value}</Text>
+                            </Grid.Col>
+                            <Grid.Col span={12}> <Divider /></Grid.Col>
+                        </>
+                    )}
+
+                    {profile?.date_of_birth && (
+                        <>
+                            <Grid.Col span={12}>
+                                <Stack gap={1}>
+                                    <Text>Date of birth</Text>
+                                    <Text size="sm" c={dimmed}>{props.scopes.date_of_birth.purpose}</Text>
+                                </Stack>
+                            </Grid.Col>
+                            <Grid.Col span={1}>
+                                {
+                                    props.scopes.date_of_birth.optional ? (
+                                        <Checkbox
+                                            aria-label="Select date of birth"
+                                            key={revokeForm.key('date_of_birth')}
+                                            {...revokeForm.getInputProps('date_of_birth', { type: "checkbox" })}
+                                        >
+                                        </Checkbox>
+                                    ) : (
+                                        <Tooltip label="This information is mandatory and can only be purged">
+                                            <Checkbox
+                                                aria-label="Disabled checkbox"
+                                                indeterminate
+                                                defaultChecked
+                                                disabled
+                                            >
+                                            </Checkbox>
+                                        </Tooltip>
+                                    )
+                                }
+                            </Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.date_of_birth.value}</Text></Grid.Col>
+                            <Grid.Col span={12}> <Divider /></Grid.Col>
+                        </>
+                    )}
+
+                    {profile?.username && (
+                        <>
+                            <Grid.Col span={12}>
+                                <Stack gap={1}>
+                                    <Text>Username</Text>
+                                    <Text size="sm" c={dimmed}>{props.scopes.username.purpose}</Text>
+                                </Stack>
+                            </Grid.Col>
+                            <Grid.Col span={1}>
+                                {
+                                    props.scopes.username.optional ? (
+                                        <Checkbox
+                                            aria-label="Select username"
+                                            key={revokeForm.key('username')}
+                                            {...revokeForm.getInputProps('username', { type: "checkbox" })}
+                                        >
+                                        </Checkbox>
+                                    ) : (
+                                        <Tooltip label="This information is mandatory and can only be purged">
+                                            <Checkbox
+                                                aria-label="Disabled checkbox"
+                                                indeterminate
+                                                defaultChecked
+                                                disabled
+                                            >
+                                            </Checkbox>
+                                        </Tooltip>
+                                    )
+                                }
+                            </Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.username.value}</Text></Grid.Col>
+                            <Grid.Col span={12}> <Divider /></Grid.Col>
+                        </>
+                    )}
+
+                    {profile?.email && (
+                        <>
+                            <Grid.Col span={12}>
+                                <Stack gap={1}>
+                                    <Text>Email</Text>
+                                    <Text size="sm" c={dimmed}>{props.scopes.email.purpose}</Text>
+                                </Stack>
+                            </Grid.Col>
+                            <Grid.Col span={1}>
+                                {
+                                    props.scopes.email.optional ? (
+                                        <Checkbox
+                                            aria-label="Select email"
+                                            key={revokeForm.key('email')}
+                                            {...revokeForm.getInputProps('email', { type: "checkbox" })}
+                                        >
+                                        </Checkbox>
+                                    ) : (
+                                        <Tooltip label="This information is mandatory and can only be purged">
+                                            <Checkbox
+                                                aria-label="Disabled checkbox"
+                                                indeterminate
+                                                defaultChecked
+                                                disabled
+                                            >
+                                            </Checkbox>
+                                        </Tooltip>
+                                    )
+                                }
+                            </Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.email.value}</Text></Grid.Col>
+                            <Grid.Col span={12}> <Divider /></Grid.Col>
+                        </>
+                    )}
+
+                    {profile?.occupation && (
+                        <>
+                            <Grid.Col span={12}>
+                                <Stack gap={1}>
+                                    <Text>Occupation</Text>
+                                    <Text size="sm" c={dimmed}>{props.scopes.occupation.purpose}</Text>
+                                </Stack>
+                            </Grid.Col>
+                            <Grid.Col span={1}>
+                                {
+                                    props.scopes.occupation.optional ? (
+                                        <Checkbox
+                                            aria-label="Select occupation"
+                                            key={revokeForm.key('occupation')}
+                                            {...revokeForm.getInputProps('occupation', { type: "checkbox" })}
+                                        >
+                                        </Checkbox>
+                                    ) : (
+                                        <Tooltip label="This information is mandatory and can only be purged">
+                                            <Checkbox
+                                                aria-label="Disabled checkbox"
+                                                indeterminate
+                                                defaultChecked
+                                                disabled
+                                            >
+                                            </Checkbox>
+                                        </Tooltip>
+                                    )
+                                }
+                            </Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.occupation.value}</Text></Grid.Col>
+                            <Grid.Col span={12}> <Divider /></Grid.Col>
+                        </>
+                    )}
+                    {profile?.company && (
+                        <>
+                            <Grid.Col span={12}>
+                                <Stack gap={1}>
+                                    <Text>Company</Text>
+                                    <Text size="sm" c={dimmed}>{props.scopes.company.purpose}</Text>
+                                </Stack>
+                            </Grid.Col>
+                            <Grid.Col span={1}>
+                                {
+                                    props.scopes.company.optional ? (
+                                        <Checkbox
+                                            aria-label="Select company"
+                                            key={revokeForm.key('company')}
+                                            {...revokeForm.getInputProps('company', { type: "checkbox" })}
+                                        >
+                                        </Checkbox>
+                                    ) : (
+                                        <Tooltip label="This information is mandatory and can only be purged">
+                                            <Checkbox
+                                                aria-label="Disabled checkbox"
+                                                indeterminate
+                                                defaultChecked
+                                                disabled
+                                            >
+                                            </Checkbox>
+                                        </Tooltip>
+                                    )
+                                }
+                            </Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.company.value}</Text></Grid.Col>
+                            <Grid.Col span={12}> <Divider /></Grid.Col>
+                        </>
+                    )}
+
+                    {profile?.phone && (
+                        <>
+                            <Grid.Col span={12}>
+                                <Stack gap={1}>
+                                    <Text>Phone</Text>
+                                    <Text size="sm" c={dimmed}>{props.scopes.phone.purpose}</Text>
+                                </Stack>
+                            </Grid.Col>
+                            <Grid.Col span={1}>
+                                {
+                                    props.scopes.phone.optional ? (
+                                        <Checkbox
+                                            aria-label="Select phone"
+                                            key={revokeForm.key('phone')}
+                                            {...revokeForm.getInputProps('phone', { type: "checkbox" })}
+                                        >
+                                        </Checkbox>
+                                    ) : (
+                                        <Tooltip label="This information is mandatory and can only be purged">
+                                            <Checkbox
+                                                aria-label="Disabled checkbox"
+                                                indeterminate
+                                                defaultChecked
+                                                disabled
+                                            >
+                                            </Checkbox>
+                                        </Tooltip>
+                                    )
+                                }
+                            </Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.phone.value}</Text></Grid.Col>
+                            <Grid.Col span={12}> <Divider /></Grid.Col>
+                        </>
+                    )}
+
+
+                    {props?.scopes.address && profile?.address && (
+                        <Grid.Col span={12}>
+                            <Stack gap={1}>
+                                <Text>Address</Text>
+                                <Text size="sm" c={dimmed}>{props.scopes.address.purpose}</Text>
+                            </Stack>
+                        </Grid.Col>
+                    )}
+
+                    {props?.scopes.address && profile?.address?.value.country && (
+                        <>
+                            <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>Country</Text></Grid.Col>
+                            <Grid.Col span={1}>{
+                                props.scopes.address.optional ? (
+                                    <Checkbox
+                                        aria-label="Select country"
+                                        key={revokeForm.key('country')}
+                                        {...addressForm.getInputProps('country', { type: "checkbox" })}
+                                    >
+                                    </Checkbox>
+                                ) : (
+                                    <Tooltip label="This information is mandatory and can only be purged">
+                                        <Checkbox
+                                            aria-label="Disabled checkbox"
+                                            indeterminate
+                                            defaultChecked
+                                            disabled
+                                        >
+                                        </Checkbox>
+                                    </Tooltip>
+                                )
+                            }</Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.address?.value.country}</Text></Grid.Col>
+
+                        </>
+                    )}
+
+                    {props?.scopes.address && profile?.address?.value.city && (
+                        <>
+                            <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>City</Text></Grid.Col>
+                            <Grid.Col span={1}>{
+                                props.scopes.address.optional ? (
+                                    <Checkbox
+                                        aria-label="Select city"
+                                        key={revokeForm.key('city')}
+                                        {...addressForm.getInputProps('city', { type: "checkbox" })}
+                                    >
+                                    </Checkbox>
+                                ) : (
+                                    <Tooltip label="This information is mandatory and can only be purged">
+                                        <Checkbox
+                                            aria-label="Disabled checkbox"
+                                            indeterminate
+                                            defaultChecked
+                                            disabled
+                                        >
+                                        </Checkbox>
+                                    </Tooltip>
+                                )
+                            }</Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.address?.value.city}</Text></Grid.Col>
+                        </>
+                    )}
+
+
+                    {props?.scopes.address && profile?.address?.value.street && (
+                        <>
+                            <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>Street name</Text></Grid.Col>
+                            <Grid.Col span={1}>{
+                                props.scopes.address.optional ? (
+                                    <Checkbox
+                                        aria-label="Select address street"
+                                        key={revokeForm.key('street')}
+                                        {...addressForm.getInputProps('street', { type: "checkbox" })}
+                                    >
+                                    </Checkbox>
+                                ) : (
+                                    <Tooltip label="This information is mandatory and can only be purged">
+                                        <Checkbox
+                                            aria-label="Disabled checkbox"
+                                            indeterminate
+                                            defaultChecked
+                                            disabled
+                                        >
+                                        </Checkbox>
+                                    </Tooltip>
+                                )
+                            }</Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.address?.value.street}</Text></Grid.Col>
+
+                        </>
+                    )}
+
+                    {props?.scopes.address && profile?.address?.value.street_number && (
+                        <>
+                            <Grid.Col span={12}><Text c={dimmed} size="xs" fw={700}>Street number</Text></Grid.Col>
+                            <Grid.Col span={1}>{
+                                props.scopes.address.optional ? (
+                                    <Checkbox
+                                        aria-label="Select street number"
+                                        key={revokeForm.key('street_number')}
+                                        {...addressForm.getInputProps('street_number', { type: "checkbox" })}
+                                    >
+                                    </Checkbox>
+                                ) : (
+                                    <Tooltip label="This information is mandatory and can only be purged">
+                                        <Checkbox
+                                            aria-label="Disabled checkbox"
+                                            indeterminate
+                                            defaultChecked
+                                            disabled
+                                        >
+                                        </Checkbox>
+                                    </Tooltip>
+                                )
+                            }</Grid.Col>
+                            <Grid.Col span={11}><Text>{profile.address?.value.street_number}</Text></Grid.Col>
+                        </>)}
                 </Grid>
 
             </Stack>
@@ -1174,5 +1191,5 @@ export const SharedClaims = (props: {
                 </Group>
             </form>
         </>
-            )
+    )
 }

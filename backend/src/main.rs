@@ -9,6 +9,9 @@ use std::net::TcpListener;
 use std::time::Duration;
 use redis::Client;
 
+/**
+Sets up SQL database connection
+*/
 async fn setup_sql_db(db_url: String) -> std::io::Result<DatabaseConnection> {
     let mut opt = ConnectOptions::new(db_url);
     opt.max_connections(100)
@@ -31,7 +34,9 @@ async fn setup_sql_db(db_url: String) -> std::io::Result<DatabaseConnection> {
     Ok(db)
 }
 
+
 #[actix_web::main]
+#[cfg(not(tarpaulin_include))]
 async fn main() -> std::io::Result<()> {
     dotenv().ok();
 
@@ -45,6 +50,7 @@ async fn main() -> std::io::Result<()> {
         .await
         .unwrap();
 
+    // Spawns additional threat to renew JWKS
     let shadow_state = state.clone();
     actix_rt::spawn(async move {
         let mut interval = actix_rt::time::interval(Duration::from_secs(2 * 86400));
@@ -58,6 +64,7 @@ async fn main() -> std::io::Result<()> {
         }
     });
 
+    // binds adddress to the application
     let address = format!("{}:{}", configuration.application.host, configuration.application.port);
     let tcp = TcpListener::bind(address).expect("Failed to bind address");
     let server = run(redis_store,

@@ -4,6 +4,14 @@ import { ClaimsTable } from "@/app/components/consent/ClaimsTable"
 import { ApiProfile } from "@/app/components/profiles/types"
 import { Client } from "@/app/(auth)/utils"
 
+/**
+ * 
+ * @param client RP's data
+ * @param selectedProfile profile
+ * @param selectedClaims set of selected claims
+ * @param setSelectedClaims function execute when claim is selected
+ * @returns 
+ */
 export const DataSelection = (props: {
     client: Client,
     selectedProfile: ApiProfile | undefined,
@@ -17,7 +25,7 @@ export const DataSelection = (props: {
         <>
             <Stack gap={1}>
                 <Group gap={2} >
-                    <IconCircleNumber2Filled color="gray" aria-label="Step 2"/>
+                    <IconCircleNumber2Filled color="gray" aria-label="Step 2" />
                     <Text size="lg">Select data to share</Text>
                 </Group>
                 <Text pl={25} c={dimmed} size="sm">What would you like to share with {props.client.rp.name}</Text>

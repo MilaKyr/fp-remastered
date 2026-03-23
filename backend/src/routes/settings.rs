@@ -6,6 +6,9 @@ use actix_identity::Identity;
 use actix_web::web::{Data, Json, Path};
 use actix_web::{get, patch, Responder};
 
+/**
+Update login history settings
+*/
 #[patch("/settings/login")]
 async fn set_login_history(
     state: Data<AppState>,
@@ -20,6 +23,9 @@ async fn set_login_history(
     Ok(Json(duration))
 }
 
+/**
+Return login history settings
+*/
 #[get("/auth/login")]
 async fn get_login_history(
     state: Data<AppState>,
@@ -33,6 +39,9 @@ async fn get_login_history(
     Ok(Json(history))
 }
 
+/**
+Return GDPR data
+*/
 #[get("/gdpr/{data_type}")]
 async fn data_request(
     state: Data<AppState>,

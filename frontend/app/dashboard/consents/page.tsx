@@ -3,6 +3,9 @@
 import { ScrollArea, Stack, Title } from "@mantine/core";
 import ConsentsTable from "@/app/components/consent/ConsentsTable";
 
+/**
+ * Renders consent table on the page
+ */
 export default function Consents() {
     return (
         <ScrollArea>

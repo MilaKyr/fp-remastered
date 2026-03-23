@@ -21,10 +21,6 @@ services:
       - ../frontend/ :/user/src/frontend/
     depends_on:
       - backend
-    environment:
-      - NEXT_PUBLIC_HTTP_ADDRESS=http://127.0.0.1:8000
-      - NEXT_PUBLIC_HKDF_SALT=HJcQmwvNkcFrMFCXfYTfYg0kb6ySbjEA
-      - NEXT_PUBLIC_HKDF_INFO=x4T4mTNhlN15zN3e
 
   rp-frontend:
     build:
@@ -36,8 +32,6 @@ services:
       - ../rp/rp-app :/user/src/rp/rp-app/
     depends_on:
       - rp-backend
-    environment:
-      - VITE_BACKEND_URL=http://127.0.0.1:8080
 
   rp-backend:
     build:
@@ -59,10 +53,9 @@ services:
       - AUDIENCE=http://127.0.0.1:8000/oauth/token
       - NONCE=tp94Jxn5s3xvpMWT
       - STATE=VD8fljqFr25k7sl1
-      - PKCE_ORIGINAL=SQJG3t08SDFj3kPwCrHNfx2qhO3A9ESv
-      - FRONTEND_URL=http://localhost:5173
+      - PKCE_ORIGINAL=l2mqzLOmEa8h1IAKpudOz8i4lafQhEBBiuhcy92mI7GGSS7Q4HUktP9s
+      - FRONTEND_URL=http://127.0.0.1:5173
       - PORT=8080
-      - PRIVATE_KEY=$PRIVATE_KEY
 
   backend:
     build:

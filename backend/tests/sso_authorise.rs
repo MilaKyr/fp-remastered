@@ -68,8 +68,7 @@ async fn test_auth_works_client_not_found() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
-    assert_eq!(url.port(), Some(3000));
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -90,8 +89,7 @@ async fn test_auth_unauthorised() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
-    assert_eq!(url.port(), Some(3000));
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -155,7 +153,7 @@ async fn test_auth_invalid_scope() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -176,8 +174,31 @@ async fn test_auth_invalid_id_scope() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
+}
+
+#[actix_web::test]
+async fn test_auth_missing_nonce() {
+    let rp_id = Uuid::new_v4();
+    let db = MockDatabase::new(DatabaseBackend::Postgres)
+        .append_query_results([registration_mock_rows(rp_id)])
+        .into_connection();
+    let app_test = spawn_app(db).await;
+    let client = reqwest::Client::new();
+
+    let response = client
+        .get(format!("{}/authorise?response_mode=code&client_id={}&redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&\
+        prompt=login&scope=openid+name&id_scope=name&response_type=code",
+                     app_test.address, rp_id))
+        .send()
+        .await
+        .expect("Failed to execute request.");
+    let url = response.url();
+    assert_eq!(url.host().unwrap().to_string(), "example.com".to_string());
+    assert_eq!(url.path(), "/redirect");
+    assert!(url.query().is_some());
+    assert!(url.query().unwrap().contains("error=invalid_request"));
 }
 
 #[actix_web::test]
@@ -190,15 +211,14 @@ async fn test_auth_invalid_response_type() {
     let client = reqwest::Client::new();
 
     let response = client
-        .get(format!("{}/authorise?response_mode=code&client_id={}&\
-        redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=login&scope=openid+name&id_scope=name&\
-        response_type=id_token",
+        .get(format!("{}/authorise?response_mode=code&client_id={}&redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&\
+        prompt=login&scope=openid+name&id_scope=name&response_type=id_token&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .send()
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -214,7 +234,7 @@ async fn test_auth_no_pkce() {
     let response = client
         .get(format!("{}/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=login&scope=openid+name&id_scope=name&\
-        response_type=code",
+        response_type=code&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .send()
         .await
@@ -238,7 +258,7 @@ async fn test_auth_wrong_challenge_method() {
     let response = client
         .get(format!("{}/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=login&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=plain",
+        response_type=code&code_challenge=abs&code_challenge_method=plain&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .send()
         .await
@@ -262,7 +282,7 @@ async fn test_auth_registration_not_supported() {
     let response = client
         .get(format!("{}/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=login&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&registration=true",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&registration=true&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .send()
         .await
@@ -286,7 +306,7 @@ async fn test_auth_login_required() {
     let response = client
         .get(format!("{}/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=none&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .send()
         .await
@@ -309,15 +329,23 @@ async fn test_auth_login_redirect() {
     let client = reqwest::Client::new();
 
     let response = client
-        .get(format!("{}/authorise?response_mode=code&client_id={}&\
-        redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=login&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256",
+        .get(format!("{}/authorise?response_mode=code&\
+        client_id={}&\
+        redirect_uri=https%3A%2F%2Fexample.com%2Fredirect\
+        &state=abcgdjhfkfg&\
+        prompt=login&\
+        scope=openid+name\
+        &id_scope=name\
+        &response_type=cod\
+        e&code_challenge=abs&\
+        code_challenge_method=S256\
+        &nonce=2jd74hr73nj%22",
                      app_test.address, rp_id))
         .send()
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/login");
     assert!(url.query().is_some());
 }
@@ -346,14 +374,14 @@ async fn test_auth_max_age() {
     let response = client
         .get(format!("{}/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=login&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&max_age=0",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&max_age=0&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .header("Set-Cookie", &format!("id={user_id}"))
         .send()
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/login");
     assert!(url.query().is_some());
 }
@@ -404,7 +432,7 @@ async fn test_consent_required() {
     let response = another
         .get(format!("{}/oauth/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&prompt=none&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .header("Set-Cookie", &format!("id={user_id}"))
         .send()
@@ -463,14 +491,14 @@ async fn test_logged_user_wo_consent() {
     let response = another
         .get(format!("{}/oauth/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .header("Set-Cookie", &format!("id={user_id}"))
         .send()
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/auth/oauth/authorise");
 }
 
@@ -522,7 +550,7 @@ async fn test_logged_user_w_consent() {
     let response = another
         .get(format!("{}/oauth/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&state=abcgdjhfkfg&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .header("Set-Cookie", &format!("id={user_id}"))
         .send()
@@ -582,14 +610,14 @@ async fn test_logged_user_w_consent_prompt_login_consent() {
     let response = another
         .get(format!("{}/oauth/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&prompt=login+consent&state=abcgdjhfkfg&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .header("Set-Cookie", &format!("id={user_id}"))
         .send()
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/auth/oauth/authorise");
     assert!(url.query().unwrap().contains("login_required=true"));
 }
@@ -644,14 +672,14 @@ async fn test_logged_user_w_consent_prompt_login() {
     let response = another
         .get(format!("{}/oauth/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&prompt=login&state=abcgdjhfkfg&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .header("Set-Cookie", &format!("id={user_id}"))
         .send()
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/login");
     assert!(url.query().unwrap().contains("oauth/redirect/default"));
 }
@@ -705,14 +733,14 @@ async fn test_logged_user_w_consent_prompt_consent() {
     let response = another
         .get(format!("{}/oauth/authorise?response_mode=code&client_id={}&\
         redirect_uri=https://example.com/redirect&prompt=consent&state=abcgdjhfkfg&scope=openid+name&id_scope=name&\
-        response_type=code&code_challenge=abs&code_challenge_method=S256&",
+        response_type=code&code_challenge=abs&code_challenge_method=S256&nonce=2jd74hr73nj",
                      app_test.address, rp_id))
         .header("Set-Cookie", &format!("id={user_id}"))
         .send()
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/auth/oauth/authorise");
 }
 
@@ -740,8 +768,7 @@ async fn test_post_auth_works_client_not_found() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
-    assert_eq!(url.port(), Some(3000));
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -770,8 +797,7 @@ async fn test_post_auth_unauthorised() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
-    assert_eq!(url.port(), Some(3000));
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -817,7 +843,8 @@ async fn test_post_auth_invalid_prompt() {
         ("client_id", rp_id_s.as_str()),
         ( "redirect_uri", "https://example.com/redirect"),
         ("state", "abcgdjhfkfg"),
-        ("prompt", "none login")
+        ("prompt", "none login"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise",
@@ -847,7 +874,8 @@ async fn test_post_auth_invalid_scope() {
         ("client_id", rp_id_s.as_str()),
         ( "redirect_uri", "https://example.com/redirect"),
         ("state", "abcgdjhfkfg"),
-        ("scope", "openid test")
+        ("scope", "openid test"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -856,7 +884,7 @@ async fn test_post_auth_invalid_scope() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -884,7 +912,7 @@ async fn test_post_auth_invalid_id_scope() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -904,7 +932,8 @@ async fn test_post_auth_invalid_response_type() {
         ("state", "abcgdjhfkfg"),
         ("scope", "openid name"),
         ("id_scope", "name"),
-        ("response_type", "unknwon")
+        ("response_type", "unknwon"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -913,7 +942,7 @@ async fn test_post_auth_invalid_response_type() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/notFound");
 }
 
@@ -933,7 +962,8 @@ async fn test_post_auth_no_pkce() {
         ("state", "abcgdjhfkfg"),
         ("scope", "openid name"),
         ("id_scope", "name"),
-        ("response_type", "code")
+        ("response_type", "code"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -966,7 +996,8 @@ async fn test_post_auth_wrong_challenge_method() {
         ("id_scope", "name"),
         ("response_type", "code"),
         ("code_challenge", "abs"),
-        ("code_challenge_method", "plain")
+        ("code_challenge_method", "plain"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -1000,7 +1031,8 @@ async fn test_post_auth_registration_not_supported() {
         ("response_type", "code"),
         ("code_challenge", "abs"),
         ("code_challenge_method", "S256"),
-        ("registration", "true")
+        ("registration", "true"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -1035,6 +1067,7 @@ async fn test_post_auth_login_required() {
         ("code_challenge", "abs"),
         ("code_challenge_method", "S256"),
         ("prompt", "none"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -1070,6 +1103,7 @@ async fn test_post_auth_login_redirect() {
         ("code_challenge", "abs"),
         ("code_challenge_method", "S256"),
         ("prompt", "login"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -1078,7 +1112,7 @@ async fn test_post_auth_login_redirect() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/login");
     assert!(url.query().is_some());
 }
@@ -1115,7 +1149,8 @@ async fn test_post_auth_max_age() {
         ("code_challenge", "abs"),
         ("code_challenge_method", "S256"),
         ("prompt", "login"),
-        ("max_age", "0")
+        ("max_age", "0"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = client
         .post(format!("{}/authorise", app_test.address))
@@ -1125,7 +1160,7 @@ async fn test_post_auth_max_age() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/login");
     assert!(url.query().is_some());
 }
@@ -1185,6 +1220,7 @@ async fn test_post_consent_required() {
         ("code_challenge", "abs"),
         ("code_challenge_method", "S256"),
         ("prompt", "none"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = another
         .post(format!("{}/oauth/authorise", app_test.address))
@@ -1253,6 +1289,7 @@ async fn test_post_logged_user_wo_consent() {
         ("response_type", "code"),
         ("code_challenge", "abs"),
         ("code_challenge_method", "S256"),
+        ("nonce", "sdf54346")
     ].into_iter().collect();
     let response = another
         .post(format!("{}/oauth/authorise", app_test.address))
@@ -1261,7 +1298,7 @@ async fn test_post_logged_user_wo_consent() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/auth/oauth/authorise");
 }
 
@@ -1321,7 +1358,7 @@ async fn test_post_logged_user_w_consent() {
         ("response_type", "code"),
         ("code_challenge", "abs"),
         ("code_challenge_method", "S256"),
-        ("nonce", "abskd"),
+        ("nonce", "abskd")
     ].into_iter().collect();
     let response = another
         .post(format!("{}/oauth/authorise", app_test.address))
@@ -1401,7 +1438,7 @@ async fn test_post_logged_user_w_consent_prompt_login_consent() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/auth/oauth/authorise");
     assert!(url.query().unwrap().contains("login_required=true"));
 }
@@ -1474,7 +1511,7 @@ async fn test_post_logged_user_w_consent_prompt_login() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/login");
     assert!(url.query().unwrap().contains("oauth/redirect/default"));
 }
@@ -1546,7 +1583,7 @@ async fn test_post_logged_user_w_consent_prompt_consent() {
         .await
         .expect("Failed to execute request.");
     let url = response.url();
-    assert_eq!(url.host().unwrap().to_string(), "127.0.0.1".to_string());
+    assert_eq!(url.host().unwrap().to_string(), "abctest.com".to_string());
     assert_eq!(url.path(), "/auth/oauth/authorise");
 }
 
@@ -1555,11 +1592,7 @@ async fn spawn_app(db: DatabaseConnection) -> AppTest {
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
     dotenv().ok();
     let secret_key = Key::generate();
-    let redis_connection_path = format!(
-        "redis://{}:{}",
-        env::var("REDIS_HOST").expect("Failed to find REDIS_HOST in .env"),
-        env::var("REDIS_PORT").expect("Failed to find REDIS_PORT in .env")
-    );
+    let redis_connection_path = "redis://:mjdf89d5hHHFcsCE3@redis:6379".to_string();
     let client = Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
     let config = Settings::test();
     let state = AppState::new(db.clone(), config, client, false);

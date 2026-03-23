@@ -5,6 +5,9 @@ use std::time::Duration;
 use url::Url;
 use std::env::var;
 
+/**
+Contains all the settings configuration
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     pub application: ApplicationSettings,
@@ -15,12 +18,19 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// method for testing purposes. Provides empty settings
+    /// and fake links
     pub fn test() -> Self {
         Self {
             application: Default::default(),
             sql_database: Default::default(),
             redis: Default::default(),
-            sso: Default::default(),
+            sso: SsoSettings {
+                iss: "my_site".to_string(),
+                frontend_url: "https://abctest.com".to_string(),
+                backend_url: "http://127.0.0.1:8000".to_string(),
+                id_token_expiration_sec: 20,
+            },
             email_service: EmailSettings {
                 api_key: "".to_string(),
                 send_url: Url::parse("http://test.com").unwrap(),
@@ -32,7 +42,9 @@ impl Settings {
     }
 }
 
-#[serde_with::serde_as]
+/**
+Postgres settings. Contains password as this version is for docker-run environment only
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct PostgresSettings {
     username: String,
@@ -43,6 +55,7 @@ pub struct PostgresSettings {
 }
 
 impl PostgresSettings {
+    /// returns the link to the database
     pub fn db_url(&self) -> String {
         format!(
             "postgres://{}:{}@{}:{}/{}",
@@ -55,7 +68,9 @@ impl PostgresSettings {
     }
 }
 
-#[serde_with::serde_as]
+/**
+Single-Sign On settings
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct SsoSettings {
     pub iss: String,
@@ -64,6 +79,9 @@ pub struct SsoSettings {
     pub id_token_expiration_sec: i64,
 }
 
+/**
+Redis settings. Contains password as this version is for docker-run environment only
+*/
 #[serde_with::serde_as]
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct RedisSettings {
@@ -76,6 +94,7 @@ pub struct RedisSettings {
 }
 
 impl RedisSettings {
+    /// returns the link to the database
     pub fn db_url(&self) -> String {
         format!(
             "redis://:{}@{}:{}",
@@ -86,7 +105,9 @@ impl RedisSettings {
     }
 }
 
-#[serde_with::serde_as]
+/**
+Settings for communication with MailTrap server
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct EmailSettings {
     pub api_key: String,
@@ -96,20 +117,29 @@ pub struct EmailSettings {
     pub templates: TemplateSettings
 }
 
-#[serde_with::serde_as]
+
+/**
+Template information for SMTP
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct TemplateSettings {
     pub business: BusinessTemplateSettings,
     pub user: UserTemplateSettings,
 }
 
-#[serde_with::serde_as]
+
+/**
+Email templates for business
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct BusinessTemplateSettings {
     pub login: String,
     pub welcome: String,
 }
 
+/**
+Email templates for users
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct UserTemplateSettings {
     pub welcome: String,
@@ -117,7 +147,9 @@ pub struct UserTemplateSettings {
     pub email_change: String,
 }
 
-#[serde_with::serde_as]
+/**
+Application settings
+*/
 #[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct ApplicationSettings {
     pub host: String,
@@ -125,6 +157,10 @@ pub struct ApplicationSettings {
     pub keep_alive: u64,
 }
 
+/**
+Function that looks for the env variable APP_ENVIRONMENT
+and if it does not exist, defaults to development (dev)
+*/
 pub fn get_env() -> Environment {
     let environment: Environment = var("APP_ENVIRONMENT")
         .unwrap_or_else(|_| "dev".into())
@@ -133,6 +169,10 @@ pub fn get_env() -> Environment {
     environment
 }
 
+/**
+Function that reads the configurations file from the `config` directory
+and deserializes it into the Settings structure
+*/
 pub fn get_configuration() -> Result<Settings, config::ConfigError> {
     let environment = get_env();
     let second_source = format!("config/{}", environment.as_str());
@@ -143,12 +183,18 @@ pub fn get_configuration() -> Result<Settings, config::ConfigError> {
     settings.try_deserialize::<Settings>()
 }
 
+/**
+Enum representing the types of the environment
+*/
 #[derive(Debug, Eq, PartialEq)]
 pub enum Environment {
     Dev,
     LocalProd,
 }
 
+/**
+Transforms Environment into static string
+*/
 impl Environment {
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -158,6 +204,11 @@ impl Environment {
     }
 }
 
+/**
+TryFrom trait implementation to convert the given string
+to environment variable,
+or return error
+*/
 impl TryFrom<String> for Environment {
     type Error = String;
 
@@ -182,10 +233,10 @@ mod tests {
         assert!(configs.is_ok());
         let configs = configs.unwrap();
 
-        assert_eq!(configs.application.host, "127.0.0.1".to_string());
+        assert_eq!(configs.application.host, "0.0.0.0".to_string());
         assert_eq!(configs.application.port, 8000);
-        assert_eq!(configs.sql_database.db_url(), "postgres://postgres:password@127.0.0.1:5432/postgres".to_string());
-        assert_eq!(configs.redis.db_url(), "redis://:mjdf89d5hHHFcsCE3@127.0.0.1:6379".to_string());
+        assert_eq!(configs.sql_database.db_url(), "postgres://postgres:password@postgres:5432/postgres".to_string());
+        assert_eq!(configs.redis.db_url(), "redis://:mjdf89d5hHHFcsCE3@redis:6379".to_string());
     }
 
     #[test]
@@ -208,7 +259,7 @@ mod tests {
         assert!(environment.is_err());
         assert_eq!(
             environment.map_err(|e| e).err().unwrap(),
-            "unknown is not a supported environment. Use either `dev` or `prod`.".to_string()
+            "unknown is not a supported environment. Use either `dev` or `local_prod`.".to_string()
         );
     }
 
@@ -224,7 +275,12 @@ mod tests {
             application: Default::default(),
             sql_database: Default::default(),
             redis: Default::default(),
-            sso: Default::default(),
+            sso: SsoSettings {
+                 iss: "my_site".to_string(),
+                 frontend_url: "https://abctest.com".to_string(),
+                 backend_url: "http://127.0.0.1:8000".to_string(),
+                 id_token_expiration_sec: 20
+             },
             email_service: EmailSettings {
                 api_key: "".to_string(),
                 send_url: Url::parse("http://test.com").unwrap(),

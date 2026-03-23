@@ -1,9 +1,13 @@
 'use client'
 import React from 'react';
 import { Stack } from '@mantine/core';
-import { Footer } from '@/app/components/footer/Footer'
 import { AuthHeader } from '@/app/components/header/AuthHeader';
 
+/**
+ * Layout for authorisation pages
+ * @param param0 : children components to be rendered inside layout
+ * @returns redners layout of the page
+ */
 export default function AuthLayout({
     children,
 }: {

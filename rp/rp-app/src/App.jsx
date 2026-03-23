@@ -25,7 +25,10 @@ function Home() {
 
   function handleClick() {
     fetch(`${import.meta.env.VITE_BACKEND_URL}/api/data`, {
-      method: "GET"
+      method: "GET",
+      headers: {
+    	'Access-Control-Allow-Origin':'*'
+     }
     })
       .then(res => res.json())
       .then(data => {

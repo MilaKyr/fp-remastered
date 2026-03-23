@@ -43,6 +43,10 @@ pub use user_info::*;
 pub use email::*;
 pub use utils::{is_valid_scope, transform_scopes};
 
+/**
+Relying party.
+Contains ID, secret and redirect URI
+*/
 #[derive(Serialize, Deserialize, Debug, Clone, Default, ToSchema)]
 pub struct Client {
     #[serde(alias = "client_id")]
@@ -53,11 +57,15 @@ pub struct Client {
 }
 
 impl Client {
+    /// returns RP ID
     pub fn id(&self) -> &Uuid {
         &self.id
     }
 }
 
+/**
+Display trait implementation for client
+*/
 impl Display for Client {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", BASE64_STANDARD.encode(self.id.into_bytes()))

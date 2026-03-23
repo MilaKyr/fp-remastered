@@ -11,12 +11,18 @@ use std::fs;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+/**
+Enum containing the possible JWT key types
+*/
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
 pub enum KeyType {
     RSA,
     ECDSA,
 }
 
+/**
+Converts key type to string
+*/
 impl Display for KeyType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -26,6 +32,10 @@ impl Display for KeyType {
     }
 }
 
+/**
+Consent's string to key type.
+If fails, the JwtError is returned
+*/
 impl FromStr for KeyType {
     type Err = JwtError;
 
@@ -38,21 +48,23 @@ impl FromStr for KeyType {
     }
 }
 
+/**
+Estimates the keytype from the JSON Web Key
+*/
 impl TryFrom<&Jwk> for KeyType {
     type Error = JwtError;
 
     fn try_from(value: &Jwk) -> Result<KeyType, Self::Error> {
         if value.n.is_some() && value.e.is_some() {
             Ok(KeyType::RSA)
-        } else if value.x.is_some() && value.y.is_some() {
-            Ok(KeyType::ECDSA)
         } else {
-            Err(JwtError::UnknownKeyType)
+            Ok(KeyType::ECDSA)
         }
     }
 }
 
 impl KeyType {
+    /// creates new key pair based on the key type
     pub fn new_keypair(&self) -> Result<(String, String), JwkError> {
         match self {
             KeyType::RSA => generate_rsa_keypair_pem(2048),
@@ -60,6 +72,7 @@ impl KeyType {
         }
     }
 
+    /// returns the path to the file with key
     pub fn path(&self) -> String {
         match self {
             KeyType::RSA => "rsa/rsa-access".to_string(),
@@ -67,6 +80,7 @@ impl KeyType {
         }
     }
 
+    /// returns the algorithm name for key type
     pub fn algorithm_name(&self) -> String {
         match self {
             KeyType::RSA => "RS256".to_string(),
@@ -74,6 +88,7 @@ impl KeyType {
         }
     }
 
+    /// returns the algorithm
     pub fn algorithm(&self) -> Algorithm {
         match self {
             KeyType::RSA => Algorithm::RS256,
@@ -81,11 +96,14 @@ impl KeyType {
         }
     }
 
+    /// generated the KID
     pub fn kid(&self) -> String {
         let mut rng = rand::rng();
         (0..7).map(|_| rng.sample(Alphanumeric) as char).collect()
     }
 
+    /// created a JWK based on the type
+    /// * `public_pem` - path to the public key
     pub fn build(&self, public_pem: String) -> Result<Jwk, JwtError> {
         let kid = self.kid();
         match self {
@@ -115,6 +133,7 @@ impl KeyType {
         }
     }
 
+    /// created encoding key yo encode the JWT with
     pub fn get_encoding_key(&self, private_key_path: PathBuf) -> Result<EncodingKey, JwtError> {
         let bytes = fs::read(private_key_path)?;
         match self {
@@ -259,6 +278,12 @@ mod tests {
         let key = KeyType::ECDSA;
         let key = key.build("Unknown".to_string());
         assert!(key.is_err());
+    }
+
+    #[test]
+    fn test_get_encoding_key() {
+        let ec = KeyType::ECDSA;
+        assert!(ec.get_encoding_key(PathBuf::default()).is_err())
     }
 
 }

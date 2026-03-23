@@ -14,7 +14,9 @@ use crate::routes::utils::verify_client;
 use crate::state::AppState;
 use actix_multipart::form::{tempfile::TempFile, MultipartForm, text::Text};
 
-
+/**
+Document upload form
+*/
 #[derive(Debug, MultipartForm)]
 pub struct UploadForm {
     #[multipart(limit = "25MB")]
@@ -22,6 +24,9 @@ pub struct UploadForm {
     pub name: Text<String>,
 }
 
+/**
+Verifies the client and returns the registered scope
+*/
 #[get("/scopes")]
 pub async fn scopes(
     client: Option<Identity>,
@@ -32,6 +37,9 @@ pub async fn scopes(
     Ok(Json(scopes))
 }
 
+/**
+Updates scope
+*/
 #[post("/scopes")]
 pub async fn create_scopes(
     payload: Json<Vec<RequestedScope>>,
@@ -43,6 +51,9 @@ pub async fn create_scopes(
     Ok(Json(status))
 }
 
+/**
+Verifies the client and returns redirect URIs
+*/
 #[get("/redirects")]
 pub async fn redirects(
     client: Option<Identity>,
@@ -53,7 +64,9 @@ pub async fn redirects(
     Ok(Json(redirects))
 }
 
-
+/**
+Updates authentication settings after successful RP verification
+*/
 #[patch("/settings/auth")]
 pub async fn update_auth(
     payload: Json<AuthSettings>,
@@ -65,6 +78,9 @@ pub async fn update_auth(
     Ok(Json("success"))
 }
 
+/**
+Gets authentication settings after successful RP verification
+*/
 #[get("/settings/auth")]
 pub async fn get_auth_info(
     client: Option<Identity>,
@@ -75,6 +91,9 @@ pub async fn get_auth_info(
     Ok(Json(info))
 }
 
+/**
+Updates contact email after successful RP verification
+*/
 #[patch("/contact")]
 pub async fn update_email(
     payload: Json<UpdateEmail>,
@@ -86,6 +105,9 @@ pub async fn update_email(
     Ok(Json("success"))
 }
 
+/**
+Gets contact email after successful RP verification
+*/
 #[get("/contact")]
 pub async fn get_email(
     client: Option<Identity>,
@@ -96,6 +118,9 @@ pub async fn get_email(
     Ok(Json(email))
 }
 
+/**
+Uploads files
+*/
 #[post("/files")]
 pub async fn upload_files(
     MultipartForm(form): MultipartForm<UploadForm>,
@@ -107,7 +132,9 @@ pub async fn upload_files(
     Ok(Json("success"))
 }
 
-
+/**
+Gets file's directory
+*/
 fn get_file(current_dir: PathBuf) -> Option<NamedFile> {
     if let Some(exists) =  fs::exists(current_dir.as_path()).ok() {
         if !exists {
@@ -124,6 +151,9 @@ fn get_file(current_dir: PathBuf) -> Option<NamedFile> {
     None
 }
 
+/**
+Gets domain ownership files
+*/
 pub async fn get_domain_file(client: Option<Identity>,
                        state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
     let client_id = verify_client(&client, &state).await?;
@@ -131,6 +161,9 @@ pub async fn get_domain_file(client: Option<Identity>,
     Ok(get_file(current_dir.join("domain")))
 }
 
+/**
+Gets features description files
+*/
 pub async fn get_features_file(client: Option<Identity>,
                              state: Data<AppState>) -> Result<Option<NamedFile>, ApiError> {
     let client_id = verify_client(&client, &state).await?;

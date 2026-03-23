@@ -5,6 +5,9 @@ use actix_web::{get, web, Responder};
 use actix_web_httpauth::extractors::bearer::BearerAuth;
 use crate::data_models::UserInfoResponse;
 
+/**
+Returns user info if access token is valid
+*/
 #[utoipa::path(
     description="Returns information about the user they consented to shared, associated with the provided Access token",
     summary="Userinfo endpoint",

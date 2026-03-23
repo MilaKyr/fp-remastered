@@ -3,8 +3,11 @@
 import Link from 'next/link'
 import { Stack, Title, Image, useComputedColorScheme, ScrollArea } from '@mantine/core'
 
+/**
+ * Server Error page to redirect during SSO
+ */
 export default function ServerError() {
-
+  // current color theme
   const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
   return (

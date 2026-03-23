@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
 
+/**
+OTP. Contains secret and url to send to frontend
+*/
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct Otp {
     secret: String,
@@ -7,16 +10,23 @@ pub struct Otp {
 }
 
 impl Otp {
+    /// created new OTP
     pub fn new(secret: String, url: String) -> Self {
         Self { secret, url }
     }
 }
 
+/**
+Indicates if OTP is enabled
+*/
 #[derive(Serialize, Deserialize, Debug)]
 pub struct OtpEnabled {
     pub(crate) on: bool,
 }
 
+/**
+USed during OTP verification, contains OTP code
+*/
 #[derive(Serialize, Deserialize, Debug)]
 pub struct OtpVerification {
     pub(crate) token: String,

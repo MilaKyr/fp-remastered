@@ -1,8 +1,19 @@
+'use client';
+
 import { Group, Button, Spoiler, SimpleGrid, Stack, Text, Title, useComputedColorScheme } from "@mantine/core";
 import { IconCircleNumber1Filled, IconCirclePlusFilled } from "@tabler/icons-react";
 import { ProfilePreview } from "@/app/components/profiles/ProfilePreview";
 import { ApiProfile } from "@/app/components/profiles/types";
 
+/**
+ * Components that allows users to choose a profile
+ * @param profiles list of available profiles to render
+ * @param onProfileSelect function to run when rprofile is selected
+ * @param selected id of the selected profile
+ * @param newBtnClick function to call when button to add new profile is clicked
+ * @param editBtnClick function to call when button to edit profile is clicked
+ * @param required list of required claims
+ */
 export function ChooseProfile(props: {
     profiles: ApiProfile[],
     onProfileSelect: (index: number) => void
@@ -11,18 +22,20 @@ export function ChooseProfile(props: {
     editBtnClick: (profileId: string) => void,
     required: string[]
 }) {
-    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    // current color scheme
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // propoer gray color
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
-    
+
     return (
         <>
             <Group justify='space-between' align="center">
                 <Group gap={2}>
-                    <IconCircleNumber1Filled color="gray" aria-label="Step 1"/>
+                    <IconCircleNumber1Filled color="gray" aria-label="Step 1" />
                     <Text size="lg">Choose a profile</Text>
                 </Group>
                 <Button aria-label="Create new profile"
-                    leftSection={<IconCirclePlusFilled size={20} aria-label="Plus icon"/>}
+                    leftSection={<IconCirclePlusFilled size={20} aria-label="Plus icon" />}
                     autoContrast
                     onClick={props.newBtnClick}
                 >Create new</Button>

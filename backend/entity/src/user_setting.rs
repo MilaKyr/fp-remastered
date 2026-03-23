@@ -1,7 +1,9 @@
-use crate::sea_orm_active_enums::ThemeType;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
+/**
+Definition of user_settings postgres table
+*/
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "user_setting")]
@@ -10,8 +12,6 @@ pub struct Model {
     #[serde(skip_deserializing)]
     pub id: i32,
     pub user_id: Uuid,
-    #[sea_orm(default_value = "light")]
-    pub theme: ThemeType,
     #[sea_orm(default_value = "false")]
     pub otp_enabled: bool,
     #[sea_orm(default_value = "false")]

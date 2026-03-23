@@ -26,6 +26,9 @@ pub use business::*;
 use actix_web::{get, HttpResponse, Responder};
 use serde::{Deserialize, Serialize};
 
+/**
+Login credentials
+*/
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LoginCredentials {
     pub email: String,
@@ -33,7 +36,9 @@ pub struct LoginCredentials {
     pub id_token: Option<String>
 }
 
-
+/**
+Registration credentials
+*/
 #[derive(Debug, Serialize, Deserialize)]
 pub struct RegistrationCredentials {
     pub email: String,
@@ -41,6 +46,9 @@ pub struct RegistrationCredentials {
     pub protected_symmetric_key: String,
 }
 
+/**
+Healthcheck endpoint
+*/
 #[get("/health")]
 pub async fn healthcheck() -> impl Responder {
     HttpResponse::Ok().finish()

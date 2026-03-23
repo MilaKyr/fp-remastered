@@ -5,17 +5,25 @@ import { base64Image } from "@/app/components/utils";
 import React from "react";
 import { decryptSharedProfile } from "@/app/actions/crypto";
 
-
+/**
+ * Shows previously shared data
+ * @param id consent ID
+ * @param client RP's data
+ * @param selectedProfile profile associated with consent
+ */
 const ShowPrevData = (props: {
     id: string,
     client: Client,
     selectedProfile: SharedProfileAPI,
 }) => {
-
+    // shared profile
     const [profile, setProfile] = React.useState<SharedProfileAPI | undefined>();
+    // selected color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // appropriate gray color
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
+    // initialises the data by fetching and decrypting profile
     async function init() {
         let profile = await getSharedClaims(props.id);
         const decrypted = await decryptSharedProfile(profile);
@@ -28,6 +36,12 @@ const ShowPrevData = (props: {
         init();
     }, [])
 
+    /**
+     * renders row in the table
+     * @param scope shows scope's purpose 
+     * @param name name of the claim
+     * @param ProfileValue renders profile information
+     */
     const Row = (props: {
         scope: ClaimStructure | undefined,
         name: string,

@@ -19,3 +19,26 @@ Please, get the **.env** file with the PRIVATE KEY from the link added to the re
 sudo docker compose build
 sudo docker compose --env-file .env up
 ```
+
+#### Backend tests
+To run tests :
+```bash
+sudo docker exec -it uol_fp-backend-1 cargo test --all
+```
+
+To run coverage:
+```bash
+sudo docker exec -it uol_fp-backend-1 cargo tarpaulin
+```
+
+#### Frontend tests
+
+To run tests :
+```bash
+sudo docker exec -it uol_fp-www-frontend-1 npm run test
+```
+
+To run coverage:
+```bash
+sudo docker exec -it uol_fp-backend-1 npm run test:cov
+```

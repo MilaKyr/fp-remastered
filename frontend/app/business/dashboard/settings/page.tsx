@@ -15,12 +15,19 @@ import { getContactEmail, updateEmail } from "../../requests";
 import { useRouter } from "next/navigation";
 import { useViewportSize } from "@mantine/hooks";
 
+/**
+ * RP settings page
+ */
 export default function BusinessSettings() {
+    // router for redirection 
     const router = useRouter();
+    // color scheme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // screen width
     const { width } = useViewportSize();
-    
+
     React.useEffect(() => {
+        // initiate the page by fetching the contact email
         async function init() {
             const email = await getContactEmail();
             emailForm.initialize({
@@ -32,11 +39,13 @@ export default function BusinessSettings() {
         init();
     }, [])
 
+    // Update contact email
     const update = async (values: { old_email: string, new_email: string }) => {
         const status = await updateEmail(values.new_email);
+        // if update was successful, logout the RP and redirect to login page
         if (status === "success") {
             logout();
-            router.push("/");
+            router.push("/business/login");
         } else {
             notifications.show({
                 color: "red",
@@ -48,6 +57,7 @@ export default function BusinessSettings() {
         }
     }
 
+    // email form
     const emailForm = useForm({
         mode: "uncontrolled",
         onSubmitPreventDefault: 'always',
@@ -61,6 +71,7 @@ export default function BusinessSettings() {
         },
     });
 
+    // Modal that conforms the RP actions to delete an account
     const openDeleteAccountModal = () =>
         modals.openConfirmModal({
             title: 'Delete your account',
@@ -76,6 +87,7 @@ export default function BusinessSettings() {
             confirmProps: { color: 'red' },
             onConfirm: async () => { },
         });
+
     return (
         <Stack justify="center" align="center">
             <Stack maw={1560} miw={width * 0.5}>
@@ -106,7 +118,7 @@ export default function BusinessSettings() {
                 <Fieldset legend="Danger zone"
                     styles={{
                         root: { borderColor: '#cf1e1e' },
-                        legend: { color: computedColorScheme === "light" ? '#e03131' :  '#fa5252'},
+                        legend: { color: computedColorScheme === "light" ? '#e03131' : '#fa5252' },
                     }}
                 >
                     <Group justify="space-between">
@@ -114,7 +126,7 @@ export default function BusinessSettings() {
                     </Group>
                 </Fieldset>
             </Stack>
-        
+
         </Stack>
     )
 }

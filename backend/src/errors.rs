@@ -6,6 +6,9 @@ use derive_more::derive::Display;
 use std::env;
 use thiserror::Error as ThisError;
 
+/**
+SSO errors
+*/
 #[derive(ThisError, Debug)]
 pub enum SSOError {
     #[error("invalid_client")]
@@ -36,6 +39,9 @@ pub enum SSOError {
     RequestUriNotSupported,
 }
 
+/**
+Database errors
+*/
 #[derive(ThisError, Debug)]
 pub enum DatabaseError {
     #[error(transparent)]
@@ -58,6 +64,9 @@ pub enum DatabaseError {
     TimeError,
 }
 
+/**
+Request errors
+*/
 #[derive(ThisError, Debug)]
 pub enum RequestError {
     #[error(transparent)]
@@ -68,6 +77,9 @@ pub enum RequestError {
     UserAlreadyRegistered,
 }
 
+/**
+JWT errors
+*/
 #[derive(ThisError, Debug)]
 pub enum JwtError {
     #[error(transparent)]
@@ -84,6 +96,9 @@ pub enum JwtError {
     CreateDirectoryFailed,
 }
 
+/**
+AppState errors
+*/
 #[derive(ThisError, Debug)]
 pub enum StateError {
     #[error(transparent)]
@@ -122,6 +137,9 @@ pub enum StateError {
     IOError(#[from] std::io::Error),
 }
 
+/**
+Token endpoint errors
+*/
 #[derive(Debug, Display, derive_more::derive::Error)]
 pub enum TokenError {
     #[display("invalid_request")]
@@ -160,6 +178,9 @@ impl ResponseError for TokenError {
     }
 }
 
+/**
+API errors
+*/
 #[derive(Debug, Display, derive_more::derive::Error)]
 pub enum ApiError {
     #[display("internal error")]
@@ -199,6 +220,9 @@ impl ResponseError for ApiError {
     }
 }
 
+/**
+Converts state error to api errors
+*/
 impl From<StateError> for ApiError {
     fn from(value: StateError) -> Self {
         match value {

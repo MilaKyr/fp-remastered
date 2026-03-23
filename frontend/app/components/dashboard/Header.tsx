@@ -3,6 +3,11 @@ import { NooneLogo, NooneLogoMini } from "../Logo";
 import { ThemeColorIcon } from "../buttons/ThemeColorIcon";
 import Link from "next/link";
 
+/**
+ * Renders the header in user's dashboard
+ * @param opened indicator if burger menu should be opened 
+ * @param toggle opens / closes burger menu
+ */
 const Header = (props: {opened: boolean, toggle: () => void}) => {
   return (
     <AppShell.Header

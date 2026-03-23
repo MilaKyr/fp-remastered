@@ -1,4 +1,6 @@
-use super::utils::{client, duplicated_params, token_client};
+use crate::sso::client_auth::client;
+use crate::sso::client_auth::token_client;
+use super::utils::{duplicated_params};
 use crate::data_models::{GrantType, ScopeType, TokenRequest, TokenResponse};
 use crate::errors::{DatabaseError, StateError, TokenError};
 use crate::state::AppState;
@@ -6,19 +8,12 @@ use actix_web::http::header::{CacheControl, CacheDirective, PRAGMA};
 use actix_web::web::{Data, Form};
 use actix_web::{post, HttpResponse};
 use actix_web_httpauth::extractors::basic::BasicAuth;
-use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 
-#[derive(Debug, Deserialize, Serialize)]
-pub struct AuthClaims {
-    iss: String,
-    sub: String,
-    aud: String,
-    jti: String,
-    exp: usize,
-}
-
+/**
+Get scope for refresh token if present
+*/
 fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, TokenError> {
     let mut result = HashSet::new();
     if let Some(scope) = payload.get("scope") {
@@ -34,6 +29,12 @@ fn get_scope(payload: &HashMap<String, String>) -> Result<HashSet<ScopeType>, To
     Ok(result)
 }
 
+/**
+Token endpoint.
+Implements two flows:
+1. Exchange authorisation code for token
+2. Refresh tokens with refresh token
+*/
 #[utoipa::path(
     description="Token endpoint to exchange authorisation code for access, refresh, and (if requested) ID token",
     summary="Token endpoint",
@@ -51,16 +52,19 @@ pub async fn get_token(
     auth: Option<BasicAuth>,
 ) -> Result<HttpResponse, TokenError> {
     let payload = payload.into_inner();
+    // check for duplicated parameters
     if duplicated_params(&payload) {
         return Err(TokenError::InvalidRequest);
     }
-    let queries: HashMap<String, String> =  payload.into_iter().collect();
+    let queries: HashMap<String, String> = payload.into_iter().collect();
     let backend_url = data.config.sso.backend_url.clone();
+    // checks Grant type
     let grant_type = queries
         .get("grant_type")
         .ok_or(TokenError::InvalidRequest)?;
     let response = match GrantType::from_str(grant_type)? {
         GrantType::AuthorizationCode => {
+            // exchanges authorisation code for tokens
             let client = token_client(&queries, &data, auth, &backend_url).await?;
             data.validate_redirect_uri_from_auth(&client)
                 .await
@@ -93,6 +97,7 @@ pub async fn get_token(
             response
         }
         GrantType::RefreshToken => {
+            // refreshes tokens
             let client_id = client(&queries, &data, auth, &backend_url).await?;
             let token = queries
                 .get("refresh_token")

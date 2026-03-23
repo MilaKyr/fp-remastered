@@ -32,6 +32,10 @@ use utoipa::OpenApi;
 use utoipa_swagger_ui::{Config, SwaggerUi};
 use utoipauto::utoipauto;
 
+
+/**
+Cache control header for response headers
+*/
 struct CacheControlHeader;
 
 impl Into<Header> for CacheControlHeader {
@@ -40,6 +44,9 @@ impl Into<Header> for CacheControlHeader {
     }
 }
 
+/**
+Pargma header for response headers
+*/
 struct PragmaHeader;
 
 impl Into<Header> for PragmaHeader {
@@ -49,7 +56,9 @@ impl Into<Header> for PragmaHeader {
 }
 
 
-
+/**
+Add routes to the service
+*/
 fn init(cfg: &mut web::ServiceConfig) {
     cfg.service(
         scope("/.well-known")
@@ -183,6 +192,10 @@ fn init(cfg: &mut web::ServiceConfig) {
         .service(healthcheck);
 }
 
+
+/**
+Configures the server
+*/
 pub fn run(
            redis_store: RedisSessionStore,
            secret_key: Key,
@@ -190,6 +203,7 @@ pub fn run(
            address: TcpListener,
            state: AppState,
 ) -> Result<Server, StateError> {
+    // Swagger documents
     #[utoipauto]
     #[derive(OpenApi)]
     #[openapi(
@@ -227,7 +241,6 @@ pub fn run(
                     .allowed_methods(vec!["GET", "POST", "OPTIONS", "PATCH", "PUT", "DELETE"])
                     .allow_any_header()
                     .allowed_origin("http://127.0.0.1:3000")
-                    .allowed_origin("http://www-frontend:3000")
                     .allowed_origin("http://127.0.0.1:8000")
                     .supports_credentials()
                     .expose_headers([header::CONTENT_DISPOSITION]),

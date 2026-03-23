@@ -1,7 +1,10 @@
 import { Stack } from '@mantine/core';
 
 
-
+/**
+ * General header component
+ * Sets background
+ */
 export function Header({
     children,
 }: {

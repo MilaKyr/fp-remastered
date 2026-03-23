@@ -2,6 +2,10 @@ use crate::data_models::{AcceptedScope, ScopeType};
 use std::collections::HashSet;
 use std::str::FromStr;
 
+/**
+Transforms scope names as white-space separated string to hashset of ScopeType
+* `scope` - white-space separated list of scope names
+*/
 pub fn transform_scopes(scope: &Option<String>) -> HashSet<ScopeType> {
     let mut out = HashSet::new();
     if let Some(req_scope) = scope {
@@ -14,6 +18,10 @@ pub fn transform_scopes(scope: &Option<String>) -> HashSet<ScopeType> {
     out
 }
 
+/**
+Looks if all the values in white-space separated string are known
+* `scope` - white-space separated list of scope names
+*/
 pub fn is_valid_scope(scope: &String) -> bool {
     for sc in scope.split_ascii_whitespace() {
         if let Err(_) = ScopeType::from_str(sc) {
@@ -23,6 +31,9 @@ pub fn is_valid_scope(scope: &String) -> bool {
     true
 }
 
+/**
+Combines scopes from `scope` and `id_scope` parameters
+*/
 pub fn unify_scopes(
     oauth_scopes: Vec<AcceptedScope>,
     oidc_scopes: Vec<AcceptedScope>,

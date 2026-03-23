@@ -7,6 +7,9 @@ use actix_web::web::{Data, Json, Path};
 use actix_web::{get, patch, Responder};
 use uuid::Uuid;
 
+/**
+Update shared claims
+*/
 #[patch("/shared/{consent_id}")]
 pub async fn update_shared_claims(
     consent_id: Path<Uuid>,
@@ -22,7 +25,9 @@ pub async fn update_shared_claims(
     Ok(Json("success"))
 }
 
-
+/**
+Returns shared claims
+*/
 #[get("/shared/{consent_id}")]
 pub async fn get_shared_claims(
     consent_id: Path<Uuid>,

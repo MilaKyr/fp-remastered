@@ -5,7 +5,9 @@ use actix_identity::Identity;
 use actix_web::web::{Data, Json};
 use actix_web::{get, Error, Responder};
 
-
+/**
+User's profile categories
+*/
 #[get("/profile_categories")]
 async fn profile_categories(
     state: Data<AppState>,
@@ -19,7 +21,9 @@ async fn profile_categories(
     Ok(Json(categories))
 }
 
-
+/**
+Available scopes and their IDs
+*/
 #[get("/scopes")]
 async fn available_scopes(
     state: Data<AppState>,

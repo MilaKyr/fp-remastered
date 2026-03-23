@@ -1,11 +1,8 @@
 'use client';
 import React from "react";
 import { useDisclosure } from '@mantine/hooks';
-import { FaCheckCircle } from "react-icons/fa";
-import { CgDanger } from "react-icons/cg";
 import {
   Button,
-  Group,
   Paper,
   PasswordInput,
   Text,
@@ -15,7 +12,6 @@ import {
   useComputedColorScheme,
   Highlight
 } from '@mantine/core';
-import * as crypto from 'node:crypto';
 import { useForm, isEmail, hasLength, matchesField } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import type { ZXCVBNResult } from 'zxcvbn';
@@ -26,94 +22,90 @@ import { PasswordStrength } from "@/app/components/password/PasswordStrength";
 import { nprogress } from "@mantine/nprogress";
 import { RegistrationEmail } from "@/app/components/RegistrationEmail";
 import { modals } from "@mantine/modals";
+import { registerUser } from "../utils";
+import { ConflictError } from "@/app/components/errorTypes";
+import { checkBreach } from "./utils";
+import { PasswordPwnd } from "@/app/components/password/PasswordPwnd";
 
+
+/**
+ * Registration page
+ * 
+ * Renders the registration form, and after successful registration instructs 
+ * user to check their email and finish the registration process
+ * 
+ * Includes throttoling when submitting form and checking password for breaches
+ */
 export default function RegistrationForm() {
-  const [loading, { open, close }] = useDisclosure(false);
+  // indicator if too much requests were submitted
   const [tooMuchReq, handlerTooMuchReq] = useDisclosure(false);
-  const [tooMuchPwnd, handlerTooMuchPwnd] = React.useState<boolean>(false);
-  const [passwordChecked, setPasswordCheckedd] = React.useState(false);
-  const [passwordBreachedStatus, setPasswordBreachedStatus] = React.useState('unchecked');
+  // paasword strength
   const [passStrength, setPassStrength] = React.useState<ZXCVBNResult>();
+  // indicator is the registration was successful
   const [success, setSuccess] = React.useState<boolean>(false);
+  // warning for too many submits
   const [orangeWarning, setOrangeWarning] = React.useState<boolean>(false);
+  // warning that shows when user submit too many requests and is banned
   const [banWarning, setBanWarning] = React.useState<boolean>(false);
+  // indicator is login button should be in loading state
   const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
+  // gets user's color scheme 
   const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
+  // Estimates the password strength with zxcvbn library
   const estimatePassStrength = () => {
     let pass = form.getValues().password;
+    // check only if password is not empty
     if (pass.length > 0) {
       const res = zxcvbn(pass);
       setPassStrength(res);
     }
   }
 
-  async function checkBreach(password: string): Promise<boolean> {
-    const { prefix, suffix } = getPasswordHash(password);
-    let data = await getPwned(prefix);
-    let exists = existsInBreach(suffix, data);
-    return exists;
-  }
-
-  function getPasswordHash(password: string): { prefix: string; suffix: string } {
-    var shasum = crypto.createHash('sha1');
-    shasum.update(password);
-    let hashed = shasum.digest('hex');
-    return { prefix: hashed.substring(0, 5), suffix: hashed.substring(5) }
-  }
-
-  function existsInBreach(suffix: string, data: string[]): boolean {
-    let found = false;
-    data.forEach((candidate: string) => {
-      const info = candidate.split(":");
-      if (info[0].toLowerCase() == suffix) {
-        found = true;
-      }
-    });
-    return found;
-  }
-
-  async function getPwned(hash: string): Promise<string[]> {
-    let response = await fetch(`https://api.pwnedpasswords.com/range/${hash}`);
-    let responseText = await response.text();
-    return responseText.split("\n");
-  }
-
+  // submit the registration form
   const submit = async (values: { email: string; password: string; confirmPassword: string; }) => {
+    // set loading state for registration button
     setLoadingBtn(true);
+    // check the password for breaches
     const breached = await checkBreach(values.password);
+    // if password is breached, show error to the user
     if (breached) {
       form.setErrors({ "password": "The password is breached! Create another one" });
       setLoadingBtn(false);
       return;
     }
+    // start progress bar
     nprogress.start();
+    // create master key hash form user's email and password
     const masterKeyHash = await getMasterKeyHash(values.password, values.email);
+    // create encrypted symmetric key
     const protectedSymmetricKey = await createEncryptedKey(values.password, values.email);
-    const toSend = {
-      email: values.email,
-      master_password_hash: masterKeyHash,
-      protected_symmetric_key: protectedSymmetricKey,
-    };
-    let response = await fetch(`${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/api/register`,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*"
-        },
-        method: "POST",
-        body: JSON.stringify(toSend)
-      });
-    if (response.status === 409) {
-      form.setErrors({ email: 'Email already exists!' })
+    try {
+      // try registering user
+      await registerUser(values.email, masterKeyHash, protectedSymmetricKey);
+    } catch (error) {
+      // if Conflict error is retuned, inform the user about the email being already registered
+      if (error instanceof ConflictError) {
+        form.setErrors({ email: 'Email already exists!' })
+        setLoadingBtn(false);
+        return;
+      } else {
+        notifications.show({
+          title: "Oops! Something went wrong!",
+          message: "Try again in a few minutes",
+          color: "red"
+        })
+      }
+    } finally {
+      // finally, set the success to true
+      setSuccess(true);
+      nprogress.complete();
       setLoadingBtn(false);
-      return;
     }
-    setSuccess(true);
-    nprogress.complete();
-    setLoadingBtn(false);
   }
 
+  // Throttling function
+  // Checks how many time the function was called, and increases the wait time or blocks altogether
   const submitThrottler = useThrottledCallback(async (values:
     { email: string; password: string; confirmPassword: string; }) => await submit(values), {
     // Dynamic wait time based on execution count
@@ -122,6 +114,7 @@ export default function RegistrationForm() {
     },
     // Dynamic enabled state based on execution count
     enabled: (throttler) => {
+      // show warning if execution time is between 10 and 15
       if (throttler.store.state.executionCount >= 10 && throttler.store.state.executionCount < 15) {
         if (!orangeWarning) {
           setOrangeWarning(true);
@@ -132,7 +125,7 @@ export default function RegistrationForm() {
             autoClose: false
           });
         }
-
+        // show notification that the user is banned from login
       } else if (throttler.store.state.executionCount >= 15) {
         handlerTooMuchReq.open();
         if (!banWarning) {
@@ -145,24 +138,12 @@ export default function RegistrationForm() {
           });
         }
       }
-      return throttler.store.state.executionCount < 15 // Disable after 50 executions
+      return throttler.store.state.executionCount < 15 // Disable after 15 executions
     }
   });
 
-  const pwndThrottler = useThrottledCallback(async () => await checkPwned(), {
-    // Dynamic wait time based on execution count
-    wait: (throttler) => {
-      return throttler.store.state.executionCount * 100 // Increase wait time with each execution
-    },
-    // Dynamic enabled state based on execution count
-    enabled: (throttler) => {
-      if (throttler.store.state.executionCount >= 50) {
-        handlerTooMuchPwnd(true);
-      }
-      return throttler.store.state.executionCount < 50 // Disable after 50 executions
-    }
-  });
 
+  // Registration form
   const form = useForm({
     mode: 'controlled',
     onSubmitPreventDefault: 'always',
@@ -181,17 +162,7 @@ export default function RegistrationForm() {
     },
   });
 
-  const checkPwned = async () => {
-    const possibPassword = form.getValues().password;
-    if (possibPassword.length > 0) {
-      open();
-      const isBrached = await checkBreach(possibPassword);
-      setPasswordBreachedStatus(isBrached ? "breached" : "unbreached");
-      setPasswordCheckedd(true);
-      close();
-    }
-  }
-
+  // Check if password was breached
   const check = async (values: { email: string; password: string; confirmPassword: string; }) => {
     const breached = await checkBreach(values.password);
     if (breached) {
@@ -202,22 +173,23 @@ export default function RegistrationForm() {
     await onConfirm(values);
   }
 
+  // Confirm modal about data encryption
   const onConfirm = async (values: { email: string; password: string; confirmPassword: string; }) =>
     modals.openConfirmModal({
       title: 'Important!',
       centered: true,
       children: (
         <>
-         <Text >
-          Please make sure you store the password securely, either in a password manager or elsewhere.
-          This password is used to <Text component="span" fw={700}>encrypt and decrypt</Text> your data,
-        </Text>
-        <Highlight size="md" color="red" highlight=" if you lose it, you won't be able to recover your data">so if you lose it, you won't be able to recover your data. </Highlight>
+          <Text >
+            Please make sure you store the password securely, either in a password manager or elsewhere.
+            This password is used to <Text component="span" fw={700}>encrypt and decrypt</Text> your data,
+          </Text>
+          <Highlight size="md" color="red" highlight=" if you lose it, you won't be able to recover your data">so if you lose it, you won't be able to recover your data. </Highlight>
         </>
-       
+
       ),
       labels: { confirm: 'I understand, sign me up!', cancel: "Cancel" },
-      onConfirm: () => { submitThrottler(values)}
+      onConfirm: () => { submitThrottler(values) }
     });
 
   return (
@@ -232,6 +204,7 @@ export default function RegistrationForm() {
             <form onSubmit={form.onSubmit(check)}>
               <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
                 <TextInput
+                  id="email-field"
                   label="Email"
                   placeholder="you@noone.click"
                   required
@@ -239,6 +212,7 @@ export default function RegistrationForm() {
                   key={form.key('email')}
                   {...form.getInputProps('email')} />
                 <PasswordInput
+                  id="password-field"
                   description={<Text component="span" size="xs" c={computedColorScheme === "dark" ? "#868e96" : "#495057"}>This should be a strong password, minimum 16 characters long</Text>}
                   label="Password"
                   placeholder="Your password"
@@ -249,6 +223,7 @@ export default function RegistrationForm() {
                   {...form.getInputProps('password')} />
                 <PasswordStrength passwordStrength={passStrength} />
                 <PasswordInput
+                  id="repeat-password-field"
                   label="Repeat the password"
                   placeholder="Your password"
                   required mt="md"
@@ -256,28 +231,7 @@ export default function RegistrationForm() {
                   key={form.key('confirmPassword')}
                   {...form.getInputProps('confirmPassword')} />
 
-                <Group justify="space-between" mt="lg">
-
-                  <Button variant="light"
-                    disabled={(form.getValues().password.length == 0) || tooMuchPwnd}
-                    loading={loading}
-                    onClick={pwndThrottler}
-                  >
-                    Check my password in known databreaches
-                  </Button>
-                  {passwordChecked ? (
-                    <Group gap={5}>
-                      {passwordBreachedStatus === "unbreached" ? <FaCheckCircle color={"green"} /> : <CgDanger color="red" />}
-                      <Text
-                        size="sm"
-                        c={passwordBreachedStatus === "unbreached" ? "green" : "red"}>
-                        {passwordBreachedStatus === "unbreached" ? "✨ No breaches!" : "Breached! Please, create another password"}
-                      </Text>
-                    </Group>
-                  )
-                    : null}
-
-                </Group>
+                <PasswordPwnd password={form.getValues().password} />
                 <Button
                   loading={loadingBtn}
                   fullWidth

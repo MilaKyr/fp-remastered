@@ -44,6 +44,8 @@ docker-compose*.yml
 *.md
 docs/
 
+.env
+
 # CI/CD configuration files
 .github/
 .gitlab-ci.yml

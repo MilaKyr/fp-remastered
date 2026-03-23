@@ -13,21 +13,37 @@ import { nprogress } from "@mantine/nprogress";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 
+/**
+ * Visibility icon
+ * @param reveal indicator which icon to show
+ * @returns 
+ */
 const VisibilityToggleIcon = ({ reveal }: { reveal: boolean }) =>
-        reveal ? (
-            <IconEyeOff style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Hidden icon"/>
-        ) : (
-            <IconEye style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Visible icon"/>
-        );
+    reveal ? (
+        <IconEyeOff style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Hidden icon" />
+    ) : (
+        <IconEye style={{ width: 'var(--psi-icon-size)', height: 'var(--psi-icon-size)' }} aria-label="Visible icon" />
+    );
 
+/**
+ * Tab for password change in settings
+ * @returns 
+ */
 const PasswordTab = () => {
+    // router for navigation
     const router = useRouter();
+    // password strength
     const [passStrength, setPassStrength] = React.useState<ZXCVBNResult | undefined>();
+    // current user
     const user = React.useContext(UserContext);
+    // code in case of 2FA
     let code = React.useRef("");
+    // current color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // appropriate gray color
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
+    // for to change password 
     const form = useForm({
         mode: "controlled",
         onSubmitPreventDefault: 'always',
@@ -42,6 +58,7 @@ const PasswordTab = () => {
         }
     });
 
+    // password strngth estimation
     const estimatePassStrength = () => {
         let pass = form.getValues().new;
         if (pass.length > 0) {
@@ -50,6 +67,7 @@ const PasswordTab = () => {
         }
     }
 
+    // 2FA confirmation modal
     const open2FaModal = (values: { current: string, new: string, repeated: string }) =>
         modals.openConfirmModal({
             title: 'Confirm with Two-Factor Authentication',
@@ -94,9 +112,17 @@ const PasswordTab = () => {
         });
 
 
+    /**
+     * Submit the new credentials to the backend
+     * @param current current password
+     * @param new new password
+     * @param repeated repeated password 
+     * @returns 
+     */
     const submit = async (values: { current: string, new: string, repeated: string },) => {
         nprogress.start();
         if (user) {
+            // check if user's symmetric key exists in local storage, otherwise redirect to login page
             let userKey = localStorage.getItem("userKey");
             if (userKey === null) {
                 logout();
@@ -104,21 +130,25 @@ const PasswordTab = () => {
                 router.push("/login?callbackUrl=/dashboard/settings/security");
                 return;
             }
+            // check if the original credentials are valid
             const isValid = await validPassword(values.current, user.email);
             if (!isValid) {
                 form.setErrors({ "current": "Invalid password" });
                 nprogress.complete();
                 return;
             }
+            // chekc if 2FA enabled, and if so, open 2FA modal
             let enabled = await enabledOtp();
             if (enabled.on) {
                 open2FaModal(values);
             } else {
                 try {
+                    // change credentials
                     const masterKeyHash = await getMasterKeyHash(values.new, user.email);
                     const encryptedSymKey = await reEncryptKeyWithPassword(values.current, values.new, user.email, userKey);
                     await updateCredentials(user.email, masterKeyHash, encryptedSymKey);
                 } finally {
+                    // logout and redirect
                     logoutFrontend();
                     nprogress.complete();
                     router.push("/login?callbackUrl=/dashboard/settings/security");
@@ -127,7 +157,7 @@ const PasswordTab = () => {
         }
     }
 
-    
+
 
     return (
         <>
@@ -139,7 +169,7 @@ const PasswordTab = () => {
                 Changing the password will log you out.
             </Alert>
             <form onSubmit={form.onSubmit(submit)}>
-                
+
                 <Stack hiddenFrom="sm">
                     <PasswordInput required label="Current password"
                         visibilityToggleButtonProps={{
@@ -160,10 +190,10 @@ const PasswordTab = () => {
                             'aria-label': 'Toggle password visibility',
                         }}
                         visibilityToggleIcon={VisibilityToggleIcon}
-                        />
+                    />
 
                     <PasswordStrength passwordStrength={passStrength} />
-                    <PasswordInput 
+                    <PasswordInput
                         visibilityToggleButtonProps={{
                             'aria-label': 'Toggle password visibility',
 
@@ -191,7 +221,7 @@ const PasswordTab = () => {
                         key={form.key('current')}
                         {...form.getInputProps('current')} />
                     <PasswordInput required label="New password"
-                        description={<Text  component="span" c={dimmed} size="xs">Minimum 16 characters</Text>}
+                        description={<Text component="span" c={dimmed} size="xs">Minimum 16 characters</Text>}
                         mt="md"
                         onMouseLeave={() => estimatePassStrength()}
                         key={form.key('new')}
@@ -200,10 +230,10 @@ const PasswordTab = () => {
                             'aria-label': 'Toggle password visibility',
                         }}
                         visibilityToggleIcon={VisibilityToggleIcon}
-                        />
+                    />
 
                     <PasswordStrength passwordStrength={passStrength} />
-                    <PasswordInput 
+                    <PasswordInput
                         visibilityToggleButtonProps={{
                             'aria-label': 'Toggle password visibility',
 

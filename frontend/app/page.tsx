@@ -16,13 +16,19 @@ import Link from "next/link";
 import React from 'react';
 import LoadingOverlay from './components/LoadingOverlay';
 
+/**
+ * Index page
+ */
 export default function Home() {
+  // indicator if data is loaded
   const [isLoading, setLoading] = React.useState(true);
+  // indicator if user is logged in
   const [isLoggedIn, setLoggedIn] = React.useState(false);
 
   React.useEffect(() => {
     async function init() {
       try {
+        // checks if user is logged in by looking for a cookie id in cookie store
         const loggedin = await cookieStore.get("id")
         setLoggedIn(loggedin !== null);
       } finally {
@@ -33,197 +39,198 @@ export default function Home() {
     init();
   }, [])
 
+  // shows loading overlay during checking if user is logged in
   if (isLoading) return <LoadingOverlay />
   return (
     <>
-    <header>
-      <HeaderMain loggedIn={isLoggedIn} />
-    </header>
+      <header>
+        <HeaderMain loggedIn={isLoggedIn} />
+      </header>
       <main>
-          <Stack justify="center" align="center">
-            <Stack maw={1260}>
-              {/* Mobile */}
-              <Stack px={20} pt={112} hiddenFrom="sm">
-                <Stack gap={0}>
-                  <Title textWrap="wrap">One Login.</Title>
-                  <Title textWrap="wrap">Total Privacy.</Title>
-                </Stack>
-                <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
-                <Group gap={16} align="flex-start" justify="flex-start">
-                  <Button component={Link} href={"/register"} >User Sign Up</Button>
-                  <Button component={Link} href={"/business/register"} variant="outline">Business Sign Up</Button>
+        <Stack justify="center" align="center">
+          <Stack maw={1260}>
+            {/* Mobile */}
+            <Stack px={20} pt={112} hiddenFrom="sm">
+              <Stack gap={0}>
+                <Title textWrap="wrap">One Login.</Title>
+                <Title textWrap="wrap">Total Privacy.</Title>
+              </Stack>
+              <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
+              <Group gap={16} align="flex-start" justify="flex-start">
+                <Button component={Link} href={"/register"} >User Sign Up</Button>
+                <Button component={Link} href={"/business/register"} variant="outline">Business Sign Up</Button>
+              </Group>
+            </Stack>
+
+            {/* Desktop */}
+            <Stack px={64} py={112} align="center" justify="center" gap={80} visibleFrom='sm' >
+              <Stack gap={80} align="center" justify="flex-start">
+                <Group gap={80} grow>
+                  <Stack gap={32} align="flex-start" justify="flex-start">
+
+                    <Stack gap={24}>
+
+                      <Stack gap={0}>
+                        <Title visibleFrom="sm" size={56} textWrap="wrap">One Login.</Title>
+                        <Title visibleFrom="sm" size={56} textWrap="wrap">Total Privacy.</Title>
+
+                      </Stack>
+
+                      <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
+                    </Stack>
+
+                    <Group gap={16} align="flex-start" justify="flex-start">
+                      <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
+                      <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
+                    </Group>
+                  </Stack>
+
+                  <Image
+                    alt="Desktop screen with EU flag, password form and green lock"
+                    visibleFrom="sm"
+                    w={"auto"}
+                    src="/mainPicture.png" />
                 </Group>
               </Stack>
-
-              {/* Desktop */}
-              <Stack px={64} py={112} align="center" justify="center" gap={80} visibleFrom='sm' >
-                <Stack gap={80} align="center" justify="flex-start">
-                  <Group gap={80} grow>
-                    <Stack gap={32} align="flex-start" justify="flex-start">
-
-                      <Stack gap={24}>
-
-                        <Stack gap={0}>
-                          <Title visibleFrom="sm" size={56} textWrap="wrap">One Login.</Title>
-                          <Title visibleFrom="sm" size={56} textWrap="wrap">Total Privacy.</Title>
-
-                        </Stack>
-
-                        <Text>Meet the Single Sign-On (SSO) solution that puts ‘Simple’ in SSO. Built for those who value control, transparency, and security without compromising on privacy.</Text>
-                      </Stack>
-
-                      <Group gap={16} align="flex-start" justify="flex-start">
-                        <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
-                        <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
-                      </Group>
-                    </Stack>
-
-                    <Image
-                      alt="Desktop screen with EU flag, password form and green lock"
-                      visibleFrom="sm"
-                      w={"auto"}
-                      src="/mainPicture.png" />
-                  </Group>
-                </Stack>
-              </Stack>
-
-              <Stack px={64} py={112} align="center" justify="center" gap={80}>
-                <Stack gap={80}>
-                  <Stack align="center">
-                    <Title hiddenFrom="sm">Your privacy - secured.</Title>
-                    <Title visibleFrom="sm" size={56}>Your privacy - secured.</Title>
-                  </Stack>
-                  <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 3, lg: 3, xl: 3 }}>
-                    <Paper mih={450}>
-                      <Stack justify="center" align="center">
-                        <Image
-                          maw={300}
-                          mah={270}
-                          src="/encryption.png"
-                          alt="All data is encrypted so only you can access it, when you need it"
-                        />
-                      </Stack>
-                      <Title>End-to-End Encryption</Title>
-                      <Text fw={500} size="lg" mt="md">
-                        All data is encrypted so only you can access it, when you need it.
-                      </Text>
-
-                    </Paper>
-                    <Paper mih={450}>
-                      <Stack justify="center" align="center">
-                        <Image
-                          maw={300}
-                          mah={270}
-                          src="/zero-data.png"
-                          alt="No user data is stored or logged by us"
-                        />
-                      </Stack>
-
-                      <Title>Zero Data Gathering</Title>
-                      <Text fw={500} size="lg" mt="md">
-                        No raw user data is stored or logged by us, everything you are doing being processed in your browser — by default.
-                      </Text>
-
-
-                    </Paper>
-                    <Paper mih={450}>
-                      <Stack justify="center" align="center">
-                        <Image
-                          maw={300}
-                          mah={270}
-                          src="/no-tracking.png"
-                          alt="No ads, or behavioural tracking"
-                        />
-                      </Stack>
-
-                      <Title>Zero Tracking or Profiling</Title>
-                      <Text fw={500} size="lg" mt="md">
-                        No ads, or behavioural tracking — your activity is never monitored or monetized.
-                      </Text>
-                    </Paper>
-
-                    <Paper mih={450}>
-                      <Stack justify="center" align="center">
-                        <Image
-                          maw={300}
-                          mah={270}
-                          src="/2fa.png"
-                          alt="No ads, or behavioural tracking"
-                        />
-                      </Stack>
-
-                      <Title>Two-Factor Authentication</Title>
-                      <Text fw={500} size="lg" mt="md">
-                        Enable Two-Factor Authentication (2FA) for added layer of protection and security.
-                      </Text>
-                    </Paper>
-
-
-                    <Paper mih={450}>
-                      <Stack justify="center" align="center">
-                        <Image
-                          maw={300}
-                          mah={270}
-                          src="/compliance.png"
-                          alt="No ads, or behavioural tracking"
-                        />
-                      </Stack>
-
-                      <Title>Full Compliance</Title>
-                      <Text fw={500} size="lg" mt="md">
-                        GDPR and more — we’ve got you covered. Be sure knowing your authentication is as compliant as it is convenient.
-                      </Text>
-                    </Paper>
-
-                    <Paper mih={450}>
-
-                      <Stack justify="center" align="center">
-                        <Image
-                          maw={300}
-                          mah={270}
-                          src="/user-friendly.png"
-                          alt="No ads, or behavioural tracking"
-                        />
-                      </Stack>
-
-
-                      <Title>User-Friendly Experience</Title>
-                      <Text fw={500} size="lg" mt="md">
-                        Simple for users, powerful for businesses. Manage consents, scope, tokens and profiles — all from one intuitive web app.
-                      </Text>
-                    </Paper>
-
-                  </SimpleGrid>
-
-                </Stack>
-              </Stack>
-
-              <Stack px={64} pb={75} align="center" justify="center">
-                <Stack gap={80}>
-                  <Stack gap={24}>
-                    <Stack gap={5} visibleFrom="sm">
-                      <Title size={56} ta="center">Safeguard your privacy.</Title>
-                      <Title size={56} ta="center">Strengthen your security.</Title>
-                    </Stack>
-
-                    <Stack gap={5} hiddenFrom="sm">
-                      <Title ta="center">Safeguard your privacy.</Title>
-                      <Title ta="center">Strengthen your security.</Title>
-                    </Stack>
-
-                    <Text ta="center">Ready to simplify and secure your logins? Start using NoOne today!</Text>
-                  </Stack>
-                  <Group gap={16} align="center" justify="center">
-                    <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
-                    <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
-                  </Group>
-                </Stack>
-              </Stack>
-
             </Stack>
+
+            <Stack px={64} py={112} align="center" justify="center" gap={80}>
+              <Stack gap={80}>
+                <Stack align="center">
+                  <Title hiddenFrom="sm">Your privacy - secured.</Title>
+                  <Title visibleFrom="sm" size={56}>Your privacy - secured.</Title>
+                </Stack>
+                <SimpleGrid cols={{ base: 1, xs: 1, sm: 1, md: 3, lg: 3, xl: 3 }}>
+                  <Paper mih={450}>
+                    <Stack justify="center" align="center">
+                      <Image
+                        maw={300}
+                        mah={270}
+                        src="/encryption.png"
+                        alt="All data is encrypted so only you can access it, when you need it"
+                      />
+                    </Stack>
+                    <Title>End-to-End Encryption</Title>
+                    <Text fw={500} size="lg" mt="md">
+                      All data is encrypted so only you can access it, when you need it.
+                    </Text>
+
+                  </Paper>
+                  <Paper mih={450}>
+                    <Stack justify="center" align="center">
+                      <Image
+                        maw={300}
+                        mah={270}
+                        src="/zero-data.png"
+                        alt="No user data is stored or logged by us"
+                      />
+                    </Stack>
+
+                    <Title>Zero Data Gathering</Title>
+                    <Text fw={500} size="lg" mt="md">
+                      No raw user data is stored or logged by us, everything you are doing being processed in your browser — by default.
+                    </Text>
+
+
+                  </Paper>
+                  <Paper mih={450}>
+                    <Stack justify="center" align="center">
+                      <Image
+                        maw={300}
+                        mah={270}
+                        src="/no-tracking.png"
+                        alt="No ads, or behavioural tracking"
+                      />
+                    </Stack>
+
+                    <Title>Zero Tracking or Profiling</Title>
+                    <Text fw={500} size="lg" mt="md">
+                      No ads, or behavioural tracking — your activity is never monitored or monetized.
+                    </Text>
+                  </Paper>
+
+                  <Paper mih={450}>
+                    <Stack justify="center" align="center">
+                      <Image
+                        maw={300}
+                        mah={270}
+                        src="/2fa.png"
+                        alt="No ads, or behavioural tracking"
+                      />
+                    </Stack>
+
+                    <Title>Two-Factor Authentication</Title>
+                    <Text fw={500} size="lg" mt="md">
+                      Enable Two-Factor Authentication (2FA) for added layer of protection and security.
+                    </Text>
+                  </Paper>
+
+
+                  <Paper mih={450}>
+                    <Stack justify="center" align="center">
+                      <Image
+                        maw={300}
+                        mah={270}
+                        src="/compliance.png"
+                        alt="No ads, or behavioural tracking"
+                      />
+                    </Stack>
+
+                    <Title>Full Compliance</Title>
+                    <Text fw={500} size="lg" mt="md">
+                      GDPR and more — we’ve got you covered. Be sure knowing your authentication is as compliant as it is convenient.
+                    </Text>
+                  </Paper>
+
+                  <Paper mih={450}>
+
+                    <Stack justify="center" align="center">
+                      <Image
+                        maw={300}
+                        mah={270}
+                        src="/user-friendly.png"
+                        alt="No ads, or behavioural tracking"
+                      />
+                    </Stack>
+
+
+                    <Title>User-Friendly Experience</Title>
+                    <Text fw={500} size="lg" mt="md">
+                      Simple for users, powerful for businesses. Manage consents, scope, tokens and profiles — all from one intuitive web app.
+                    </Text>
+                  </Paper>
+
+                </SimpleGrid>
+
+              </Stack>
+            </Stack>
+
+            <Stack px={64} pb={75} align="center" justify="center">
+              <Stack gap={80}>
+                <Stack gap={24}>
+                  <Stack gap={5} visibleFrom="sm">
+                    <Title size={56} ta="center">Safeguard your privacy.</Title>
+                    <Title size={56} ta="center">Strengthen your security.</Title>
+                  </Stack>
+
+                  <Stack gap={5} hiddenFrom="sm">
+                    <Title ta="center">Safeguard your privacy.</Title>
+                    <Title ta="center">Strengthen your security.</Title>
+                  </Stack>
+
+                  <Text ta="center">Ready to simplify and secure your logins? Start using NoOne today!</Text>
+                </Stack>
+                <Group gap={16} align="center" justify="center">
+                  <Button component={Link} href={"/register"} size="lg">User Sign Up</Button>
+                  <Button component={Link} href={"/business/register"} size="lg" variant="outline">Business Sign Up</Button>
+                </Group>
+              </Stack>
+            </Stack>
+
           </Stack>
+        </Stack>
       </main>
-        <Footer />
+      <Footer />
     </>
   )
 }

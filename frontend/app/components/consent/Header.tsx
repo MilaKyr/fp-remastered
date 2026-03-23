@@ -2,6 +2,12 @@ import { Avatar, Flex, Stack, Image, Title } from "@mantine/core"
 import { base64Image } from "@/app/components/utils"
 import { NooneLogoMini } from "../Logo"
 
+/**
+ * Header on the consent page
+ * @param clientLogo RP's logo 
+ * @param clientName RP's name
+ * @returns 
+ */
 export const ConsentHeader = (props: { clientLogo: string, clientName: string }) => (
     <Stack justify="center" align="center" style={{ margin: 20 }}>
         <Flex gap={'xl'} align={'center'} visibleFrom="sm" py={50}>

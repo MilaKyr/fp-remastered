@@ -1,16 +1,22 @@
 import { Button, Fieldset, Group, useComputedColorScheme } from "@mantine/core"
-import { useDisclosure } from "@mantine/hooks";
-import { requesAlltData as requestDataApi, requestProfiles as requestProfilesApi, requestConsents as requestsConsentsApi, GdprData } from "../(auth)/utils";
+import { requesAlltData as requestDataApi, requestProfiles as requestProfilesApi, requestConsents as requestsConsentsApi } from "../(auth)/utils";
 import { decryptGdprProfile, decryptGdprProfiles } from "../actions/crypto";
-import { ApiGdprProfile } from '@/app/components/profiles/types';
 import React from "react";
 
+/**
+ * Component that renders data request filed in account settings
+ */
 export const DataRequest = () => {
+    // current color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // indicator is 'Load all' button should be in loading state
     const [isLoadingAll, setAllDataLoading] = React.useState(false);
+    // indicator is 'Load profiles' button should be in loading state
     const [isLoadingProfilesl, setProfilesLoading] = React.useState(false);
+    // indicator is 'Load consents' button should be in loading state
     const [isLoadingConsents, setConsentsLoading] = React.useState(false);
 
+    // requests all data from the backend and returns the file
     const requestAllData = async () => {
         setAllDataLoading(true);
         let data = await requestDataApi();
@@ -31,6 +37,7 @@ export const DataRequest = () => {
         setAllDataLoading(false);
     }
 
+    // requests profiles from the backend and returns the file
     const requestProfiles = async () => {
         setProfilesLoading(true);
         try {
@@ -47,7 +54,7 @@ export const DataRequest = () => {
             setProfilesLoading(false);
         }
     }
-
+    // requests consents from the backend and returns the file
     const requestConsents = async () => {
         setConsentsLoading(true);
         let data = await requestsConsentsApi();
@@ -65,6 +72,10 @@ export const DataRequest = () => {
         setConsentsLoading(false);
     }
 
+    /**
+     * Creates and click the download button
+     * @param file file to be downloaded 
+     */
     const onDownload = (file: Blob) => {
         const link = document.createElement("a");
         const fileUrl = URL.createObjectURL(file);

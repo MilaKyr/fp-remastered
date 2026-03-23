@@ -29,7 +29,10 @@ const theme = createTheme({
   focusRing: "auto"
 });
 
-
+/**
+ * Main layout for all pages
+ * Loads mantine provdes
+ */
 export default function RootLayout({
   children,
 }: {

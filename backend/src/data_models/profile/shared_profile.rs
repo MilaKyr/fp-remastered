@@ -4,7 +4,10 @@ use crate::errors::{DatabaseError};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-
+/**
+Flat shared profile detail for frontend.
+Contains id, value and indicator if its optional
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlatSharedProfileDetail {
     pub id: i32,
@@ -12,7 +15,9 @@ pub struct FlatSharedProfileDetail {
     pub optional: bool,
 }
 
-
+/**
+Flat share profile for frontend
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct FlatSharedProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -42,11 +47,16 @@ pub struct FlatSharedProfile {
 }
 
 impl FlatSharedProfile {
+    /// creates new profile from the claims
+    /// * `shared_profile_claims` - iterator over the shared profile claims
+    /// * `optional` - hashmap with claim ID and optional indicator
     pub fn new_from_claims(
-        shared_profile_claims: Vec<SharedProfileClaimsPartialModel>,
+        shared_profile_claims: &[SharedProfileClaimsPartialModel],
         optional: HashMap<i32, bool>,
     ) -> Result<Self, DatabaseError> {
         let mut res = Self::default();
+        // for each detail, try to decode its claim name and claim value
+        // then assign to the appropriate field
         for detail in shared_profile_claims.into_iter() {
             let detail_type = ClaimName::try_from(detail.claim.name)
                 .map_err(|_| DatabaseError::NotFound("claim name".to_string()))?;
@@ -160,7 +170,7 @@ mod tests {
             }),
         };
         let result = FlatSharedProfile::new_from_claims(
-            vec![
+            &[
                 SharedProfileClaimsPartialModel {
                     claim: ClaimPartialModel {
                         id: 0,

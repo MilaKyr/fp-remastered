@@ -9,7 +9,6 @@ use time::macros::{date, time};
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use entity::{auth, user_setting, users};
-use entity::sea_orm_active_enums::ThemeType;
 
 mod common;
 
@@ -120,7 +119,6 @@ async fn test_login_user() {
             [user_setting::Model {
                 id: 1,
                 user_id,
-                theme: ThemeType::Dark,
                 otp_enabled: false,
                 otp_verified: false,
                 otp_secret: None,
@@ -131,7 +129,6 @@ async fn test_login_user() {
                               [user_setting::Model {
                                   id: 1,
                                   user_id,
-                                  theme: ThemeType::Dark,
                                   otp_enabled: false,
                                   otp_verified: false,
                                   otp_secret: None,

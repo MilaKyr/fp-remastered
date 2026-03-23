@@ -33,6 +33,7 @@ build/
 
 
 #Keys and sensitive data
+*.env
 *.pem
 
 # Docker configuration files (not needed inside build context)

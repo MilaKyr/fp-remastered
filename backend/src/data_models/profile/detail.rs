@@ -5,6 +5,10 @@ use crate::database::postgres::partial_models::{
 use crate::errors::{DatabaseError, StateError};
 use serde::{Deserialize, Serialize};
 
+/**
+Profile detail.
+Contains id, claim name and value
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ProfileDetail {
     pub id: i32,
@@ -12,6 +16,10 @@ pub struct ProfileDetail {
     pub value: String,
 }
 
+/**
+Flat profile details for frontend.
+Contains only id and value
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlatProfileDetail {
     pub id: i32,
@@ -19,6 +27,9 @@ pub struct FlatProfileDetail {
 }
 
 
+/**
+Converts profile detail to flat profile details for frontend
+*/
 impl TryFrom<ProfileDetail> for FlatProfileDetail {
     type Error = StateError;
     fn try_from(value: ProfileDetail) -> Result<Self, Self::Error> {
@@ -35,10 +46,13 @@ impl TryFrom<ProfileDetail> for FlatProfileDetail {
     }
 }
 
-
+/**
+Converts shared profile claims to profile detail
+*/
 impl TryFrom<SharedProfileClaimsPartialModel> for ProfileDetail {
     type Error = DatabaseError;
     fn try_from(value: SharedProfileClaimsPartialModel) -> Result<Self, Self::Error> {
+        // tries to convert claim name from database model
         let scope_name = ClaimName::try_from(&value.claim.name)
             .map_err(|_| DatabaseError::NotFound("profile claim name".to_string()))?;
         Ok(Self {
@@ -49,7 +63,9 @@ impl TryFrom<SharedProfileClaimsPartialModel> for ProfileDetail {
     }
 }
 
-
+/**
+Converts partial model to profile detail
+*/
 impl TryFrom<ProfileClaimsPartialModel> for ProfileDetail {
     type Error = DatabaseError;
 

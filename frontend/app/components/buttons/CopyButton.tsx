@@ -1,6 +1,11 @@
 import { ActionIcon, Tooltip, CopyButton as MantineCopyButton } from "@mantine/core"
 import { IconCheck, IconCopy } from "@tabler/icons-react"
 
+/**
+ * Copy Button
+ * @param props value to be copied
+ * @returns renders copy button
+ */
 export const CopyButton = (props: {value: string}) => {
     return (
         <MantineCopyButton value={props.value} timeout={500}>

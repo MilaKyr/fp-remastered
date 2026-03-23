@@ -14,17 +14,27 @@ import { ClientCredentials } from "../types";
 import { useRouter } from "next/navigation";
 import { ResourceNotFoundError, ServerError, UnauthorisedError } from "@/app/components/errorTypes";
 
+/**
+ * RP dashboard home page
+ */
 export default function BusinessDashboard() {
+    // RP context
     const me = React.useContext(ClientContext);
+    // router for redirection
     const router = useRouter();
+    // indicator if data is visible
     const [opened, { open, close }] = useDisclosure();
+    // API response
     const [response, setResponse] = React.useState<string>('');
+    // RP's authorisation information 
     const [authInfo, setAuthInfo] = React.useState<ClientCredentials | undefined>();
+    // indicator if resources has been loaded
     const [isLoading, setLoading] = React.useState(true);
 
     React.useState(() => {
         async function init() {
             try {
+                // get authorisation information
                 let authInfo = await getAuthorisation();
                 setAuthInfo(authInfo);
                 setLoading(false);
@@ -42,14 +52,13 @@ export default function BusinessDashboard() {
         init();
     })
 
-
+    // Shows modal with the JSOn resposne from the endpoints
     const showModal = (response: string) => {
         setResponse(response);
         open();
     }
 
-
-
+    // shows loading overlay while data are loading
     if (isLoading) return <LoadingOverlay />
 
     return (
@@ -78,11 +87,11 @@ export default function BusinessDashboard() {
                                     <Flex flex={1} gap={10} direction="column" align="center" justify="center" style={{ backgroundColor: "#343a40", borderRadius: 10 }}>
                                         <Title>Welcome, {me?.name}!</Title>
                                         {authInfo.verificationStatus === "InReview" ? <>
-                                        <Text size="lg">Your verification is being processed as you read it!</Text>
-                                        <Text size="lg">We'll inform about our decision on email.</Text></> : authInfo.verificationStatus === "Denied" ? (
-                                            <Text size="lg">Unfortunately, your request was denied! More information can be found in the email</Text>
-                                        ) :
-                                        <Text size="lg">Go to the <Text component="a" td="underline" href="/business/dashboard/authorisation" inherit>Authorisation</Text> tab to kick-off the verification process.</Text>
+                                            <Text size="lg">Your verification is being processed as you read it!</Text>
+                                            <Text size="lg">We'll inform about our decision on email.</Text></> : authInfo.verificationStatus === "Denied" ? (
+                                                <Text size="lg">Unfortunately, your request was denied! More information can be found in the email</Text>
+                                            ) :
+                                            <Text size="lg">Go to the <Text component="a" td="underline" href="/business/dashboard/authorisation" inherit>Authorisation</Text> tab to kick-off the verification process.</Text>
                                         }
                                     </Flex>
                                 </BorderAnimate>

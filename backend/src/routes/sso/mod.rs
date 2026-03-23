@@ -1,12 +1,14 @@
-pub(crate) mod auth;
+pub mod auth;
 pub mod token;
 pub mod user_info;
 mod utils;
+mod client_auth;
 
+use crate::sso::client_auth::client;
 use crate::data_models::requsts::AuthGetRequest;
 use crate::data_models::TokenType;
 use crate::errors::{ApiError, TokenError};
-use crate::routes::sso::utils::{client, get_appropriate_response, redirect_to};
+use crate::routes::sso::utils::{get_appropriate_response, redirect_to};
 use crate::routes::utils::verify_user;
 use crate::state::AppState;
 use actix_identity::Identity;
@@ -17,7 +19,9 @@ use std::collections::HashMap;
 use std::{fs};
 use actix_web::body::EitherBody;
 
-
+/**
+OIDC metadata
+*/
 #[utoipa::path(
     description="Gets OIDC protocol specifications",
     summary="OIDC metadata",
@@ -36,6 +40,9 @@ pub async fn get_oidc_config() -> HttpResponse {
     HttpResponse::Ok().json(json)
 }
 
+/**
+OAuth 2.0 metadata
+*/
 #[utoipa::path(
     description="Gets OAuth 2.0 protocol specifications",
     summary="OAuth 2.0 metadata",
@@ -55,6 +62,9 @@ pub async fn get_oauth_config() -> HttpResponse {
 }
 
 
+/**
+Token revocation
+*/
 #[post("/revoke")]
 pub async fn revoke_token(
     payload: Form<HashMap<String, String>>,
@@ -78,6 +88,9 @@ pub async fn revoke_token(
     Ok(HttpResponse::Ok().finish())
 }
 
+/**
+Token introspect
+*/
 #[post("/introspect")]
 pub async fn introspect(
     payload: Form<HashMap<String, String>>,
@@ -87,10 +100,8 @@ pub async fn introspect(
     let payload = payload.into_inner();
     let client_id = client(&payload, &data, auth, &data.config.sso.backend_url).await?;
     let token = payload.get("token").ok_or(TokenError::InvalidRequest)?;
-    let token_type = match payload.get("token_type") {
-        Some(val) => serde_json::from_str::<TokenType>(val).ok(),
-        None => None,
-    };
+    let token_type = payload.get("token_type")
+        .and_then(|val| serde_json::from_str::<TokenType>(val).ok());
     let response = data
         .introspect_token(&client_id, token, &token_type, data.config.sso.iss.clone())
         .await
@@ -98,6 +109,9 @@ pub async fn introspect(
     Ok(Json(response))
 }
 
+/**
+JWKS data
+*/
 #[utoipa::path(get, path="/.well-known/jwks",
     description="Gets JSON Web Token Keys for verifying the signature in ID token",
     summary="JWKS for signed ID token",
@@ -112,6 +126,9 @@ pub async fn jwks(data: Data<AppState>) -> Result<impl Responder, ApiError> {
     Ok(Json(jwks))
 }
 
+/**
+Endpoint to use on the frontend to redirect user to the destination
+*/
 #[get("/redirect")]
 pub async fn redirect(
     request: HttpRequest,
@@ -140,6 +157,10 @@ pub async fn redirect(
     Ok(redirect_to(&request, &format!("{}/notFound", state.config.sso.frontend_url)))
 }
 
+/**
+Redirection when user did not agree to share data.
+redirect to RP's URL with error - access_denied
+*/
 #[get("/redirect/cancel")]
 pub async fn redirect_canceled(
     request: HttpRequest,
@@ -168,6 +189,10 @@ pub async fn redirect_canceled(
     Ok(redirect_to(&request, &format!("{}/notFound", state.config.sso.frontend_url)))
 }
 
+/**
+Redirection to RP URL when only the prompt mandates to re-authenticate the user.
+Otherwise, the user is already known to have consent with RP
+*/
 #[get("/redirect/default")]
 pub async fn redirect_to_rp(
     request: HttpRequest,

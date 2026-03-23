@@ -7,16 +7,24 @@ import { notifications } from "@mantine/notifications";
 import { useThrottledCallback } from '@tanstack/react-pacer'
 import { chunk } from "./utils";
 
-
+/**
+ * Renders login history
+ */
 const LoginHistory = () => {
-
+    // indicator about data loading progress
     const [isLoading, setLoading] = React.useState(true);
+    // visible history
     const [visibleHistory, setVisibleHistory] = React.useState<LoginAttempt[]>();
+    // all login history
     const [loginHistory, setloginHistory] = React.useState<LoginHistoryType | undefined>();
+    // chuncked login history
     const [history, setHistory] = React.useState<LoginAttempt[][]>();
+    // indicator if button is active
     const [buttonActive, setButtonActive] = React.useState(false);
+    // current page in pagination
     const [activePage, setPage] = React.useState(1);
 
+    // form to turn on/off login history
     const form = useForm({
         mode: "controlled",
         onSubmitPreventDefault: 'always',
@@ -25,10 +33,13 @@ const LoginHistory = () => {
         }
     });
 
+
     React.useEffect(() => {
         async function init() {
+            // gets login hsitory from backend
             const login = await getLoginHistory();
             setloginHistory(login);
+            // if login history data is present, group by 30 to present on the page
             if (login.history) {
                 let chunked = chunk(login.history, 30);
                 setHistory(chunked);
@@ -44,6 +55,10 @@ const LoginHistory = () => {
 
     }, [])
 
+    /**
+     * Updates login history settings
+     * @param on indicator to turn on/off login history 
+     */
     const submit = async (values: { on: boolean }) => {
         await setLoginHistory(values.on);
         notifications.show({
@@ -53,6 +68,7 @@ const LoginHistory = () => {
         });
     }
 
+    // Thorttler to submit login history
     const submitThrottler = useThrottledCallback(async (values: { on: boolean }) => await submit(values), {
         // Dynamic wait time based on execution count
         wait: (throttler) => {
@@ -71,7 +87,7 @@ const LoginHistory = () => {
         }
     });
 
-
+    // Visible rows 
     const rows = visibleHistory?.map((element) => (
         <Table.Tr key={`${element.date}-${element.user_agent}`}>
             <Table.Td>{new Date(Date.parse(element.date)).toLocaleString()}</Table.Td>
@@ -79,7 +95,9 @@ const LoginHistory = () => {
         </Table.Tr>
     ));
 
+    // loading overlay during data fetching
     if (isLoading) return <LoadingOverlay />
+
     if (loginHistory) return (
         <>
             <Space h="xl" />
@@ -126,12 +144,8 @@ const LoginHistory = () => {
                     </Table>
                 </>
             }
-
-
         </>
     )
-
-
 }
 
 export { LoginHistory };

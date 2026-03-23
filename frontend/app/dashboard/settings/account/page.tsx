@@ -1,6 +1,6 @@
 'use client'
 
-import { TextInput, Fieldset, PasswordInput, Group, Button, Stack, Space, Alert, Text, FocusTrap, PinInput, useComputedColorScheme, Divider } from "@mantine/core";
+import { TextInput, Fieldset, PasswordInput, Group, Button, Stack, Space, Alert, Text, FocusTrap, PinInput, useComputedColorScheme } from "@mantine/core";
 import React from "react";
 import { isEmail, useForm } from "@mantine/form";
 import { deleteAccount, enabledOtp, logout, logoutFrontend, purgeConsents, purgeProfiles, updateCredentials, updateUser, validateOtp } from "@/app/(auth)/utils";
@@ -15,26 +15,40 @@ import { modals } from "@mantine/modals";
 import { UploadAvatar } from "@/app/components/DropZoneAvatar";
 import { DataRequest } from "@/app/components/DataRequest";
 
+/**
+ * Account page
+ * Renders fileds to change personal information, email, request or delete data
+ */
 export default function Account() {
+    // router for navigation
     const router = useRouter();
+    // current color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // current user
     const user = React.useContext(UserContext);
+    // user's avatar
     const [avatar, setAvatar] = React.useState<string>(user?.photo || '');
+    // indicator if 2FA is enabled
     const [enabled2FA, setEnabled2FA] = React.useState(user?.otp_enabled);
+    // code for 2FA
     let code = React.useRef("");
+    // updates the page
     const forceUpdate = useForceUpdate();
 
     React.useEffect(() => {
+        // if no user, redirect to login page
         if (!user) {
             localStorage.clear();
             window.location.replace("/login");
             return;
         }
+        // check if 2FA is enabled
         async function check_otp() {
             const enabled = await enabledOtp();
             setEnabled2FA(enabled.on);
         }
         check_otp();
+        // initialise form with current data
         form.initialize({
             name: user?.name || '',
             username: user?.username || '',
@@ -43,7 +57,7 @@ export default function Account() {
     }, [])
 
 
-
+    // perdonal information form
     const form = useForm({
         mode: "uncontrolled",
         onSubmitPreventDefault: 'always',
@@ -54,6 +68,7 @@ export default function Account() {
         }
     });
 
+    // email form
     const emailForm = useForm({
         mode: "controlled",
         onSubmitPreventDefault: 'always',
@@ -66,11 +81,15 @@ export default function Account() {
         },
     });
 
+    // Changes email
     const changeEmail = async () => {
         try {
+            // gets the encryoted symmetric key from local storage
             let userKey = localStorage.getItem("userKey");
             const { email, password } = emailForm.getValues();
+            // creates master key
             const masterKeyHash = await getMasterKeyHash(password, email);
+            // re-encrypts the symmetric key with new credentials
             const encryptedSymKey = await reEncryptKeyWithEmail(password, user!.email, email, userKey!);
             await updateCredentials(email, masterKeyHash, encryptedSymKey);
         } finally {
@@ -80,6 +99,10 @@ export default function Account() {
         }
     }
 
+    /**
+     * Updates email
+     * if 2FA is enabled, show the confirmation modal
+     */
     const updateEmail = async () => {
         nprogress.start();
         let userKey = localStorage.getItem("userKey");
@@ -106,7 +129,9 @@ export default function Account() {
     }
 
 
-    
+    /**
+     * Updates personal information
+     */
     const updatePersonal = async (values: { username: string, name: string, photo: string }) => {
         let originalValues = JSON.stringify(values);
         let newValues = JSON.parse(originalValues);
@@ -145,7 +170,7 @@ export default function Account() {
             })
         }
     }
-
+    // Modal that is visible when user click on 'Delete accoutn button'
     const openDeleteAccountModal = () =>
         modals.openConfirmModal({
             title: 'Delete your account',
@@ -190,6 +215,7 @@ export default function Account() {
         });
 
 
+    // Confirmation modal whe user selects to delete all profiles
     const openDeleteProfilesModal = () =>
         modals.openConfirmModal({
             title: 'Purge all profiles',
@@ -223,6 +249,7 @@ export default function Account() {
             },
         });
 
+    // Modal with 2FA confirmation 
     const open2FaModal = (onConfirm: () => Promise<void>, successMessage: string) =>
         modals.openConfirmModal({
             title: 'Confirm with Two-Factor Authentication',
@@ -270,6 +297,7 @@ export default function Account() {
             },
         });
 
+    // Confirmation modal whe user selects to delete all consents
     const openDeleteConsentsModal = () =>
         modals.openConfirmModal({
             title: 'Purge all consents',
@@ -342,7 +370,7 @@ export default function Account() {
                 <Fieldset legend="Change email">
                     <Alert
                         my={20}
-                        radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle aria-label="Important information icon"/>}>
+                        radius="md" variant={"light"} color={computedColorScheme === "light" ? "#e8590c" : "yellow"} title="Warning" icon={<IconInfoTriangle aria-label="Important information icon" />}>
                         Changing email will log you out.
                     </Alert>
                     <TextInput required label="New email" w={'50%'}
@@ -369,7 +397,7 @@ export default function Account() {
             <Fieldset mt={56} legend="Danger zone"
                 styles={{
                     root: { borderColor: '#cf1e1e' },
-                    legend: { color: computedColorScheme === "light" ? '#e03131' :  '#fa5252'},
+                    legend: { color: computedColorScheme === "light" ? '#e03131' : '#fa5252' },
                 }}
             >
                 <Group justify="space-between">

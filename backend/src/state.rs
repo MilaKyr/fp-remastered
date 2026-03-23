@@ -1,3 +1,4 @@
+use std::fmt::Debug;
 use crate::crypto::Crypto;
 use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::requsts::AuthGetRequest;
@@ -5,7 +6,7 @@ use crate::data_models::scope::ScopeType;
 use crate::data_models::user::{LoggedUserResponse, PartialUserUpload};
 use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse, FlatSharedProfile, DataType, RequestedData, AllData, FlatProfile, GdprProfile};
 use crate::database::postgres::partial_models::ClientKeys;
-use crate::database::Database;
+use crate::database::{Database};
 use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenError};
 use crate::jwt::Jwt;
 use crate::routes::{LoginCredentials, RegistrationCredentials, UploadForm};
@@ -24,27 +25,40 @@ use crate::data_models::business::{AboutClient, AuthSettings, ClientCredentials,
 use crate::smtp::SMTP;
 use crate::utils::{find_modified_scope, find_new, find_new_scope};
 
+
+/**
+Main application state that handles communication between different structure like
+Database, SMTP, JWT and Crypto
+*/
+#[cfg(not(tarpaulin_include))]
 #[derive(Debug, Clone)]
 pub struct AppState {
     db: Database,
     send_email: bool,
-    pub config: Settings
+    pub config: Settings,
 }
 
 impl AppState {
-    pub fn new(conn: DatabaseConnection, config: Settings,  redis_client: redis::Client, send_email: bool) -> Self {
+    /// Creates new App State
+    /// * `conn` connection to SQL database
+    /// * `redis_config` connection to Redis
+    /// * `config` - application settings
+    /// * `send_email` indicator if to sent email (for testing)
+    pub fn new(conn: DatabaseConnection, config: Settings,  redis_config: redis::Client, send_email: bool) -> Self {
         Self {
-            db: Database::new(conn, redis_client),
+            db: Database::new(conn, redis_config),
             send_email,
             config
         }
     }
 
+    /// Generated and saves JWKS
     pub async fn generate_and_save_jwks(&self) -> Result<(), StateError> {
         let jwks = Jwt::generate_keys()?;
         self.db.save_jwks(jwks).await.map_err(StateError::from)
     }
 
+    /// Validates RP's redirect URI in the database
     pub async fn validate_client_uri(&self, client: &Client) -> Result<(), StateError> {
         self.db
             .validate_redirect_url(client)
@@ -52,6 +66,7 @@ impl AppState {
             .map_err(|_| StateError::Request(RequestError::Sso(SSOError::InvalidClient)))
     }
 
+    /// Validates code in the database
     pub async fn validate_code(&self, client_id: &Uuid, code: &String) -> Result<Uuid, StateError> {
         self.db
             .validate_auth_code(client_id, code)
@@ -59,6 +74,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Gets client keys from database
     pub async fn get_client_keys(&self, client_id: &Uuid) -> Result<ClientKeys, StateError> {
         self.db
             .get_client_keys(client_id)
@@ -66,6 +82,7 @@ impl AppState {
             .map_err(|err| StateError::DatabaseError(err))
     }
 
+    /// Checks if RP is authorised
     pub async fn authorised_client(
         &self,
         client_id: &Uuid,
@@ -77,6 +94,8 @@ impl AppState {
             .map_err(|err| StateError::DatabaseError(err))
     }
 
+    /// SAves authorise request into the database
+    /// and generates authorisation code
     pub async fn save_auth_request(&self, auth_request: &AuthGetRequest) -> Result<String, StateError> {
         let value = serde_json::to_string(&auth_request.pkce)?;
         let auth_code = Crypto::generate_auth_code();
@@ -93,6 +112,8 @@ impl AppState {
         Ok(auth_code)
     }
 
+    /// Validates if redirect URI from token endpoint matches the one
+    /// from authorise endpoint
     pub async fn validate_redirect_uri_from_auth(&self, client: &Client) -> Result<(), StateError> {
         self.db
             .validate_redirect_url_auth(&client)
@@ -100,10 +121,12 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Gets JWKS from the database
     pub async fn get_jwks(&self) -> Result<Jwks, StateError> {
         self.db.get_jwks().await.map_err(StateError::from)
     }
 
+    /// Creates authorisation code and saves into database
     pub async fn get_auth_code(&self, consent_id: Uuid) -> Result<String, StateError> {
         let auth_code = Crypto::generate_auth_code();
         self.db
@@ -113,6 +136,7 @@ impl AppState {
         Ok(auth_code)
     }
 
+    /// Cleans after authorisation code was exchanged for tokens
     pub async fn delete_after_token(
         &self,
         consent_id: &Uuid,
@@ -125,6 +149,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Gets RP
     pub async fn get_client(&self, client_id: &Uuid) -> Result<RelyingPartyEncrypted, StateError> {
         self.db
             .get_client(client_id)
@@ -132,6 +157,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Gets RP's basic information
     pub async fn get_client_basic(
         &self,
         client_id: &Uuid,
@@ -142,6 +168,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Creates new consent and sends email notification to the user's address
     pub async fn create_consent(
         &self,
         user_id: &Uuid,
@@ -159,11 +186,13 @@ impl AppState {
         Ok(id)
     }
 
+    /// Logins user
     pub async fn login_user(
         &self,
         credentials: &LoginCredentials,
         user_agent: String,
     ) -> Result<LoggedUserResponse, StateError> {
+        // if it is registration confirmation, register user
         if let Some(id_token) = credentials.id_token.as_ref() {
             let (id, key) = self.db.register_user(id_token).await?;
             return Ok(LoggedUserResponse {
@@ -172,6 +201,7 @@ impl AppState {
                 otp_enabled: false,
             });
         }
+        // otherwise compare the store master password hash to the sent
         let logged_user = self
             .db
             .login_user(&credentials.email)
@@ -182,7 +212,9 @@ impl AppState {
             credentials.master_password_hash.as_bytes(),
         )?;
         let now = OffsetDateTime::now_utc();
+        // update last authentication time
         self.db.set_last_auth(&logged_user.id, now).await?;
+        // save login history if enabled
         self.db
             .try_record_login_history(&logged_user.id, now, user_agent)
             .await?;
@@ -193,7 +225,7 @@ impl AppState {
             otp_enabled: enabled_otp,
         })
     }
-
+    /// Register User
     pub async fn register(
         &self,
         registration: RegistrationCredentials,
@@ -216,6 +248,7 @@ impl AppState {
         Ok(())
     }
 
+    /// Creates ID token
     pub async fn create_oidc_token(
         &self,
         client: &Client,
@@ -224,6 +257,7 @@ impl AppState {
         access_token: &String,
     ) -> Result<String, StateError> {
         let profile_id = self.db.get_profile_id_from_consent(&consent_id).await?;
+        // create user's `sub` claim by hashing profile ID with consent ID
         let sub = Crypto::hash_user_id(profile_id.as_bytes(), &consent_id.to_string())?;
         let last_auth = self.db.get_last_auth(&consent_id).await?;
         let mut id_token = IdToken::new_with_scope(scopes, &self.config.sso)?;
@@ -237,6 +271,7 @@ impl AppState {
         Ok(encoded_token)
     }
 
+    /// Validate PKCE
     pub async fn validate_pkce(
         &self,
         client: &Client,
@@ -247,6 +282,7 @@ impl AppState {
             .map_err(|err| StateError::Request(RequestError::Sso(err)))
     }
 
+    /// Creates ID token if requested
     pub async fn create_id_token_if_requested(
         &self,
         client: &Client,
@@ -263,20 +299,26 @@ impl AppState {
         Ok(None)
     }
 
+    /// Get consent if exists between user and RP
     pub async fn get_consent_if_exists(&self, user_id: &Uuid, client_id: &Uuid) -> Option<Uuid> {
         self.db.get_consent_if_exists(user_id, client_id).await
     }
+
+    /// Get tokens associated with consent ID and RP ID
     pub async fn get_tokens(
         &self,
         client: &Client,
         consent_id: &Uuid,
     ) -> Result<TokenResponse, StateError> {
+        // get consent key
         let consent_key = self.db.get_consent_key(consent_id).await?;
         let mut tokens_exist = true;
+        // check if current tokens are still valid, if not generate new
         let (access_token, refresh_token) = self.db.get_tokens(consent_id).await?.unwrap_or_else(|| {
             tokens_exist = false;
             (Crypto::generate_token(64), Crypto::generate_token(64))
         });
+        // check granted scope and match them to the accepted
         let granted_scope = self.match_scopes(&consent_id, &HashSet::new()).await?;
         let requested_oidc_scope = self.db.get_oidc_requested_scopes(client).await?;
         let granted_oidc_scope = self
@@ -310,10 +352,12 @@ impl AppState {
         ))
     }
 
+    /// Gets user
     pub async fn get_user(&self, user_id: &Uuid) -> Result<User, StateError> {
         self.db.get_user(user_id).await.map_err(StateError::from)
     }
 
+    /// Update suer in the database
     pub async fn update_user_partially(
         &self,
         user_id: &Uuid,
@@ -324,10 +368,13 @@ impl AppState {
             .await
             .map_err(StateError::from)
     }
+
+    /// Deletes user
     pub async fn delete_user(&self, user_id: &Uuid) -> Result<(), StateError> {
         self.db.delete_user(user_id).await.map_err(StateError::from)
     }
 
+    /// Get all user's profiles
     pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<FlatProfile>, StateError> {
         let profiles = self.db
             .get_profiles_for(user_id)
@@ -341,8 +388,10 @@ impl AppState {
         Ok(flat_profiles)
     }
 
+    /// Generates OTP
     pub async fn generate_otp(&self, user_id: &Uuid) -> Result<Otp, StateError> {
         let user = self.db.get_user(user_id).await?;
+        // creates TOTP with SHA1 and user's email
         let totp = TOTP::new(
             Algorithm::SHA1,
             6,
@@ -353,10 +402,12 @@ impl AppState {
             user.email.to_string(),
         )?;
         let secret = totp.get_secret_base32();
+        // save secret into database
         self.db.save_otp_secret(user_id, &secret).await?;
         Ok(Otp::new(secret, totp.get_url()))
     }
 
+    /// Validate OTP code
     pub async fn validate_otp(
         &self,
         user_id: &Uuid,
@@ -380,6 +431,7 @@ impl AppState {
         Ok(())
     }
 
+    /// Verify if OTP set-up was successful
     pub async fn verify_otp(
         &self,
         user_id: &Uuid,
@@ -394,6 +446,7 @@ impl AppState {
         Ok(security_codes)
     }
 
+    /// Generate recovery code for 2FA
     pub fn generate_security_codes(&self) -> Vec<String> {
         let mut security_codes = vec![];
         for _ in 0..10 {
@@ -403,6 +456,7 @@ impl AppState {
         security_codes
     }
 
+    /// Validate if security (recovery) code is valid
     pub async fn validate_security_code(
         &self,
         user_id: &Uuid,
@@ -421,15 +475,18 @@ impl AppState {
         Ok(())
     }
 
+    /// Verifies if OTP is enabled
     pub async fn enabled_otp(&self, user_id: &Uuid) -> Result<OtpEnabled, StateError> {
         let on = self.db.enabled_otp(user_id).await?;
         Ok(OtpEnabled { on })
     }
 
+    /// Disables OTP
     pub async fn disable_otp(&self, user_id: &Uuid) -> Result<(), StateError> {
         self.db.disable_otp(user_id).await.map_err(StateError::from)
     }
 
+    /// Gets profile
     pub async fn get_profile(
         &self,
         user_id: &Uuid,
@@ -441,6 +498,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Updates profile
     pub async fn update_profile(
         &self,
         user_id: &Uuid,
@@ -453,6 +511,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Deletes profile
     pub async fn delete_profile(&self, user_id: &Uuid, profile_id: Uuid) -> Result<(), StateError> {
         self.db
             .delete_profile(user_id, profile_id)
@@ -460,6 +519,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Deletes all user's profiles
     pub async fn delete_profiles(&self, user_id: &Uuid) -> Result<(), StateError> {
         self.db
             .delete_all_profiles_for(user_id)
@@ -467,6 +527,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Creates new profile
     pub async fn create_profile(
         &self,
         user_id: &Uuid,
@@ -478,6 +539,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Gets consent information
     pub async fn get_consent(
         &self,
         user_id: &Uuid,
@@ -488,8 +550,8 @@ impl AppState {
             .await
             .map_err(StateError::from)
     }
-    
 
+    /// Gets user's name to use in email notifications
     pub async fn get_user_name(&self, user: &User) -> Result<String, StateError> {
         if user.name.is_some() && user.name != Some("".to_string()) {
             return Ok(user.name.clone().unwrap());
@@ -501,11 +563,13 @@ impl AppState {
         Ok(user_email.split_terminator("@").next().unwrap_or("🥸").to_string())
     }
 
+    /// Update user's credentials
     pub async fn update_credentials(
         &self,
         user_id: &Uuid,
         credentials: RegistrationCredentials,
     ) -> Result<(), StateError> {
+        // has password
         let password = Crypto::hash_password(credentials.master_password_hash.as_bytes())?;
         let old_email = self.db
             .update_credentials(
@@ -515,7 +579,7 @@ impl AppState {
                 &credentials.protected_symmetric_key,
             )
             .await?;
-        // updated was email
+        // updated was email, send email notification on old email address
         if old_email != credentials.email && self.send_email {
             let user = self.db.get_user(user_id).await?;
             let user_name = self.get_user_name(&user).await?;
@@ -524,6 +588,7 @@ impl AppState {
         Ok(())
     }
 
+    /// Revoke consent
     pub async fn revoke_consent(&self, user_id: &Uuid, consent_id: Uuid) -> Result<(), StateError> {
         self.db
             .revoke_consent(user_id, consent_id)
@@ -531,6 +596,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Change consent's expiration
     pub async fn change_expiration(
         &self,
         user_id: Uuid,
@@ -543,6 +609,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Update shared claims
     pub async fn update_shared_claims(
         &self,
         user_id: &Uuid,
@@ -555,6 +622,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Get all user's consents
     pub async fn get_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentItem>, StateError> {
         self.db
             .get_consents_for(user_id)
@@ -562,10 +630,12 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Get scope IDs
     pub async fn get_claim_ids(&self) -> Result<ProfileScopeIds, StateError> {
         self.db.get_scope_ids().await.map_err(StateError::from)
     }
 
+    /// Delete all consents
     pub async fn delete_consents(&self, user_id: &Uuid) -> Result<(), StateError> {
         self.db
             .delete_consents_for(user_id)
@@ -573,6 +643,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Get user information consented by user with the access token
     pub async fn get_user_info(
         &self,
         access_token: String,
@@ -592,12 +663,14 @@ impl AppState {
         Ok(UserInfoResponse::new(user_id, &scopes))
     }
 
+    /// Save RP's data access
     pub async fn save_access(&self, consent_id: &Uuid) -> Result<(), StateError> {
         self.db
             .save_access(&consent_id)
             .await.map_err(StateError::from)
     }
 
+    /// Delete token
     pub async fn delete_token(&self, client_id: &Uuid, token: &String) -> Result<(), StateError> {
         self.db
             .delete_token(client_id, &token)
@@ -605,6 +678,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Introspect token
     pub async fn introspect_token(
         &self,
         client_id: &Uuid,
@@ -613,6 +687,7 @@ impl AppState {
         iss: String,
     ) -> Result<IntrospectResponse, StateError> {
         match self.db.introspect_token(client_id, token, token_type).await? {
+            // if token is not found, return `token inactive` information
             None => Ok(IntrospectResponse::inactive()),
             Some(token_info) => {
                 let sub = Crypto::hash_user_id(
@@ -638,6 +713,7 @@ impl AppState {
         }
     }
 
+    /// Validate token
     pub async fn validate_token(
         &self,
         client_id: &Uuid,
@@ -654,6 +730,7 @@ impl AppState {
         }
     }
 
+    /// Match registered scopes to accepted by the user and requested by RP
     pub async fn match_scopes(
         &self,
         consent_id: &Uuid,
@@ -671,6 +748,7 @@ impl AppState {
         Ok(allowed_scopes)
     }
 
+    /// Match requested scipe with registered
     pub async fn match_requested_with_registered(
         &self,
         client_id: &Uuid,
@@ -686,6 +764,7 @@ impl AppState {
         Ok(scopes)
     }
 
+    /// Return consent key used to encrypt data
     pub async fn get_consent_key(&self, consent_id: &Uuid) -> Result<String, StateError> {
         self.db
             .get_consent_key(consent_id)
@@ -693,15 +772,20 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Renew tokens
     pub async fn renew_tokens(
         &self,
         consent_id: Uuid,
         requested_scopes: &HashSet<ScopeType>,
         key: String,
     ) -> Result<TokenResponse, StateError> {
+        // delete old OAuth tokens
         self.db.delete_oauth_tokens(&consent_id).await?;
+        // create new
         let access_token = Crypto::generate_token(64);
         let refresh_token = Crypto::generate_token(64);
+        // get scope associated with the old token, check if some tokens were dropped for current tokens
+        // if more scope was requested, it will be filtered out here
         let scopes = self.match_scopes(&consent_id, requested_scopes).await?;
         let scope_types = scopes
             .iter()
@@ -725,10 +809,12 @@ impl AppState {
         ))
     }
 
+    /// Get shared claims
     pub async fn get_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<FlatSharedProfile, StateError> {
         self.db.get_shared_claims(user_id, consent_id).await.map_err(StateError::from)
     }
 
+    /// Gets all available user's categories
     pub async fn get_categories_for(&self, user_id: &Uuid) -> Result<Vec<String>, StateError> {
         let mut result: Vec<_> = ProfileCategory::predefined()
             .into_iter()
@@ -743,6 +829,7 @@ impl AppState {
         Ok(result)
     }
 
+    /// Updates login history settings
     pub async fn set_login(
         &self,
         user_id: &Uuid,
@@ -754,6 +841,7 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Gets login history settings
     pub async fn get_login_history(&self, user_id: &Uuid) -> Result<LoginHistory, StateError> {
         self.db
             .get_login_history(user_id)
@@ -761,17 +849,21 @@ impl AppState {
             .map_err(StateError::from)
     }
 
+    /// Checks if user exists in the database
     pub async fn use_exists(&self, user_id: &Uuid) -> Result<bool, StateError> {
         self.db.verify_user(user_id).await.map_err(StateError::from)
     }
-    
+
+    /// Checks if RP exists in the database
     pub async fn client_exists(&self, client_id: &Uuid) -> Result<(), StateError> {
         let _ = self.db.get_client(client_id).await?;
         Ok(())
     }
 
+    /// Pre-login RP, send code to email
     pub async fn check_client_email(&self, client_email: ClientEmail) -> Result<(), StateError> {
         let name = self.db.check_client_email(&client_email.email).await?;
+        // for demonstration purposes, example RP Snoop Corp has a determinitisc code
         let code = match &*name {
             "Snoop Corp" => env::var("SNOOP_CODE")?,
             _ => Crypto::generate_login_code()
@@ -784,6 +876,7 @@ impl AppState {
         Ok(())
     }
 
+    /// Login RP with code from email
     pub async fn login_client(&self, client: ClientLogin) -> Result<Uuid, StateError> {
         let saved_code = self.db.get_login_code(&client.email).await?;
         Crypto::verify_password(&saved_code, client.code.as_bytes())?;
@@ -792,6 +885,7 @@ impl AppState {
 
     }
 
+    /// Gets information about client
     pub async fn about_client(&self, client_id: &Uuid) -> Result<AboutClient, StateError> {
          let client = self.db.get_client(client_id).await.map_err(StateError::from)?;
         Ok(AboutClient {
@@ -801,42 +895,54 @@ impl AppState {
         })
     }
 
+    /// Gets RP's credentials information
     pub async fn get_client_auth_info(&self, client_id: &Uuid) -> Result<ClientCredentials, StateError> {
         let credentials = self.db.get_client_credentials(client_id).await?;
         Ok(ClientCredentials::from(credentials))
     }
 
+    /// Gets RP's email
     pub async fn get_client_email(&self, client_id: &Uuid) -> Result<String, StateError> {
         let credentials = self.db.get_client_credentials(client_id).await?;
         Ok(credentials.contact_email.clone())
     }
 
+    /// Gets registered scope associated with RP
     pub async fn registered_scopes(&self, client_id: &Uuid) -> Result<Vec<RegisteredScope>, StateError> {
         self.db.get_registered_scopes(client_id).await.map_err(StateError::from)
     }
 
+    /// Gets registered URLs associated with RP
     pub async fn registered_urls(&self, client_id: &Uuid) -> Result<Vec<String>, StateError> {
         self.db.registered_urls(client_id).await.map_err(StateError::from)
     }
 
+    /// Deletes RP
     pub async fn delete_client(&self, client_id: &Uuid) -> Result<(), StateError> {
         self.db.delete_client(client_id).await.map_err(StateError::from)
     }
 
+    /// Registeres new scope
     pub async fn register_scopes(&self, client_id: &Uuid, scopes: Vec<RequestedScope>) -> Result<VerificationStatus, StateError> {
         let registered = self.db.get_registered_scopes(client_id).await?;
+        // new scopes to add
         let new = find_new_scope(&scopes, &registered);
+        // find scope to delete
         let delete = find_new_scope(&registered, &scopes);
+        // find modified scopes
         let modified = find_modified_scope(&scopes, &registered);
         let current_status = self.db.get_client_credentials(client_id).await?;
+        // if nothing changes, return the current verification status
         if new.is_empty() && delete.is_empty() && modified.is_empty() {
             return Ok(VerificationStatus::from(&current_status.verification_status.name));
         }
+        // delete scopes
         self.db.delete_client_scopes(client_id,
                                      delete.iter()
                                          .map(|s| s.scope_type_id.clone())
                                          .collect()).await?;
 
+        // if new scopes were requested or some were modified, change verification state to InReview
         if !new.is_empty() || !modified.is_empty() {
             self.db.update_client_scopes(client_id, new, modified).await?;
             return Ok(VerificationStatus::InReview)
@@ -844,12 +950,14 @@ impl AppState {
         Ok(VerificationStatus::from(&current_status.verification_status.name))
     }
 
+    /// Update RP's authentication method or public key
     pub async fn update_client_auth(&self, client_id: &Uuid, settings: AuthSettings) -> Result<(), StateError> {
         self.update_redirects(client_id, settings.redirects).await?;
         self.db.update_client_auth(client_id, settings.key, settings.auth_method).await?;
         Ok(())
     }
 
+    /// Updates RP's redirect URLs
     pub async fn update_redirects(&self, client_id: &Uuid, redirects: Vec<Url>) -> Result<(), StateError> {
         let saved_redirects = self.db.get_client_redirects(client_id).await?;
         let redirects: Vec<_> = redirects.into_iter().map(|v| v.to_string()).collect();
@@ -858,6 +966,7 @@ impl AppState {
         self.db.update_redirects(client_id, new_redirects, delete_redirects).await.map_err(StateError::from)
     }
 
+    /// Update RP's contact email. Send notification email about the change
     pub async fn update_contact_email(&self, client_id: &Uuid, email: UpdateEmail) -> Result<(), StateError> {
         let old_email = self.db.update_contact_email(client_id, &email.email).await?;
         let client = self.db.get_client(client_id).await?;
@@ -867,6 +976,7 @@ impl AppState {
         Ok(())
     }
 
+    /// Pre-register RP and send token to contact email
     pub async fn preregister_client(&self, client: NewClient) -> Result<(), StateError> {
         match self.db.get_client_id(&client.contact_email).await {
             Ok(_) => Err(StateError::AlreadyExists),
@@ -885,6 +995,7 @@ impl AppState {
         }
     }
 
+    /// Register RP
     pub async fn register_client(&self, client: ClientLogin) -> Result<Uuid, StateError> {
         let saved_code = self.db.get_login_code(&client.email).await?;
         Crypto::verify_password(&saved_code, client.code.as_bytes())?;
@@ -892,6 +1003,7 @@ impl AppState {
         Ok(id)
     }
 
+    /// Save RP's documents
     pub async fn save_files(&self, client_id: &Uuid, file: UploadForm) -> Result<(), StateError> {
         let directory = self.get_directory(client_id)?.join(file.name.0);
         fs::create_dir_all(directory.clone())?;
@@ -900,11 +1012,13 @@ impl AppState {
         Ok(())
     }
 
+    /// Get RP's directory for uploads
     pub fn get_directory(&self, client_id: &Uuid) -> Result<PathBuf, StateError> {
         let current_dir = current_dir()?;
         Ok(current_dir.join("uploads").join(format!("{client_id}")))
     }
-    
+
+    /// Gets all user's profile in proper format
     async fn get_gdpr_profiles(&self, user_id: &Uuid) -> Result<Vec<GdprProfile>, StateError> {
         let profiles = self.db.get_profiles_for(user_id).await?;
         let mut gdpr_profiles = vec![];
@@ -914,18 +1028,23 @@ impl AppState {
         }
         Ok(gdpr_profiles)
     }
+
+    /// Constructs information about the user's data
     pub async fn get_requested_data(&self, user_id: &Uuid, data_type: DataType) -> Result<RequestedData, StateError> {
         let data = match data_type {
+            // user requested all data
             DataType::All => {
                 let profiles = self.get_gdpr_profiles(user_id).await?;
                 let consents = self.db.get_full_consents_for(user_id).await?;
                 let gdpr_consents = consents.into_iter().map(|c| c.into()).collect();
                 RequestedData::All(AllData { profiles, consents: gdpr_consents })
             }
+            // only profiles
             DataType::Profiles => {
                 let profiles = self.get_gdpr_profiles(user_id).await?;
                 RequestedData::Profiles(profiles)
             }
+            // only consents
             DataType::Consents => {
                 let consents = self.db.get_full_consents_for(user_id).await?;
                 let gdpr_consents = consents.into_iter().map(|c| c.into()).collect();

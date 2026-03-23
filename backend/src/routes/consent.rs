@@ -7,6 +7,9 @@ use actix_web::web::{Data, Json, Path};
 use actix_web::{delete, get, patch, post, Responder};
 use uuid::Uuid;
 
+/**
+Create new consent
+*/
 #[post("/")]
 pub async fn create_consent(
     payload: Json<Consent>,
@@ -21,7 +24,9 @@ pub async fn create_consent(
     Ok(Json("success"))
 }
 
-
+/**
+Get consent
+*/
 #[get("/{consent_id}")]
 pub async fn get_consent(
     consent_id: Path<Uuid>,
@@ -36,6 +41,9 @@ pub async fn get_consent(
     Ok(Json(consent))
 }
 
+/**
+Get all consents
+*/
 #[get("/")]
 pub async fn get_consents_for(
     state: Data<AppState>,
@@ -49,6 +57,9 @@ pub async fn get_consents_for(
     Ok(Json(consent))
 }
 
+/**
+Delete consent
+*/
 #[delete("/{consent_id}")]
 pub async fn revoke_consent(
     consent_id: Path<Uuid>,
@@ -63,6 +74,9 @@ pub async fn revoke_consent(
     Ok(())
 }
 
+/**
+Change consent's expiration date
+*/
 #[patch("/expiration/{consent_id}")]
 pub async fn change_expiration(
     consent_id: Path<Uuid>,
@@ -78,7 +92,9 @@ pub async fn change_expiration(
     Ok(Json("success"))
 }
 
-
+/**
+Delete all consents
+*/
 #[delete("/")]
 pub async fn delete_all_consents_for(
     state: Data<AppState>,

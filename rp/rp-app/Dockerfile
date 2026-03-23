@@ -13,6 +13,7 @@ COPY . .
 
 ENV PORT=5173
 ENV HOSTNAME="0.0.0.0"
+ENV VITE_BACKEND_URL=http://127.0.0.1:8080
 
 RUN npm run build
 

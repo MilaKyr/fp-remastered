@@ -1,7 +1,7 @@
 'use client';
 
 import React from "react";
-import { Stack, Title, Group, Button, Divider, Select, Textarea, useComputedColorScheme, Text, Fieldset, SelectProps, Stepper, Checkbox, Center } from "@mantine/core";
+import { Stack, Title, Group, Button, Textarea, useComputedColorScheme, Text, Stepper, Checkbox, Center } from "@mantine/core";
 import { isNotEmpty, useForm } from "@mantine/form";
 import { randomId, useDisclosure, useViewportSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -14,38 +14,60 @@ import { nprogress } from "@mantine/nprogress";
 import { useRouter } from "next/navigation";
 import { UnauthorisedError } from "@/app/components/errorTypes";
 import { ClientCredentials } from "../../types";
-import { ClientContext } from "@/app/contexts";
-import { IconCheck, IconShield, IconShieldCheckFilled, IconShieldHalfFilled, IconShieldLock, IconShieldOff } from "@tabler/icons-react";
 import { File as FileComponent } from "@/app/components/client/dashboard/Files";
 import { AuthMethodSelection } from "@/app/components/client/dashboard/AuthMethodSelection";
 import { WretchResponse } from "wretch";
 import { getScopeIds } from "@/app/(auth)/utils";
 
-
-
+/**
+ * RP dashboard
+ */
 export default function BusinessDashboard() {
+    // authentication information
     const [authInfo, setAuthInfo] = React.useState<ClientCredentials | undefined>();
+    // router to redirect
     const router = useRouter();
+    // screen width for proper sizing
     const { width } = useViewportSize();
+    // indicator if the resources has been loaded
     const [isLoading, setLoading] = React.useState(true);
+    // file placeholder for domain ownership documentation
     const [domainFile, setDomainFile] = React.useState<File | null>(null);
+    // selected scopes
     const [selectedScopes, setSelectedScopes] = React.useState<{
         scope_type: string;
         purpose: string;
         optional: boolean;
         key: number;
     }[]>([]);
+    // error placeholder for domain ownership file
     const [domainFileError, { toggle: domainToggle }] = useDisclosure(false);
+    //  error placeholder for feature description file
     const [featuresFileError, { toggle: featureToggle }] = useDisclosure(false);
+    // placeholder for feature description file
     const [featuresFile, setFeaturesFile] = React.useState<File | null>(null);
+    // submit button loading state
     const [loadingButton, setLoadingButton] = React.useState(false);
+    // current color scheme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    // gray color based on color scheme
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
+    // currently active step
     const [active, setActive] = React.useState(0);
+
+    // Returns the next step if conditions are met
     const nextStep = async () => {
-        if (active === 2) {
+        if (active == 1) {
+            const errors = settingsForm.validateField("public_key");
+            if (errors.hasError) {
+                return;
+            }
+        // if currently on step 2
+        } else if (active === 2) {
+            // validate URLs
             const errors = settingsForm.validateField("redirect_urls");
             if (errors.hasError) {
+                // if errors are present, select the URLs without HTTPS schema and set error message
                 const urls = settingsForm.getValues().redirect_urls;
                 for (var i = 0; i < urls.length; i++) {
                     if (!urls[i].address.startsWith("https://")) {
@@ -76,13 +98,17 @@ export default function BusinessDashboard() {
         }
         setActive((current) => (current < 5 ? current + 1 : current))
     };
+
+    // UPdates current step
     const prevStep = () => setActive((current) => (current > 0 ? current - 1 : current));
 
     async function init() {
         const authInfo = await getAuthorisation();
         setAuthInfo(authInfo);
         const redirects = await getMyRedirectUrls();
-
+        if (redirects.length == 0) {
+            redirects.push("");
+        }
         try {
             let domainRes = await getDomainFile();
             setDomainFile(await getFile(domainRes, "domain.pdf") || null)
@@ -201,6 +227,7 @@ export default function BusinessDashboard() {
             confirmCheck: false
         },
         validate: {
+            public_key: isNotEmpty("Cannot be empty!"),
             confirmCheck: (value) => value ? null : "Must be checked!",
             redirect_urls: {
                 address: (value) => !value.startsWith("https://") ? 'It should start with HTTPS://' : null

@@ -32,6 +32,13 @@ impl MigrationTrait for Migration {
         .insert(db)
         .await?;
 
+        verification_status::ActiveModel {
+            name: Set(VerificationStatus::VerificationNeeded),
+            ..Default::default()
+        }
+            .insert(db)
+            .await?;
+
         Ok(())
     }
 

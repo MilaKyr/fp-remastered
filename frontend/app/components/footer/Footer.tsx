@@ -2,7 +2,11 @@ import { Stack, Text, Group } from "@mantine/core";
 import { IconCopyright } from "@tabler/icons-react";
 import { NooneLogoMini } from "../Logo";
 
+/**
+ * Footer element
+ */
 export const Footer = () => {
+    // get the current year
     const year = new Date().getFullYear();
     return (
         <footer>

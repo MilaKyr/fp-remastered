@@ -2,14 +2,20 @@ import { Group, Select, SelectProps, Text, useComputedColorScheme } from "@manti
 import { UseFormReturnType } from "@mantine/form";
 import { IconCheck, IconShield, IconShieldCheckFilled, IconShieldHalfFilled, IconShieldOff } from "@tabler/icons-react";
 
+/**
+ * Shows the selection field with authentication method options
+ * @param form : authorisation form 
+ * @returns 
+ */
 export const AuthMethodSelection = (props: {
     form: UseFormReturnType<any>,
 }) => {
-
+    // current color scheme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    // propoer gary color depending on the color scheme
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
-
+    // Icons specification for options
     const iconProps = {
         stroke: 1.5,
         color: 'currentColor',
@@ -18,6 +24,7 @@ export const AuthMethodSelection = (props: {
     };
 
 
+    // Selection options variants
     const icons: Record<string, React.ReactNode> = {
         "Secret Basic": <IconShieldOff {...iconProps} />,
         "Secret POST": <IconShield {...iconProps} />,
@@ -25,6 +32,7 @@ export const AuthMethodSelection = (props: {
         "Private JWT": <IconShieldCheckFilled {...iconProps} />,
     };
 
+    // redneras all options and their icons
     const renderSelectOption: SelectProps['renderOption'] = ({ option, checked }) => (
         <Group flex="1" gap="xs">
             {icons[option.value]}

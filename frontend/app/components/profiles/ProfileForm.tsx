@@ -24,24 +24,40 @@ import { UploadAvatar } from "../DropZoneAvatar";
 import { randomUser } from "./random";
 import { faker } from "@faker-js/faker";
 
+// Titles 
 const titles = ['Mrs.', 'Mr.', 'Ms.', 'Dr.', 'Madam', "Miss", 'Prof.'];
 
+
+/**
+ * Form for profile
+ * @param id profile ID, optional. If not present, the new profile is created
+ * @param required set of claims that are required. Used on the consent page
+ * @param onSelect function that is called when profile is selected
+ * @param submitLabel label for submit button
+ * @returns 
+ */
 export function ProfileForm(props: {
   id?: string,
   required?: Set<string>,
   onSelect?: (id: string) => void,
   submitLabel: string
 }) {
-  const id = Math.floor(Math.random() * (11 - 1) + 1);
+  // router for redirection
   const router = useRouter();
+  // user's categories
   const { data: categories, error, isLoading: loadingCategories } = useSWR("/api/config/profile_categories", fetcher);
+  // list of countries
   const [countries, setCountries] = React.useState<string[]>();
+  // indicator if data is fetching
   const [isLoading, setLoading] = React.useState(true);
+  // date of birth in the profile
   const [dateofBirth, setDateofBirth] = React.useState<string | null>(null);
+  // submit button loading state
   const [loadingBtn, setLoadingBtn] = React.useState(false);
 
   React.useEffect(() => {
     async function init() {
+      // get countries names
       const independent = await getCountries({
         independent: true,
         fields: ["name", "flag", "idd"]
@@ -53,6 +69,12 @@ export function ProfileForm(props: {
       setCountries(countries_);
     }
 
+    // f
+    /**
+     * Fetched the profile is profile ID is provided
+     * and initialise the form
+     * @param id profile ID
+     */
     async function setProfile(id: string) {
       let profile = await getProfile(id);
       let decrypted = await decryptProfile(profile);
@@ -93,6 +115,7 @@ export function ProfileForm(props: {
     }
   }, [])
 
+  // profile form
   const form = useForm({
     mode: "uncontrolled",
     onSubmitPreventDefault: 'always',
@@ -117,6 +140,7 @@ export function ProfileForm(props: {
     },
     clearInputErrorOnChange: true,
     validateInputOnChange: true,
+    // profile validation rules
     validate: {
       category: isNotEmpty("Cannot be empty"),
       email: matches(/^$|^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, "Invalid email"),
@@ -139,12 +163,15 @@ export function ProfileForm(props: {
   });
 
 
+  // submit the profile to the backend
   const submit = async (values: FormValues) => {
     setLoadingBtn(true);
     try {
+      // clean the phone if only the prefix is provided
       if (values.phone.startsWith("+") && values.phone.length <= 4) {
         values.phone = '';
       }
+      // if profile was edited, ecrypt it and update
       if (props.id) {
         const profile = await encryptProfile(values);
         if (profile) {
@@ -155,7 +182,7 @@ export function ProfileForm(props: {
             }
           }
         }
-
+        // otherwise, encrypt and create a new one
       } else {
         const newProfile = await encryptProfile(values);
         if (newProfile) {
@@ -171,6 +198,7 @@ export function ProfileForm(props: {
 
   }
 
+  // updates date of birth on user's selection
   const updateDate = (value: string | null) => {
     setDateofBirth(value);
     if (value !== null) {
@@ -179,19 +207,24 @@ export function ProfileForm(props: {
 
   }
 
+  // Prefills with random data
   const setRandomValues = async () => {
     setLoading(true);
+    // select all possible fields
     const fields = ["login", "title", "name",
       "surname", "gender", "picture", "phone",
       "dob", "location", "occupation", "company"];
     const user = await randomUser(fields);
     if (user) {
+      // add occupation is needed
       if (fields.includes("occupation")) {
         user.occupation = faker.person.jobTitle();
       }
+      // ass company if needed
       if (fields.includes("company")) {
         user.company = faker.company.name();
       }
+      // fill the form
       form.setValues({
         "category": "Random",
         categoryOther: '',
@@ -218,7 +251,7 @@ export function ProfileForm(props: {
   }
 
 
-
+  // show loading overlay during data fetching 
   if (isLoading || loadingCategories) return <LoadingOverlay />
 
   return (
@@ -228,9 +261,10 @@ export function ProfileForm(props: {
       </Group>
       <form onSubmit={form.onSubmit(submit)}>
         <Group justify="flex-end" mt={10} hiddenFrom="sm">
-            <Button loading={loadingBtn} variant="filled" type={"submit"}>{props.submitLabel}</Button>
-          </Group>
+          <Button loading={loadingBtn} variant="filled" type={"submit"}>{props.submitLabel}</Button>
+        </Group>
         <Stack gap={10}>
+          {/* Category */}
           <Select
             required
             label="Profile category"
@@ -251,9 +285,8 @@ export function ProfileForm(props: {
               placeholder="My custom category"
             />) : null}
 
-
+          {/* Username and email */}
           <Group grow justify="space-between">
-
             <Stack >
               <Group grow>
                 <TextInput
@@ -275,13 +308,10 @@ export function ProfileForm(props: {
                 {...form.getInputProps('email')}
                 label="Email" />
             </Stack>
-
-
-
           </Group>
 
-         
 
+          {/* Title and gender */}
           <Group grow align="stretch" justify="space-between">
             <Select
               required={props.required && props.required.has("title")}
@@ -298,9 +328,9 @@ export function ProfileForm(props: {
               key={form.key('gender')}
               {...form.getInputProps('gender')}
               label="Gender" />
-
           </Group>
 
+          {/* Name and surname */}
           <Group grow align="stretch" justify="space-between">
             <TextInput
               required={props.required && props.required.has("name")}
@@ -317,7 +347,7 @@ export function ProfileForm(props: {
 
 
 
-
+          {/* Occupation and company if professional category is selected  */}
           {form.values.category === "Professional" && (
             <TextInput
               required={props.required && props.required.has("occupation")}
@@ -334,8 +364,8 @@ export function ProfileForm(props: {
               label="Company" />
           )}
 
+          {/* Date of birth */}
           <DatePickerInput
-
             required={props.required && props.required.has("date_of_birth")}
             w={"41%"}
             valueFormat="DD MMM, YYYY"
@@ -354,9 +384,8 @@ export function ProfileForm(props: {
 
 
 
-             <Stack pt={3} gap={1}>
+          <Stack pt={3} gap={1}>
             <Text size="sm">Phone number</Text>
-
             <PhoneInput
               inputProps={{ "aria-label": "phone" }}
               required={props.required && props.required.has("phone")}
@@ -364,8 +393,6 @@ export function ProfileForm(props: {
               key={form.key('phone')}
               {...form.getInputProps('phone')}
               placeholder="Enter phone number" />
-
-
           </Stack>
 
 
@@ -405,15 +432,13 @@ export function ProfileForm(props: {
                 {...form.getInputProps('addressNumber')}
                 label="Number" />
             </Group>
-
           </Stack>
 
           <Group justify="flex-end" mt={10} visibleFrom="sm">
             <Button loading={loadingBtn} variant="filled" type={"submit"}>{props.submitLabel}</Button>
           </Group>
-
+          
         </Stack>
-
       </form>
     </Stack>
 

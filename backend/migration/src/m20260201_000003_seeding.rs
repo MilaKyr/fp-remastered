@@ -9,7 +9,7 @@ use uuid::Uuid;
 use image_base64::to_base64;
 use time::{Date, PrimitiveDateTime, Time};
 use time::macros::format_description;
-use crate::read::{backend_hash_password, documents_directory, read_file};
+use crate::read::{backend_hash_password, read_file};
 use crate::sea_orm::ActiveValue;
 
 
@@ -25,11 +25,11 @@ impl MigrationTrait for Migration {
         let date_format = format_description!("[year]-[month]-[day]");
         let time_format = format_description!("[hour]:[minute]:[second]");
         let datetime_format = format_description!("[year]-[month]-[day] [hour]:[minute]:[second]");
+
         // insert RPs
         let current_dir = current_dir().expect("Failed to read current dir");
         let mut rp_ids = HashMap::new();
         let mut rps = vec![];
-        let mut rp_docs = vec![];
         let mut rp_redirects = vec![];
         let mut rp_claims = vec![];
         let accepted = entity::verification_status::Entity::find()
@@ -63,18 +63,6 @@ impl MigrationTrait for Migration {
                 created_at: Set(PrimitiveDateTime::new(Date::parse("2025-01-02", &date_format).unwrap(), Time::parse("12:00:00", &time_format).unwrap())),
                 ..Default::default()
             };
-            let path = documents_directory(id.clone()).expect("Failed to create directory for rp documents");
-            for doc in rp.documents.iter() {
-                rp_docs.push(entity::rp_documents::ActiveModel {
-                    id: ActiveValue::NotSet,
-                    rp_id: Set(id.clone()),
-                    file_name: Set(doc.to_string()),
-                    file_location: Set(path.display().to_string()),
-                    created_at:  Set(PrimitiveDateTime::new(Date::parse("2025-01-02", &date_format).unwrap(), Time::parse("13:00:00", &time_format).unwrap())),
-                    modified_at: Default::default(),
-                });
-            }
-
             for uri in rp.redirect_uri.iter() {
                 rp_redirects.push(entity::redirect_uri::ActiveModel {
                     id: ActiveValue::NotSet,
@@ -85,7 +73,7 @@ impl MigrationTrait for Migration {
                 });
             }
 
-
+            // insert RP claims
             for claim in rp.claims.iter() {
                 let scope = entity::scope::Entity::find()
                     .filter(entity::scope::Column::Name.eq(claim.name.clone()))
@@ -104,7 +92,6 @@ impl MigrationTrait for Migration {
             rps.push(active);
         }
         entity::relying_party::Entity::insert_many(rps).exec(db).await?;
-        entity::rp_documents::Entity::insert_many(rp_docs).exec(db).await?;
         entity::redirect_uri::Entity::insert_many(rp_redirects).exec(db).await?;
         entity::rp_claims::Entity::insert_many(rp_claims).exec(db).await?;
 
@@ -146,6 +133,7 @@ impl MigrationTrait for Migration {
                 modified_at: Set(PrimitiveDateTime::new(Date::parse("2025-01-02", &date_format).unwrap(), Time::parse("12:00:00", &time_format).unwrap())),
                 ..Default::default()
             });
+            // insert user's profiles
             for profile in user.profiles.iter() {
                 let category_model_id = match entity::category::Entity::find()
                     .filter(entity::category::Column::Name.eq(profile.category.clone()))
@@ -185,7 +173,7 @@ impl MigrationTrait for Migration {
                         }
                     )
                 }
-
+                // insert consents
                 for consent in profile.shared_company.iter() {
                     let created_date = Date::parse(&consent.expires, date_format).unwrap();
                     let consent_id = Uuid::new_v4();
@@ -249,10 +237,8 @@ impl MigrationTrait for Migration {
         let db = manager.get_connection();
 
         entity::relying_party::Entity::delete_many().exec(db).await?;
-        entity::rp_documents::Entity::delete_many().exec(db).await?;
         entity::redirect_uri::Entity::delete_many().exec(db).await?;
         entity::rp_claims::Entity::delete_many().exec(db).await?;
-
 
         auth::Entity::delete_many().exec(db).await?;
         users::Entity::delete_many().exec(db).await?;

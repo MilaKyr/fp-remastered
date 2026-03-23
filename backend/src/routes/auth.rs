@@ -5,6 +5,9 @@ use actix_identity::Identity;
 use actix_web::web::{Data, Json};
 use actix_web::{get, post, HttpMessage, HttpRequest, HttpResponse, Responder};
 
+/**
+Login user
+*/
 #[post("/login")]
 pub async fn login(
     payload: Json<LoginCredentials>,
@@ -25,6 +28,9 @@ pub async fn login(
 }
 
 
+/**
+Register user
+*/
 #[post("/register")]
 pub async fn register(
     payload: Json<RegistrationCredentials>,
@@ -34,6 +40,9 @@ pub async fn register(
     Ok(HttpResponse::Ok().finish())
 }
 
+/**
+Logout user
+*/
 #[get("/logout")]
 pub async fn logout(user: Option<Identity>) -> impl Responder {
     if let Some(user) = user {

@@ -1,8 +1,10 @@
 'use client'
 
-import { useComputedColorScheme } from '@mantine/core'
 import { NotFound } from '@/app/components/NotFound';
 
+/**
+ * Default not found page
+ */
 export default function NotFoundPage() {
   return (
     <main>

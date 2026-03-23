@@ -3,12 +3,20 @@
 import React from "react"
 import { Stack, Overlay, Tabs, } from "@mantine/core"
 import { VerificationStatus } from "@/app/business/types"
-import { IntrospectTabs } from "../IntrospectTabs"
-import { RevokeTabs } from "../RevokeTabs"
-import { RefreshTabs } from "../RefreshTabs"
+import { IntrospectTabs } from "../tabs/IntrospectTabs"
+import { RevokeTabs } from "../tabs/RevokeTabs"
+import { RefreshTabs } from "../tabs/RefreshTabs"
 
 
-
+/**
+ * Shows the code snippets and form to check endpoint on the Home page
+ * @param authMethod: authentication method
+ * @param onCheck: function to call when the form is submitted
+ * @param secret: client's secret
+ * @param verificationStatus: varification status
+ * @param children elements to render
+ * @returns 
+ */
 export function DevTools(props: {
     authMethod: string,
     onCheck: (response: string) => void,
@@ -17,16 +25,17 @@ export function DevTools(props: {
     children: React.ReactElement
 }) {
 
+    // sets root element for tabs
     const [rootRef, setRootRef] = React.useState<HTMLDivElement | null>(null);
+    // sets color references for each tab
     const [controlsRefs, setControlsRefs] = React.useState<Record<string, HTMLButtonElement | null>>({});
+    // set current tab name
     const [value, setValue] = React.useState<string | null>('introspect');
-
+    // sets color reference and return node
     const setControlRef = (index: string) => (node: HTMLButtonElement) => {
         controlsRefs[index] = node;
         setControlsRefs(controlsRefs);
     };
-
-
 
     return (
         <Stack>
@@ -53,7 +62,7 @@ export function DevTools(props: {
                             Introspect
                         </Tabs.Tab>
                         <Tabs.Tab
-                             color="blue"
+                            color="blue"
                             value="refresh" ref={setControlRef('refresh')}>
                             Refresh
                         </Tabs.Tab>
@@ -70,7 +79,7 @@ export function DevTools(props: {
                             authMethod={props.authMethod}
                             onCheck={props.onCheck} />
                     </Tabs.Panel>
-                     <Tabs.Panel value="refresh">
+                    <Tabs.Panel value="refresh">
                         <RefreshTabs
                             secret={props.secret}
                             authMethod={props.authMethod}
@@ -81,11 +90,7 @@ export function DevTools(props: {
                     </Tabs.Panel>
 
                 </Tabs>
-
-
-
             </Stack>
-
         </Stack>
     )
 }

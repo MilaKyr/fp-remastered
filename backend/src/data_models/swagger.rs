@@ -4,14 +4,15 @@ use uuid::Uuid;
 use crate::data_models::PKCE;
 use crate::data_models::requsts::{DisplayType, PromptType, ResponseMode, ResponseType};
 
-
+/**
+Structure to properly format body parameters in Swagger-UI
+*/
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
 pub struct AuthoriseForm {
     #[schema(example = "code", xml(name = "Response type. Only `code` available"))]
     pub response_type: ResponseType,
     pub client_id: Uuid,
     pub redirect_uri: String,
-    #[schema(example = "Remember to buy groceries")]
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

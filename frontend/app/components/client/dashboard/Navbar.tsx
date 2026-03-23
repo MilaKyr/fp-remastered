@@ -14,27 +14,39 @@ import { IconType } from "react-icons/lib";
 import { base64Image } from '../../utils';
 import { Client } from '@/app/business/types';
 
+// Client information
 interface Props {
   client?: Client | undefined,
   onLogout?: () => void
 }
 
 
-
+/**
+ * Navbar button
+ * @param buttonName name to display on the button
+ * @param selected name of selected button
+ * @param Icon button's icon
+ * @param setSelected function to call when user click on the button
+ * @param link redirection link
+ * @returns 
+ */
 const NavbarButton = (props: {
   buttonName: string,
   selected: string,
   Icon: IconType,
-  hovered: boolean,
   setSelected: (name: string) => void,
   link: string,
 },) => {
+  // use router for redirection
   const router = useRouter();
+  // check if currently mouse is over the element
   const { hovered, ref } = useHover();
+  // navbar button icon
   const Icon = props.Icon;
+  // backendground based on the selected button
   const bckgColor = props.selected === props.buttonName.toLocaleLowerCase() ? '#07040156' : hovered ? '#07040128' : 'transparent';
 
-
+  // redirect user on button click
   const onClick = () => {
     props.setSelected(props.buttonName.toLocaleLowerCase());
     router.push(props.link);
@@ -50,7 +62,7 @@ const NavbarButton = (props: {
         style={{ borderRadius: 5, backgroundColor: bckgColor }}>
         <Group justify="space-between" gap={0} pl={12}>
           <Box style={{ display: 'flex', alignItems: 'center' }}>
-            <Icon size={18} aria-label={`${props.buttonName}`}/>
+            <Icon size={18} aria-label={`${props.buttonName}`} />
             <Box ml="md">{props.buttonName}</Box>
           </Box>
         </Group>
@@ -59,15 +71,21 @@ const NavbarButton = (props: {
   )
 }
 
+/**
+ * Navbar element in RP's dashbaord
+ * @param props object contaning client and logout function
+ * @returns 
+ */
 const Navbar = (props: Props) => {
+  // current path name
   const pathname = usePathname();
+  // currently selected button
   const [selected, setSelected] = React.useState(pathname.split("/").at(-1) || 'home');
 
 
   return (
     <AppShell.Navbar>
       <AppShell.Section>
-
         <Group justify='space-between' px={15} py={5}>
           <Group>
             <Avatar
@@ -94,7 +112,6 @@ const Navbar = (props: Props) => {
           selected={selected}
           setSelected={setSelected}
           link='/business/dashboard'
-          hovered
           buttonName='Home'
           Icon={IconCircleKey}
         />
@@ -102,14 +119,12 @@ const Navbar = (props: Props) => {
         <NavbarButton
           selected={selected}
           setSelected={setSelected}
-          hovered
           link='/business/dashboard/authorisation'
           buttonName='Authorisation'
           Icon={IconShieldLock}
         />
 
         <NavbarButton
-          hovered
           selected={selected}
           setSelected={setSelected}
           link='/business/dashboard/api'
@@ -118,20 +133,13 @@ const Navbar = (props: Props) => {
         />
 
         <NavbarButton
-          hovered
           selected={selected}
           setSelected={setSelected}
           link='/business/dashboard/settings'
           buttonName='Settings'
           Icon={IconSettings}
         />
-
-        
-
       </AppShell.Section>
-
-
-
     </AppShell.Navbar>
   )
 }

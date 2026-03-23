@@ -8,10 +8,7 @@ use time::macros::{date, time};
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use entity::{otp_security_codes, user_setting, users};
-use entity::sea_orm_active_enums::ThemeType;
 use crate::common::common::{get_cookie_store, get_login_rows, login};
-
-
 
 
 #[actix_web::test]
@@ -41,7 +38,6 @@ async fn test_otp_enabled() {
             user_setting::Model {
                 id: 1,
                 user_id: user_uuid.clone(),
-                theme: ThemeType::Dark,
                 otp_enabled: false,
                 otp_verified: false,
                 otp_secret: None,
@@ -99,7 +95,6 @@ async fn test_otp_generate() {
             user_setting::Model {
                 id: 1,
                 user_id: user_uuid.clone(),
-                theme: ThemeType::Dark,
                 otp_enabled: false,
                 otp_verified: false,
                 otp_secret: None,
@@ -111,7 +106,6 @@ async fn test_otp_generate() {
             user_setting::Model {
                 id: 1,
                 user_id: user_uuid.clone(),
-                theme: ThemeType::Dark,
                 otp_enabled: false,
                 otp_verified: false,
                 otp_secret: None,
@@ -204,7 +198,6 @@ async fn test_disable_otp() {
             user_setting::Model {
                 id: 1,
                 user_id: user_uuid.clone(),
-                theme: ThemeType::Dark,
                 otp_enabled: false,
                 otp_verified: false,
                 otp_secret: None,
@@ -216,7 +209,6 @@ async fn test_disable_otp() {
             user_setting::Model {
                 id: 1,
                 user_id: user_uuid.clone(),
-                theme: ThemeType::Dark,
                 otp_enabled: false,
                 otp_verified: false,
                 otp_secret: None,

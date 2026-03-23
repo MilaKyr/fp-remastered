@@ -2,13 +2,10 @@
 import React, { useCallback } from "react";
 import {
   Button,
-  Group,
   Paper,
   PasswordInput,
-  Text,
   TextInput,
   Title,
-  Avatar,
   Stack,
 } from '@mantine/core';
 import { useForm, isEmail } from '@mantine/form';
@@ -20,42 +17,59 @@ import { AuthActions, getClientBasic } from "@/app/(auth)/utils";
 import { ClientInfo } from "@/app/components/dashboard/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 import { cleanSearchParams } from "@/app/(auth)/login/utils";
-import { base64Image } from "@/app/components/utils";
 import { nprogress } from "@mantine/nprogress";
+import { LoginClientBanner } from "@/app/components/client/LoginClientBanner";
 
-
+/**
+ * Login page 
+ */
 export default function LoginForm() {
+  // router to navigate user to the dashboard on successfull login
   const router = useRouter();
+  // search params used if user is redirected for SSO
   const searchParams = useSearchParams();
+  // destination 
   const callbackUrl = searchParams.get('callbackUrl') || '/dashboard';
+  // login function
   const { login } = AuthActions();
+  // RP if it is a SSO process
   const [client, setClient] = React.useState<ClientInfo>();
+  // indicator, if resources are still loading and loading overlay must be present
   const [isLoading, setLoading] = React.useState<boolean>(true);
+  // warning for too many submits
   const [orangeWarning, setOrangeWarning] = React.useState<boolean>(false);
+  // warning that shows when user submit too many requests and is banned
   const [banWarning, setBanWarning] = React.useState<boolean>(false);
+  // information warning for too many submited requests
   const [tooMuchReq, setTooMuchReq] = React.useState<boolean>(false);
+  // indicator is login button should be in loading state
   const [loadingBtn, setLoadingBtn] = React.useState<boolean>(false);
 
   React.useEffect(() => {
+    // initialise the page
     async function init() {
+      // check if client ID is present in search params
       const clientId = searchParams.get("client_id");
       if (clientId) {
+        // request RP's name and logo
         const client = await getClientBasic(clientId);
         setClient(client);
       }
+      setLoading(false);
     }
     init();
-    setLoading(false);
 
   }, [])
 
+  // clean search params before redirecting further
   const createQueryString = useCallback(() => cleanSearchParams(searchParams.toString()), [searchParams])
 
+  // Login form, includes email and password
   const form = useForm({
     mode: "controlled",
     onSubmitPreventDefault: 'always',
     initialValues: {
-      email: '', password: '', remember: false
+      email: '', password: ''
     },
     validateInputOnChange: false,
     validate: {
@@ -63,48 +77,64 @@ export default function LoginForm() {
     },
   });
 
-  const handleSubmit = async (values: { email: string, password: string; remember: boolean }) => {
+  // Submits the login attemp to the backed
+  const handleSubmit = async (values: { email: string, password: string; }) => {
+    // set loading button state
     setLoadingBtn(true);
+    // start progress bar
     nprogress.start()
+    // create master key hash
     const masterKeyHash = await getMasterKeyHash(values.password, values.email);
+    // check if token is present. If token exists, user finishes registration
     let token: string | null | undefined;
     if (searchParams.has("token")) {
       token = searchParams.get("token");
     }
+    // login user with email, master key hash and optionally token
     login(values.email, masterKeyHash, token)
       .json(async (user) => {
+        // create stretched master key
         const stretched = await getStretchedhMasterKey(values.password, values.email);
+        // save stretched master key in the local storage
         localStorage.setItem("stretchedMasterKey", Buffer.from(stretched).toString("hex"));
+        // save user protected key in the local storage
         localStorage.setItem("userKey", user.key);
+        // check if OTP is enabled, if true - redirect user to the 2FA page
         if (user.otp_enabled) {
           router.push("/login/two-factor-authentication?callbackUrl=" + callbackUrl + createQueryString())
-        }  else if (token !== undefined && token !== null) {
+        } else if (token !== undefined && token !== null) {
+          // if token exists, add onboarding query paramater
           if (callbackUrl.startsWith("/dashboard")) {
             router.push(callbackUrl + "?" + createQueryString() + "?onboarding=true");
           }
           router.push(callbackUrl + "?" + createQueryString());
-        } else  {
+        } else {
+          // redirect to the callback destination
           router.push(callbackUrl + "?" + createQueryString());
         }
+        // complete the process
         nprogress.complete();
         setLoadingBtn(false);
       })
       .catch((err) => {
+        // if error, show information about wrong login or password
         form.setErrors({ "password": "Login failed; Invalid email or password.", "email": "Login failed; Invalid email or password." })
         nprogress.complete();
         setLoadingBtn(false);
       });
   }
 
-
+  // Throttling function
+  // Checks how many time the function was called, and increases the wait time or blocks altogether
   const submitThrottler = useThrottledCallback(async (values:
-    { email: string; password: string; remember: boolean; }) => await handleSubmit(values), {
+    { email: string; password: string; }) => await handleSubmit(values), {
     // Dynamic wait time based on execution count
     wait: (throttler) => {
       return throttler.store.state.executionCount * 1_000 // Increase wait time with each execution
     },
     // Dynamic enabled state based on execution count
     enabled: (throttler) => {
+      // show warning if execution time is between 10 and 15
       if (throttler.store.state.executionCount >= 10 && throttler.store.state.executionCount < 15) {
         if (!orangeWarning) {
           setOrangeWarning(true);
@@ -115,7 +145,7 @@ export default function LoginForm() {
             autoClose: false
           });
         }
-
+        // show notification that the user is banned from login
       } else if (throttler.store.state.executionCount >= 15) {
         setTooMuchReq(true);
         if (!banWarning) {
@@ -128,56 +158,52 @@ export default function LoginForm() {
           });
         }
       }
-
-      return throttler.store.state.executionCount < 15 // Disable after 50 executions
+      // Disable after 15 executions
+      return throttler.store.state.executionCount < 15 
     }
   });
 
+  // while resources are loading, show loading overlay
   if (isLoading) return <LoadingOverlay />
 
   return (
     <Stack align="center" my={120}>
       <Stack maw={520} miw={300}>
-        {client ? (
-          <Stack justify="center" align="center" gap={4}>
-            <Avatar style={{ marginBottom: 25 }} size="xl" src={base64Image(client.logo)} />
-            <Group gap={5}><Text size="md">Sign in to</Text><Text size="md" fw={700}>NoOne</Text></Group>
-            <Group gap={5}><Text size="lg">to continue to</Text><Text size="lg" fw={700}>{client.name}</Text></Group>
-          </Stack>) : (
-          <Title ta="center">Welcome back to NoOne!</Title>
-        )}
+        {client ? <LoginClientBanner name={client.name} logo={client.logo} /> : <Title ta="center">Welcome back to NoOne!</Title>}
         <form onSubmit={form.onSubmit(submitThrottler)}>
           <Paper withBorder shadow="sm" p={22} mt={30} radius="md">
-            <>
-              <TextInput
-                withAsterisk
-                label="Email"
-                placeholder="you@noone.click"
-                required
-                key={form.key('email')}
-                {...form.getInputProps('email')}
-                radius="md" />
-              <PasswordInput
-                label="Password"
-                placeholder="Your password"
-                required
-                mt="md"
-                radius="md"
-                key={form.key('password')}
-                {...form.getInputProps('password')} />
-              <Button
-                loading={loadingBtn}
-                fullWidth
-                mt="xl"
-                radius="md"
-                disabled={tooMuchReq}
-                type={"submit"}>
-                Log in
-              </Button></>
+            <TextInput
+              id="email-field"
+              withAsterisk
+              label="Email"
+              placeholder="you@noone.click"
+              required
+              key={form.key('email')}
+              {...form.getInputProps('email')}
+              radius="md" />
+            <PasswordInput
+              id="password-field"
+              label="Password"
+              placeholder="Your password"
+              required
+              mt="md"
+              radius="md"
+              key={form.key('password')}
+              {...form.getInputProps('password')} />
+            <Button
+              id="submit"
+              loading={loadingBtn}
+              fullWidth
+              mt="xl"
+              radius="md"
+              disabled={tooMuchReq}
+              type={"submit"}>
+              Log in
+            </Button>
           </Paper>
         </form>
-         </Stack>
       </Stack>
+    </Stack>
   )
 
 }

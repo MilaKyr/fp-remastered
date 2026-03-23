@@ -1,3 +1,4 @@
+// Verification status
 export enum VerificationStatus {
     Verified = "Verified",
     Failed = "Failed",
@@ -5,6 +6,7 @@ export enum VerificationStatus {
     Denied = "Denied",
 }
 
+// Client credentials
 export interface ClientCredentials {
     authMethod: string;
     secret?: string;
@@ -12,12 +14,15 @@ export interface ClientCredentials {
     verificationStatus: VerificationStatus
 
 }
+
+// Client basic information
 export interface Client {
     id: string;
     logo: string;
     name: string;
 }
 
+// Requested scope
 export interface Scopes {
     name: string;
     purpose: string;

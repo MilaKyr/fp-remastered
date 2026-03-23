@@ -1,6 +1,11 @@
 import { Group, Stack, Text, useComputedColorScheme } from "@mantine/core"
 import { CopyButton } from "../../buttons/CopyButton";
 
+/**
+ * Component to render the fied with text and copy button
+ * @param text text to be copied 
+ * @returns renders the field with the copy button
+ */
 export const TechInfoField = (props: {
     text: string;
 }) => {

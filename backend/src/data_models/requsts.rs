@@ -9,6 +9,10 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use crate::errors::{SSOError};
 
+/**
+Response type.
+Only code is implemented
+*/
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
 pub enum ResponseType {
     #[serde(alias = "code")]
@@ -17,6 +21,10 @@ pub enum ResponseType {
     Code,
 }
 
+/**
+Converts response type from string.
+If fails, SSOError returned
+*/
 impl FromStr for ResponseType {
     type Err = SSOError;
 
@@ -28,6 +36,9 @@ impl FromStr for ResponseType {
     }
 }
 
+/**
+Converts response type to string
+*/
 impl Display for ResponseType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -36,6 +47,10 @@ impl Display for ResponseType {
     }
 }
 
+/**
+Response mode.
+Only `query` and `fragment` available
+*/
 #[derive(Serialize, Deserialize, ToSchema, Debug, Default, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum ResponseMode {
@@ -45,6 +60,10 @@ pub enum ResponseMode {
     #[serde(alias = "fragment")]
     Fragment,
 }
+
+/**
+Converts response mode to string
+*/
 impl Display for ResponseMode {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -54,6 +73,10 @@ impl Display for ResponseMode {
     }
 }
 
+/**
+Decodes response mode from string.
+If string is unknown, defaults to `query`
+*/
 impl FromStr for ResponseMode {
     type Err = ();
 
@@ -67,6 +90,10 @@ impl FromStr for ResponseMode {
     }
 }
 
+/**
+Display type.
+Only `Page`variant is supported
+*/
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default, PartialEq, Eq)]
 pub enum DisplayType {
     #[serde(alias = "page")]
@@ -80,6 +107,10 @@ pub enum DisplayType {
     Wap,
 }
 
+/**
+Prompt Type.
+Does not support `select_account`
+*/
 #[derive(Serialize, Deserialize, Debug, Copy, Clone, ToSchema, PartialEq, Eq, Hash)]
 #[serde(untagged)]
 pub enum PromptType {
@@ -93,6 +124,12 @@ pub enum PromptType {
     Unknown,
 }
 
+/**
+Converts string to PromptType.
+If string is unknown, returns Unknown prompt type.
+Should not fail according to OIDC
+https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest
+*/
 impl FromStr for PromptType {
     type Err = ();
 
@@ -106,6 +143,10 @@ impl FromStr for PromptType {
     }
 }
 
+
+/**
+Authorise request parameters used in internal requests
+*/
 #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
 pub struct AuthGetRequest {
     pub response_type: ResponseType,
@@ -148,6 +189,9 @@ pub struct AuthGetRequest {
     pub response_mode: Option<ResponseMode>,
 }
 
+/**
+Converts hashmap of strings to AuthGetRequest
+*/
 impl From<&HashMap<String, String>> for AuthGetRequest {
     fn from(value: &HashMap<String, String>) -> Self {
         let max_age = value.get("max_age").and_then(|v| v.parse::<u64>().ok());
@@ -190,8 +234,10 @@ impl From<&HashMap<String, String>> for AuthGetRequest {
         }
     }
 }
+
 impl AuthGetRequest {
 
+    /// indicates if OIDC scope is requested
     pub fn is_openid(&self) -> bool {
         match &self.scope {
             None => false,
@@ -199,6 +245,7 @@ impl AuthGetRequest {
         }
     }
 
+    /// returns hashset of scopes associated with OIDC
     pub fn oidc_scope(&self) -> HashSet<ScopeType> {
         transform_scopes(&self.id_scope)
     }
@@ -272,6 +319,12 @@ mod tests {
         let mut req = AuthGetRequest::default();
         req.scope = Some("openid, name".to_string());
         assert!(req.is_openid());
+    }
+
+    #[test]
+    fn test_is_open_id_empty() {
+        let req = AuthGetRequest::default();
+        assert!(!req.is_openid());
     }
 
     #[test]

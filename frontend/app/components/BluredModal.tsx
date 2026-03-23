@@ -1,5 +1,12 @@
 import { Modal } from "@mantine/core"
 
+/**
+ * Modal with blur effect
+ * @param opened indicator if modal should be visible
+ * @param onClose function to call on modal close
+ * @param children elements to render
+ * @param title modal's title
+ */
 export const BluredModal = (props: {
     opened: boolean,
     onClose: () => void,

@@ -1,12 +1,13 @@
 use crate::data_models::scope::ScopeType;
 use crate::data_models::{AccessHistory, FlatSharedProfile, GdprConsentProfile, RelyingPartyUserBrief};
 use crate::database::postgres::partial_models::SharedProfileClaimsPartialModel;
-use crate::errors::{DatabaseError};
-use entity::shared_profile_claims;
 use serde::{Deserialize, Serialize};
 use time::{Date};
 use uuid::Uuid;
 
+/**
+Enum representing the consent status
+*/
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ConsentStatus {
     #[default]
@@ -15,6 +16,9 @@ pub enum ConsentStatus {
     Revoked,
 }
 
+/**
+Converts consent status reference from sea orm type to data models type
+*/
 impl From<&entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
     fn from(value: &entity::sea_orm_active_enums::ConsentStatus) -> Self {
         match value {
@@ -25,12 +29,18 @@ impl From<&entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
     }
 }
 
+/**
+Converts consent status from sea orm type to data models type
+*/
 impl From<entity::sea_orm_active_enums::ConsentStatus> for ConsentStatus {
     fn from(value: entity::sea_orm_active_enums::ConsentStatus) -> Self {
         (&value).into()
     }
 }
 
+/**
+Accepted scope information
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AcceptedScope {
     pub scope_type_id: i32,
@@ -39,6 +49,9 @@ pub struct AcceptedScope {
     pub original_value: String,
 }
 
+/**
+Converts from database model to Accepted scope
+*/
 impl From<&SharedProfileClaimsPartialModel> for AcceptedScope {
     fn from(value: &SharedProfileClaimsPartialModel) -> Self {
         Self {
@@ -50,27 +63,9 @@ impl From<&SharedProfileClaimsPartialModel> for AcceptedScope {
     }
 }
 
-impl TryFrom<&shared_profile_claims::ModelEx> for AcceptedScope {
-    type Error = DatabaseError;
-
-    fn try_from(value: &shared_profile_claims::ModelEx) -> Result<Self, Self::Error> {
-        let claim_model = &value
-            .claim
-            .clone()
-            .into_option()
-            .ok_or(DatabaseError::NotFound(
-                "claims for shared profile".to_string(),
-            ))?;
-        let scope_type: ScopeType = ScopeType::from(&claim_model.name);
-        Ok(AcceptedScope {
-            scope_type_id: value.claim_id.clone(),
-            scope_type,
-            value: value.value.clone(),
-            original_value: value.original_value.clone(),
-        })
-    }
-}
-
+/**
+Consent
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Consent {
     pub rp_id: Uuid,
@@ -79,6 +74,10 @@ pub struct Consent {
     pub scopes: Vec<AcceptedScope>,
 }
 
+/**
+Full consent information, with expiration date, relying party description,
+original values and access history
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConsentFull {
     pub id: Uuid,
@@ -95,6 +94,9 @@ pub struct ConsentFull {
     pub access_history: Vec<AccessHistory>,
 }
 
+/**
+GDPR consent information, does not include RP's ID
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GdprConsent {
     pub status: ConsentStatus,
@@ -111,6 +113,9 @@ pub struct GdprConsent {
 }
 
 
+/**
+Converts from full consent to GDPR
+*/
 impl From<ConsentFull> for GdprConsent {
     fn from(value: ConsentFull) -> Self {
         Self {
@@ -124,6 +129,9 @@ impl From<ConsentFull> for GdprConsent {
     }
 }
 
+/**
+Consent item
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConsentItem {
     pub id: Uuid,
@@ -138,6 +146,9 @@ pub struct ConsentItem {
     pub original_profile_id: Uuid,
 }
 
+/**
+Consent's new expiration date
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExpireAfter {
     pub new_date: Date,

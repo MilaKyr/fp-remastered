@@ -1,6 +1,11 @@
 import { Alert } from "@mantine/core";
 import { IconExclamationCircle, IconInfoCircle, IconCircleCheck, IconCircleX } from "@tabler/icons-react";
 
+/**
+ * Renders the alert and appropriate informaion
+ * @param status verification status 
+ * @returns Alert component
+ */
 export const VerificationAlert = (props: {
     status: string
 }) => {

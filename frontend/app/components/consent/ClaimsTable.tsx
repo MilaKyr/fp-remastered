@@ -3,6 +3,12 @@ import { ApiProfile } from "@/app/components/profiles/types";
 import { ClaimStructure, ClientClaims } from "@/app/(auth)/utils";
 import React from "react";
 
+/**
+ * Check which of the RP's claims are selected
+ * @param selectedClaims 
+ * @param scopes 
+ * @returns 
+ */
 function checkSelected(selectedClaims: Set<string>, scopes: ClientClaims): boolean {
     for (const [key, value] of Object.entries(scopes)) {
         const lookup = key === "date_of_birth" ? "date of birth" : key;
@@ -24,7 +30,15 @@ function checkSelected(selectedClaims: Set<string>, scopes: ClientClaims): boole
     return true;
 }
 
-
+/**
+ * Table that lists claims, their purpose and checkbox to be selected to share
+ * @param clientName RP's name
+ * @param selectedProfile selected profile
+ * @param scopes RP's scopes
+ * @param selectedClaims set of selected claims
+ * @param setSelectedClaims function to run when claim is selected
+ * @returns 
+ */
 export const ClaimsTable = (props: {
     clientName: string,
     selectedProfile: ApiProfile | undefined,
@@ -34,16 +48,21 @@ export const ClaimsTable = (props: {
 }) => {
     // main button to check/uncheck everything
     const [selectedAll, setSelectedAll] = React.useState(checkSelected(props.selectedClaims, props.scopes));
-     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
+    // currentl color theme
+    const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
+    // appropriate gray color
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
 
+    // function to call when the checkbox is clicked
     const onClick = (checked: boolean, name: string) => {
-
+        // if checkbox was checked
         if (checked) {
+            // add new claim and update data
             let newselected = new Set([...props.selectedClaims, name]);
             props.setSelectedClaims(newselected);
             setSelectedAll(checkSelected(newselected, props.scopes));
         } else {
+            // otherwise, remove the claim
             let newselected = new Set([...props.selectedClaims]);
             newselected.delete(name);
             props.setSelectedClaims(newselected);
@@ -51,6 +70,16 @@ export const ClaimsTable = (props: {
         }
     }
 
+    /**
+     * Table row
+     * @param disabled indicator if checkbox should be disabled. Checkbox is disabled only if profile doesn't have this information or
+     * this information is required by RP
+     * @param scope scope infromation
+     * @param name scope name
+     * @param checked indicator if the checkbox is checked
+     * @param ProfileValue component to render when profile is selected
+     * @returns 
+     */
     const Row = (props: {
         disabled: boolean,
         scope: ClaimStructure | undefined,
@@ -58,6 +87,7 @@ export const ClaimsTable = (props: {
         checked: boolean,
         ProfileValue: React.ReactElement | undefined | null,
     }) => {
+        // if scope is null, return empty row
         if (!props.scope) {
             return null;
         }
@@ -102,8 +132,8 @@ export const ClaimsTable = (props: {
             <Table highlightOnHover withRowBorders={false}>
                 <Table.Thead>
                     <Table.Tr>
-                       <Table.Th aria-label="Scope name" style={{color: dimmed, fontSize: 10, fontWeight: 100}}>Scope</Table.Th>
-                        <Table.Th aria-label="Scope value" style={{color: dimmed, fontSize: 10, fontWeight: 100}}>Data you'll share</Table.Th>
+                        <Table.Th aria-label="Scope name" style={{ color: dimmed, fontSize: 10, fontWeight: 100 }}>Scope</Table.Th>
+                        <Table.Th aria-label="Scope value" style={{ color: dimmed, fontSize: 10, fontWeight: 100 }}>Data you'll share</Table.Th>
                         <Table.Th >
                             {props.selectedProfile && (
                                 <>
@@ -139,7 +169,8 @@ export const ClaimsTable = (props: {
                         name="Photo"
                         checked={props.selectedClaims.has("photo") && props.selectedProfile?.photo !== undefined}
                         disabled={props.selectedProfile?.photo === undefined}
-                        ProfileValue={props.selectedProfile && <Avatar alt="Avatar" src={props.selectedProfile?.photo?.value.startsWith("http") ? props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} />}
+                        ProfileValue={props.selectedProfile && <Avatar alt="Avatar" src={props.selectedProfile?.photo?.value.startsWith("http") ?
+                            props.selectedProfile?.photo?.value : `data:image/jpeg;base64,${props.selectedProfile?.photo?.value}`} />}
                     />
 
                     <Row

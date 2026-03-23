@@ -6,10 +6,18 @@ import { NooneLogo, NooneLogoMini } from "../Logo";
 import { useDisclosure } from "@mantine/hooks";
 import { ThemeColorIcon } from "../buttons/ThemeColorIcon";
 
+/**
+ * Authorisation header
+ * Handles mobile and desktop versions
+ */
 export const AuthHeader = () => {
+    // defined if menu should be opened
     const [opened, { toggle }] = useDisclosure();
+    // current path
     const path = usePathname();
 
+    // link to the other button. If current page is login, then the other button is to register; and vice-versa
+    // works both for users and RPs
     const otherHref = path.includes("/business") ? (path.endsWith("login") ?
         "/business/register" : "/business/login") : path.endsWith("login") ? "/register" : "/login";
     return (
@@ -27,8 +35,6 @@ export const AuthHeader = () => {
                         {path.endsWith("login") ? "Sign up" : "Log in"}
                     </Button>
                 </Group>
-
-
             </Group>
 
             <Group px={128} align="center" justify="space-between" visibleFrom="sm">
@@ -39,7 +45,7 @@ export const AuthHeader = () => {
                     size="sm"
                 />
                 <Link href="/" >
-                    <NooneLogo aria-label="Noon.click logo"/>
+                    <NooneLogo aria-label="Noon.click logo" />
                 </Link>
                 <Group>
                     <ThemeColorIcon />
@@ -50,9 +56,7 @@ export const AuthHeader = () => {
                         href={otherHref}>
                         {path.endsWith("login") ? "Sign up" : "Log in"}
                     </Button>
-
                 </Group>
-
             </Group>
         </Header>
     )

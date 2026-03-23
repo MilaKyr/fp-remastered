@@ -2,6 +2,10 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use crate::data_models::{ClaimValue, ProfileCategory};
 
+/**
+Profile claim.
+Contains claim value and id
+*/
 #[derive(Serialize, PartialEq, Eq, Deserialize, Clone, Debug)]
 pub struct ProfileClaim {
     pub id: i32,
@@ -9,6 +13,9 @@ pub struct ProfileClaim {
 }
 
 
+/**
+Profile upload structure
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct UploadProfile {
     pub category: ProfileCategory,
@@ -16,6 +23,7 @@ pub struct UploadProfile {
 }
 
 impl UploadProfile {
+    /// transform details to HashMap<ClaimID, ClaimValue>
     pub fn get_details_dict(&self) -> HashMap<i32, String> {
         self.details
             .iter()

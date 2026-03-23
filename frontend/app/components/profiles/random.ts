@@ -29,10 +29,21 @@ export interface RandomProfile {
     occupation?: string;
 
 }
+
+/**
+ * Determines the gender
+ * @returns true if female
+ */
 function female(): boolean {
     return Math.random() >= 0.5
 }
 
+/**
+ * Creates fake data
+ * @param incFields  list of fields to include in request to the randomuser.me API
+ * @param gender gender
+ * @returns 
+ */
 async function getFakerData(incFields: string[], gender: "female" | "male"): Promise<RandomProfile> {
     const fields = new Set(incFields);
     const firstName = faker.person.firstName(gender);
@@ -84,6 +95,11 @@ async function getFakerData(incFields: string[], gender: "female" | "male"): Pro
     return result;
 }
 
+/**
+ * Creates random user
+ * @param incFields list of fields to include in the request to randomuser.me API
+ * @returns 
+ */
 export async function randomUser(incFields: string[]): Promise<RandomProfile | undefined> {
     const gender = female() ? "female" : "male";
     let toInclude = incFields.join(",");
@@ -100,6 +116,7 @@ export async function randomUser(incFields: string[]): Promise<RandomProfile | u
             return data.results[0];
         }
     } catch (err) {
+        // if request fails, get from the faker library
         return await getFakerData(incFields, gender);
     }
 }

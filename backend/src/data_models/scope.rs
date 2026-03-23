@@ -10,6 +10,9 @@ use std::str::FromStr;
 use utoipa::ToSchema;
 use crate::data_models::traits::Scope;
 
+/**
+Requested scope in authorisation endpoint
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Hash, Default)]
 pub struct RequestedScope {
     pub id: i32,
@@ -17,6 +20,9 @@ pub struct RequestedScope {
     pub optional: bool,
 }
 
+/**
+Implements the scope trait
+*/
 impl Scope for RequestedScope {
     fn id(&self) -> i32 {
         self.id
@@ -30,6 +36,10 @@ impl Scope for RequestedScope {
         self.optional
     }
 }
+
+/**
+Converts scope from registered to requested
+*/
 impl From<&RegisteredScope> for RequestedScope {
     fn from(value: &RegisteredScope) -> Self {
         Self {
@@ -40,6 +50,9 @@ impl From<&RegisteredScope> for RequestedScope {
     }
 }
 
+/**
+Consent scope for frontend
+*/
 #[derive(Serialize, Default, Deserialize, Debug, Eq, PartialEq, Clone, Hash)]
 pub struct ConsentScope {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -69,7 +82,9 @@ pub struct ConsentScope {
 }
 
 impl ConsentScope {
-    pub fn new_with_scope(scopes: &Vec<RegisteredScope>) -> Self {
+    /// create new ConsentScope
+    /// * `scopes` - iterator of registered scopes
+    pub fn new_with_scope(scopes: &[RegisteredScope]) -> Self {
         let mut consent_scope = ConsentScope::default();
         for scope in scopes.into_iter() {
             let req_scope = Some(RequestedScope::from(scope));
@@ -95,6 +110,11 @@ impl ConsentScope {
     }
 }
 
+/**
+Enum representing scope type.
+The difference between scope and claim, is that claims
+are about the user profile, while scope can be also: Open ID or authorisaiton time
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy, Hash)]
 pub enum ScopeType {
     #[serde(alias = "openid", rename(serialize = "openid"))]
@@ -105,6 +125,10 @@ pub enum ScopeType {
     Profile(ClaimName),
 }
 
+/**
+Converts string to scope type.
+If fails, return SSOError
+*/
 impl FromStr for ScopeType {
     type Err = SSOError;
 
@@ -117,6 +141,9 @@ impl FromStr for ScopeType {
     }
 }
 
+/**
+Converts scope type to string
+*/
 impl Display for ScopeType {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
@@ -127,6 +154,10 @@ impl Display for ScopeType {
     }
 }
 
+/**
+Converts from data models scope type to sea-orm scope type
+
+*/
 impl From<ScopeType> for entity::sea_orm_active_enums::ScopeType {
     fn from(value: ScopeType) -> Self {
         match value {
@@ -172,6 +203,9 @@ impl From<ScopeType> for entity::sea_orm_active_enums::ScopeType {
     }
 }
 
+/**
+Converts from sea-orm scope type to data models scope type
+*/
 impl From<&entity::sea_orm_active_enums::ScopeType> for ScopeType {
     fn from(value: &entity::sea_orm_active_enums::ScopeType) -> Self {
         match value {
@@ -217,6 +251,9 @@ impl From<&entity::sea_orm_active_enums::ScopeType> for ScopeType {
     }
 }
 
+/**
+Registered by RP scope
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone)]
 pub struct RegisteredScope {
     #[serde(rename(serialize = "key"))]
@@ -227,6 +264,9 @@ pub struct RegisteredScope {
 }
 
 
+/**
+Implements the Scope trait
+*/
 impl Scope for RegisteredScope {
     fn id(&self) -> i32 {
         self.scope_type_id
@@ -241,6 +281,9 @@ impl Scope for RegisteredScope {
     }
 }
 
+/**
+Database scope results 
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, FromQueryResult)]
 pub struct ScopeQueryResult {
     pub purpose: String,
@@ -249,12 +292,18 @@ pub struct ScopeQueryResult {
     claim: ClaimQueryResult,
 }
 
+/**
+Database claim results
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, FromQueryResult)]
 pub struct ClaimQueryResult {
     pub id: i32,
     pub name: entity::sea_orm_active_enums::ScopeType,
 }
 
+/**
+Converts from scope query results in database to registered scope
+*/
 impl From<ScopeQueryResult> for RegisteredScope {
     fn from(value: ScopeQueryResult) -> Self {
         Self {
@@ -265,6 +314,10 @@ impl From<ScopeQueryResult> for RegisteredScope {
         }
     }
 }
+
+/**
+Address claim
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Default, ToSchema)]
 pub struct SsoClaimsAddress {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -277,6 +330,9 @@ pub struct SsoClaimsAddress {
     pub street_number: Option<String>,
 }
 
+/**
+Claims returned by /userinfo endpoint
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Default, ToSchema)]
 pub struct SsoClaims {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -306,7 +362,9 @@ pub struct SsoClaims {
 }
 
 impl SsoClaims {
-    pub fn new_with_scope(scopes: &Vec<AcceptedScope>) -> Self {
+    /// created new SsoClaims from scopes
+    /// * `scopes` - iterator over accepted scopes
+    pub fn new_with_scope(scopes: &[AcceptedScope]) -> Self {
         let mut sso_scope = SsoClaims::default();
         for scope in scopes.into_iter() {
             let value = Some(scope.value.clone());
@@ -321,13 +379,7 @@ impl SsoClaims {
                 ScopeType::Profile(ClaimName::DateOfBirth) => sso_scope.date_of_birth = value,
                 ScopeType::Profile(ClaimName::Company) => sso_scope.company = value,
                 ScopeType::Profile(ClaimName::Email) => sso_scope.email = value,
-                ScopeType::Profile(ClaimName::Address) => match value {
-                    Some(address_str) => {
-                        sso_scope.address =
-                            serde_json::from_str::<SsoClaimsAddress>(&address_str).ok();
-                    }
-                    None => sso_scope.address = None,
-                },
+                ScopeType::Profile(ClaimName::Address) => sso_scope.address = serde_json::from_str::<SsoClaimsAddress>(&scope.value).ok(),
                 ScopeType::Profile(ClaimName::Phone) => sso_scope.phone = value,
                 _ => {}
             }
@@ -336,6 +388,9 @@ impl SsoClaims {
     }
 }
 
+/**
+Profile scope IDS
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ProfileScopeIds {
     pub photo: i32,
@@ -354,6 +409,9 @@ pub struct ProfileScopeIds {
     pub auth_time: i32,
 }
 
+/**
+Converts from vector of database models to ProfileScopeIds
+*/
 impl From<Vec<Model>> for ProfileScopeIds {
     fn from(value: Vec<Model>) -> Self {
         let mut out = Self::default();
@@ -901,6 +959,28 @@ mod tests {
                 scope_type: ScopeType::Profile(ClaimName::Phone),
                 value: "phone".to_string(),
                 original_value: "original_phone".to_string(),
+            },
+        ]);
+        assert_eq!(expected, result);
+    }
+
+    #[test]
+    fn test_sso_claims_address() {
+        let expected = SsoClaims {
+            address: Some(SsoClaimsAddress{
+                country: Some("country".to_string()),
+                city: Some("city".to_string()),
+                street: Some("street".to_string()),
+                street_number: Some("street_number".to_string()),
+            }),
+            ..Default::default()
+        };
+        let result = SsoClaims::new_with_scope(&vec![
+            AcceptedScope {
+                scope_type_id: 0,
+                scope_type: ScopeType::Profile(ClaimName::Address),
+                value: "{\"country\":\"country\",\"city\":\"city\",\"street\":\"street\",\"street_number\":\"street_number\"}".to_string(),
+                original_value: "{\"country\":\"country\",\"city\":\"city\",\"street\":\"street\",\"street_number\":\"street_number\"}".to_string(),
             },
         ]);
         assert_eq!(expected, result);

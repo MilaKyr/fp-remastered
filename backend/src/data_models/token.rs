@@ -12,6 +12,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use crate::configuration::SsoSettings;
 
+/**
+Token request
+*/
 #[derive(Serialize, Deserialize, Debug, ToSchema, Default)]
 pub struct TokenRequest {
     pub grant_type: GrantType,
@@ -23,6 +26,9 @@ pub struct TokenRequest {
     scope: Option<String>,
 }
 
+/**
+Enum defining the grant types
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, ToSchema, Default)]
 pub enum GrantType {
     #[default]
@@ -32,6 +38,10 @@ pub enum GrantType {
     RefreshToken,
 }
 
+/**
+Converts string to GrantType.
+If fails, return TokenError
+*/
 impl FromStr for GrantType {
     type Err = TokenError;
 
@@ -44,12 +54,20 @@ impl FromStr for GrantType {
     }
 }
 
+/**
+Authorisation token type.
+Only Bearer is supported according to
+https://openid.net/specs/openid-connect-core-1_0.html#TokenResponse
+*/
 #[derive(Serialize, Deserialize, Debug, Default, ToSchema, PartialEq, Eq)]
 pub enum AuthTokenType {
     #[default]
     Bearer,
 }
 
+/**
+Available token types
+*/
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Hash)]
 pub enum TokenType {
     Access,
@@ -57,6 +75,9 @@ pub enum TokenType {
     ID,
 }
 
+/**
+Converts sea-orm token type to data models token type
+*/
 impl From<TokenType> for IssuedTokenType {
     fn from(value: TokenType) -> Self {
         match value {
@@ -67,6 +88,9 @@ impl From<TokenType> for IssuedTokenType {
     }
 }
 
+/**
+Converts token type to string
+*/
 impl Display for TokenType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -77,16 +101,18 @@ impl Display for TokenType {
     }
 }
 
+/**
+Converts from sea-orm token type to token type
+*/
 impl From<IssuedTokenType> for TokenType {
     fn from(value: IssuedTokenType) -> Self {
-        match value {
-            IssuedTokenType::Access => TokenType::Access,
-            IssuedTokenType::Refresh => TokenType::Refresh,
-            IssuedTokenType::ID => TokenType::ID,
-        }
+        TokenType::from(&value)
     }
 }
 
+/**
+Converts from sea-orm token type as reference to token type
+*/
 impl From<&IssuedTokenType> for TokenType {
     fn from(value: &IssuedTokenType) -> Self {
         match value {
@@ -97,6 +123,11 @@ impl From<&IssuedTokenType> for TokenType {
     }
 }
 
+/**
+Token response
+according to RFC6749.
+https://datatracker.ietf.org/doc/html/rfc6749#section-5
+*/
 #[derive(Serialize, Deserialize, Debug, ToSchema, PartialEq, Eq)]
 pub struct TokenResponse {
     access_token: String,
@@ -109,6 +140,13 @@ pub struct TokenResponse {
 }
 
 impl TokenResponse {
+    /// creates new token response
+    /// * `access_token`
+    /// * `refresh_token`
+    /// * `scopes` - vector of accepted scopes
+    /// * `oidc_scopes` - vector of accepted scopes for ID token
+    /// * `id_token` - optional
+    /// * `key` - encrypted symmetric key
     pub(crate) fn new(
         access_token: String,
         refresh_token: String,
@@ -130,6 +168,11 @@ impl TokenResponse {
     }
 }
 
+/**
+Introspect response
+according to RFC7662
+https://datatracker.ietf.org/doc/html/rfc7662#section-2.2
+*/
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum IntrospectResponse {
@@ -138,11 +181,15 @@ pub enum IntrospectResponse {
 }
 
 impl IntrospectResponse {
+    /// creates inactive response
     pub fn inactive() -> Self {
         Self::Inactive(InactiveIntrospectResponse { active: false })
     }
 }
 
+/**
+Active token response
+*/
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct ActiveIntrospectResponse {
     pub active: bool,
@@ -157,11 +204,18 @@ pub struct ActiveIntrospectResponse {
     pub scope: String,
 }
 
+/**
+Inactive token response
+*/
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct InactiveIntrospectResponse {
     active: bool,
 }
 
+/**
+ID token according to OIDC
+https://openid.net/specs/openid-connect-core-1_0.html#IDToken
+*/
 #[derive(Serialize, Deserialize, Debug, Default)]
 pub struct IdToken {
     pub iss: String,
@@ -179,7 +233,11 @@ pub struct IdToken {
 }
 
 impl IdToken {
-    pub fn new_with_scope(scopes: &Vec<AcceptedScope>, sso_config: &SsoSettings) -> Result<Self, StateError> {
+    
+    /// creates new IdToken
+    /// * `scopes` - iterator over accepted scope
+    /// * `sso_config` - SSO settings file
+    pub fn new_with_scope(scopes: &[AcceptedScope], sso_config: &SsoSettings) -> Result<Self, StateError> {
         let now_odt = time::OffsetDateTime::now_utc();
         let expire_at = now_odt
             .checked_add(sso_config.id_token_expiration_sec.seconds())
@@ -329,5 +387,12 @@ mod tests {
         assert_eq!(TokenType::from(IssuedTokenType::Access), TokenType::Access);
         assert_eq!(TokenType::from(IssuedTokenType::Refresh), TokenType::Refresh);
         assert_eq!(TokenType::from(IssuedTokenType::ID), TokenType::ID);
+    }
+
+    #[test]
+    fn test_token_type_to_issued_token() {
+        assert_eq!(IssuedTokenType::from(TokenType::Access), IssuedTokenType::Access);
+        assert_eq!(IssuedTokenType::from(TokenType::Refresh), IssuedTokenType::Refresh);
+        assert_eq!(IssuedTokenType::from(TokenType::ID), IssuedTokenType::ID);
     }
 }

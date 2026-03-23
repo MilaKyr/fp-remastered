@@ -6,7 +6,11 @@ import { NooneLogo, NooneLogoMini } from '@/app/components/Logo';
 import { ThemeColorIcon } from '@/app/components/buttons/ThemeColorIcon';
 import { Header } from '@/app/components/header/Header';
 
-
+/**
+ * Layout for authorisation pages
+ * @param param0 : children components to be rendered inside layout
+ * @returns redners layout of the page
+ */
 export default function AuthLayout({
     children,
 }: {

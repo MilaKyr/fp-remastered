@@ -62,11 +62,7 @@ async fn spawn_app(db: DatabaseConnection) -> AppTest {
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
     dotenv().ok();
     let secret_key = Key::generate();
-    let redis_connection_path = format!(
-        "redis://{}:{}",
-        env::var("REDIS_HOST").expect("Failed to find REDIS_HOST in .env"),
-        env::var("REDIS_PORT").expect("Failed to find REDIS_PORT in .env")
-    );
+    let redis_connection_path = "redis://:mjdf89d5hHHFcsCE3@redis:6379".to_string();
     let client = Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
     let config = Settings::test();
     let state = AppState::new(db.clone(), config, client, false);

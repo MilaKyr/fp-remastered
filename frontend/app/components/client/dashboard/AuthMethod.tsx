@@ -1,10 +1,16 @@
 import { Group, Rating, Stack, Title, Tooltip, UnstyledButton, Text, useComputedColorScheme } from "@mantine/core"
 import { IconExternalLink, IconShieldCheckFilled } from "@tabler/icons-react"
 
+/**
+ * Component shows the authentication information on the Home page
+ * @param authMethod authentication method
+ * @returns 
+ */
 export const AuthMethod = (props: { authMethod: string }) => {
-
+    // gtet current color scheme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
-    
+
+    // creates a string with more secure methods than currently selected
     const getMoreSecureMethod = () => {
         let start = "More secure methods are:"
         if (props.authMethod === "Secret Basic") {
@@ -17,6 +23,7 @@ export const AuthMethod = (props: { authMethod: string }) => {
         return "This is the most secure method";
     }
 
+    // computes the security level of the current authentication method from 1 to 4
     const getSecurityValue = () => {
         if (props.authMethod === "Secret Basic") {
             return 1
@@ -34,7 +41,7 @@ export const AuthMethod = (props: { authMethod: string }) => {
             <Stack style={{
                 borderWidth: 1,
                 borderColor: computedColorScheme === "dark" ? '#ffffff' : "#000000",
-            backgroundColor: computedColorScheme === "dark" ? "#2a2a2a" : "#dee2e6",
+                backgroundColor: computedColorScheme === "dark" ? "#2a2a2a" : "#dee2e6",
                 borderRadius: 5,
                 padding: 10
             }}>
@@ -42,8 +49,8 @@ export const AuthMethod = (props: { authMethod: string }) => {
                     <Group justify="space-between">
                         <Text fw={700}>{props.authMethod}</Text>
                         <Tooltip label={getMoreSecureMethod()}>
-                            <Rating count={4} value={getSecurityValue()} readOnly 
-                            emptySymbol={<IconShieldCheckFilled size={16} aria-label="Blank shield"/>} fullSymbol={<IconShieldCheckFilled color="teal" size={16} aria-label="Filled shield"/>} />
+                            <Rating count={4} value={getSecurityValue()} readOnly
+                                emptySymbol={<IconShieldCheckFilled size={16} aria-label="Blank shield" />} fullSymbol={<IconShieldCheckFilled color="teal" size={16} aria-label="Filled shield" />} />
                         </Tooltip>
                     </Group>
 
@@ -71,16 +78,11 @@ export const AuthMethod = (props: { authMethod: string }) => {
                                 component="a"
                                 target="_blank"
                                 href={"https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication"}>
-                                    <Group gap={3} align="flex-end">
-                                <Text size="sm" td={"underline"}>Learn more about client authentication here! (opens in new window)</Text><IconExternalLink size={18} aria-label="External link"/></Group></UnstyledButton>
+                                <Group gap={3} align="flex-end">
+                                    <Text size="sm" td={"underline"}>Learn more about client authentication here! (opens in new window)</Text><IconExternalLink size={18} aria-label="External link" /></Group></UnstyledButton>
                         </>
                     )}
-
-
-
                 </Stack>
-
-
             </Stack>
         </Stack>
     )

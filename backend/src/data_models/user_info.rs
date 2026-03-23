@@ -3,6 +3,9 @@ use crate::data_models::AcceptedScope;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+/**
+Response from /userinfo response
+*/
 #[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq, Eq, ToSchema)]
 pub struct UserInfoResponse {
     sub: String,
@@ -11,7 +14,10 @@ pub struct UserInfoResponse {
 }
 
 impl UserInfoResponse {
-    pub fn new(sub: String, scopes: &Vec<AcceptedScope>) -> Self {
+    /// creates new UserInfoResponse
+    /// * `sub` - user's ID in this context
+    /// * `scopes` - list of accepted scopes
+    pub fn new(sub: String, scopes: &[AcceptedScope]) -> Self {
         let mut res = UserInfoResponse::default();
         res.sub = sub;
         res.scopes = SsoClaims::new_with_scope(scopes);

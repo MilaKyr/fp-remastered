@@ -8,7 +8,7 @@ import {
 } from "@mantine/core";
 import { usePathname, useRouter, useSearchParams, notFound } from "next/navigation";
 import { UnauthorisedError, ResourceNotFoundError, ServerError } from "@/app/components/errorTypes";
-import { getClient, getMyProfiles, Client, newConsent, getOauthRedirect, cancelConsent, logout } from "@/app/(auth)/utils";
+import { getClient, getMyProfiles, Client, newConsent, cancelConsent, logout } from "@/app/(auth)/utils";
 import { decryptProfiles, encryptConsent } from "@/app/actions/crypto";
 import { ApiProfile } from "@/app/components/profiles/types";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
@@ -20,45 +20,58 @@ import { BluredModal } from "@/app/components/BluredModal";
 import { ProfileForm } from "@/app/components/profiles/ProfileForm";
 import { notifications } from "@mantine/notifications";
 import { IconInfoCircle } from "@tabler/icons-react";
+import { cleanSearchParams, isMissing } from "./utils";
 
-
-function isMissing(profile: ApiProfile, required: string[]) {
-    let hasMissing = false;
-    type Key = keyof typeof profile;
-    const availableProps = new Set(Object.keys(profile));
-    for (let i = 0; i < required.length; i++) {
-        const req = required[i];
-        if (!availableProps.has(req) || profile[req as Key] === undefined) {
-            hasMissing = true;
-        }
-    }
-    return hasMissing;
-}
-
-
+/**
+ * Oauth page where users can grant or deny consent
+ */
 export default function OAuth() {
+    // router used for redirection
     const router = useRouter();
+    // path to use if user should be redirected to login first
     const pathname = usePathname();
+    // update the page
     const forceUpdate = useForceUpdate();
+    // query params in the URL
     const searchParams = useSearchParams();
+    // screen width
     const { width } = useViewportSize();
+    // container size to render
     const containerSize = width < 600 ? '2xl' : 'xl';
+    // selected profile
     const [selectedProfile, setSelectedProfile] = React.useState<ApiProfile>();
+    // indicator if the profile was selected to be edited
     const [selectedToEdit, setSelectedToEdit] = React.useState<string | undefined>();
+    // set of claims that are required by the RP
     const required = React.useRef<Set<string>>(new Set());
+    // index of the selected profile
     const [selectedIndex, setProfileIndex] = React.useState<number | undefined>();
+    // profile information
     const [profileData, setProfileData] = React.useState<ApiProfile[]>([]);
 
+    // indicator if claims exists or its just OpenID  request without any scope
     const [claimsExist, setClaimsExist] = React.useState(false);
+    // indicator if modal with new profile should be visible
     const [newSeen, { open: openNew, close: closeNew }] = useDisclosure();
+    // indicator if profile editor should be visible
     const [editSeen, { open: openEdit, close: closeEdit }] = useDisclosure();
 
+    // RP information
     const [client, setClient] = React.useState<Client>();
+    // idicator if resources has been loaded
     const [isLoading, setLoading] = React.useState(true);
+    // submit button loading state indicator
     const [submitLoading, setSubmitLoading] = React.useState(false);
-
+    // set of the selected claims to share by the user
     const [selectedClaims, setSelectedClaims] = React.useState<Set<string>>(new Set());
 
+    /**
+     * Initialise profiles
+     * Gets the profile from backend and decrypts them
+     * If the profile is missing some information, it add the full field in the profile to false
+     * @param id: profile ID, optional
+     * @returns index of the profile ID from the parameters and profile
+     * */
     async function initProfiles(id?: string): Promise<{ index: number, profile: ApiProfile } | undefined> {
         try {
             const profiles = await getMyProfiles();
@@ -72,11 +85,13 @@ export default function OAuth() {
                         profile.full = true;
                     }
                 })
+                // sort profiles by selected that ones that has full set of data
                 newProfiles = newProfiles.sort((a, b) => a.full === b.full ? 0 : a.full ? -1 : 1);
                 setProfileData(newProfiles || []);
                 let retunedIndex = newProfiles.findIndex((profile) => profile.id == id);
                 return { index: retunedIndex, profile: newProfiles[retunedIndex] };
             }
+            // if request did not succeed, redirect to another pages
         } catch (error) {
             if (error instanceof UnauthorisedError) {
                 router.push(`/login?callbackUrl=${pathname}&${searchParams.toString()}`);
@@ -88,9 +103,16 @@ export default function OAuth() {
         }
 
     }
+
+    /**
+     * Initialisation function
+     * Requests to filter the scope associated with the RP
+     * If the profile is missing some information, it add the full field in the profile to false
+     * */
     async function init() {
         const clientId = searchParams.get("client_id");
         let scope = searchParams.get("scope");
+        // combine scope from scope and id_scope parameters
         const idScope = searchParams.get("id_scope");
         if (clientId && scope) {
             try {
@@ -101,7 +123,7 @@ export default function OAuth() {
                 required.current = new Set(Object.entries(client.scopes)
                     .filter((param) => !param[1].optional)
                     .map((param) => param[0]));
-                console.log("client.scopes", client.scopes);
+                // check if claims exist
                 setClaimsExist(Object.entries(client.scopes).length > 0);
                 await initProfiles();
                 setClient(client);
@@ -122,6 +144,7 @@ export default function OAuth() {
     }
 
     React.useEffect(() => {
+        // if login is required, logout and redirect to login page
         const loginReq = searchParams.get("login_required");
         if ((loginReq && loginReq === "true")) {
             logout();
@@ -129,26 +152,25 @@ export default function OAuth() {
         init();
     }, [])
 
+    // user didn't grant access
     const cancel = async () => {
         const data: { redirect_uri: string } = await cancelConsent(searchParams.toString());
         router.push(data.redirect_uri);
     }
-
-    function cleanSearchParams(searchParams: string): string {
-        const params = new URLSearchParams(searchParams)
-        params.delete("prompt");
-        return params.toString()
-    }
-
+    // clean query parameters
     const createQueryString = useCallback(() => cleanSearchParams(searchParams.toString()), [searchParams])
 
+    // submit consent
     const submitConsent = async () => {
+        // if client is know and user selected profile
         if (client && selectedProfile) {
             setSubmitLoading(true);
+            // encrypt profile
             const toSend = await encryptConsent(client.rp.id, client.rp.key,
                 selectedProfile, client.scopes, selectedClaims);
-            const success = await newConsent(toSend);
-            if (success === "success") {
+            const status = await newConsent(toSend);
+            // if success, redirect
+            if (status === "success") {
                 await getRedirect();
             } else {
                 setSubmitLoading(false);
@@ -156,6 +178,7 @@ export default function OAuth() {
         }
     }
 
+    // redirect user to the destination url
     async function getRedirect() {
         const data = `${process.env.NEXT_PUBLIC_HTTP_ADDRESS}/oauth/redirect?${createQueryString()}`;
         const link = document.createElement("a");
@@ -164,6 +187,7 @@ export default function OAuth() {
     }
 
 
+    // Select newly created profile
     const SelectNew = async (id: string) => {
         const result = await initProfiles(id);
         if (result) {
@@ -180,6 +204,7 @@ export default function OAuth() {
         })
     }
 
+    // Select edited profile
     const SelectEdited = async (id: string) => {
         try {
             const result = await initProfiles(id);
@@ -201,6 +226,7 @@ export default function OAuth() {
 
     }
 
+    // loading overlay if resources has not been loaded yet
     if (isLoading) return <LoadingOverlay />
 
     return (

@@ -1,16 +1,22 @@
 import { Button, Group, Text } from "@mantine/core";
 import React from "react";
-import * as crypto from 'node:crypto';
 import { useThrottledCallback } from '@tanstack/react-pacer'
 import { FaCheckCircle } from "react-icons/fa";
 import { CgDanger } from "react-icons/cg";
 import { useDisclosure } from "@mantine/hooks";
-
+import { checkBreach } from "@/app/(auth)/register/utils";
+/**
+ * Password checker with Have I Been Pwned
+ * @param password password 
+ */
 const PasswordPwnd = (props: { password: string }) => {
-
+  // password breach status
   const [passwordBreachedStatus, setPasswordBreachedStatus] = React.useState('unchecked');
+  // indicator if password was checked
   const [passwordChecked, setPasswordCheckedd] = React.useState(false);
+  // indicator if too many requests were sent
   const [tooMuchPwnd, handlerTooMuchPwnd] = React.useState<boolean>(false);
+  // loading state of the button
   const [loading, { open, close }] = useDisclosure(false);
 
   const checkPwned = async () => {
@@ -23,6 +29,8 @@ const PasswordPwnd = (props: { password: string }) => {
     }
   }
 
+  // Throttling function for Have I Been Pwnd breaches check
+  // Checks how many time the function was called, and increases the wait time or blocks altogether
   const pwndThrottler = useThrottledCallback(async () => await checkPwned(), {
     // Dynamic wait time based on execution count
     wait: (throttler) => {
@@ -36,37 +44,6 @@ const PasswordPwnd = (props: { password: string }) => {
       return throttler.store.state.executionCount < 50 // Disable after 50 executions
     }
   });
-
-  function getPasswordHash(password: string): { prefix: string; suffix: string } {
-    var shasum = crypto.createHash('sha1');
-    shasum.update(password);
-    let hashed = shasum.digest('hex');
-    return { prefix: hashed.substring(0, 5), suffix: hashed.substring(5) }
-  }
-
-  function existsInBreach(suffix: string, data: string[]): boolean {
-    let found = false;
-    data.forEach((candidate: string) => {
-      const info = candidate.split(":");
-      if (info[0].toLowerCase() == suffix) {
-        found = true;
-      }
-    });
-    return found;
-  }
-
-  async function getPwned(hash: string): Promise<string[]> {
-    let response = await fetch(`https://api.pwnedpasswords.com/range/${hash}`);
-    let responseText = await response.text();
-    return responseText.split("\n");
-  }
-
-  async function checkBreach(password: string): Promise<boolean> {
-    const { prefix, suffix } = getPasswordHash(password);
-    let data = await getPwned(prefix);
-    let exists = existsInBreach(suffix, data);
-    return exists;
-  }
 
   return (
     <>
@@ -88,7 +65,6 @@ const PasswordPwnd = (props: { password: string }) => {
         </Group>
       )
         : null}
-
     </>
   )
 }

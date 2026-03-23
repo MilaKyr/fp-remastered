@@ -9,10 +9,14 @@ use std::fs;
 use std::fs::write;
 use std::path::PathBuf;
 
+/**
+Responsible for JSON Web Token generation, signing
+*/
 #[derive(Debug, Clone)]
 pub struct Jwt {}
 
 impl Jwt {
+    /// Returns path to the private key
     fn get_path_to_private(key_type: &KeyType) -> Result<PathBuf, JwtError> {
         let current_dir = current_dir()?;
         let key_path = key_type.path();
@@ -22,6 +26,7 @@ impl Jwt {
         Ok(full_path)
     }
 
+    /// Returns path to the public key
     fn get_path_to_public(key_type: &KeyType) -> Result<PathBuf, JwtError> {
         let current_dir = current_dir()?;
         let key_path = key_type.path();
@@ -31,6 +36,7 @@ impl Jwt {
         Ok(full_path)
     }
 
+    /// Save generated key pair
     fn save_keypair(key_type: &KeyType) -> Result<String, JwtError> {
         let (private_pem, public_pem) = key_type.new_keypair()?;
         let private_path = Jwt::get_path_to_private(&key_type)?;
@@ -40,17 +46,20 @@ impl Jwt {
         Ok(public_pem)
     }
 
+    /// Generates key pair
     pub(crate) fn generate_key(key_type: KeyType) -> Result<Jwk, JwtError> {
         let public_pem = Jwt::save_keypair(&key_type)?;
         key_type.build(public_pem)
     }
 
+    /// Generate RSA and ECDSA key-pairs
     pub fn generate_keys() -> Result<Jwks, JwtError> {
         let rsa_jwk = Jwt::generate_key(KeyType::RSA)?;
         let ecdsa_jwk = Jwt::generate_key(KeyType::ECDSA)?;
         Ok(create_jwks(vec![rsa_jwk, ecdsa_jwk]))
     }
 
+   /// Encodes ID token with selected key
     pub fn encode(
         id_token: &IdToken,
         token_kids: HashMap<KeyType, String>,

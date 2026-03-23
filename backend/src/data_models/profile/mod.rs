@@ -17,6 +17,10 @@ use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 use uuid::Uuid;
 
+/**
+Profile representation for the frontend.
+JSON returns only non-empty fields
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct FlatProfile {
     pub id: Uuid,
@@ -51,6 +55,9 @@ pub struct FlatProfile {
     pub shared_with: Option<Vec<RelyingPartyUserBrief>>,
 }
 
+/**
+Converts profile to GDPR profile
+*/
 impl TryFrom<Profile> for GdprProfile {
     type Error = StateError;
     fn try_from(value: Profile) -> Result<Self, Self::Error> {
@@ -83,6 +90,9 @@ impl TryFrom<Profile> for GdprProfile {
     }
 }
 
+/**
+Converts inner profile to FlatProfile for frontend
+*/
 impl TryFrom<Profile> for FlatProfile {
     type Error = StateError;
     fn try_from(value: Profile) -> Result<Self, Self::Error> {
@@ -114,7 +124,9 @@ impl TryFrom<Profile> for FlatProfile {
     }
 }
 
-
+/**
+Inner profile structure
+*/
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Profile {
     pub id: Uuid,
@@ -124,6 +136,9 @@ pub struct Profile {
     pub shared_with: Option<Vec<RelyingPartyUserBrief>>,
 }
 
+/**
+Converts database profile to profile
+*/
 impl TryFrom<profile::ModelEx> for Profile {
     type Error = DatabaseError;
 

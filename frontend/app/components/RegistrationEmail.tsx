@@ -1,11 +1,15 @@
 import { Stack, Group, Text, Title, Image, useComputedColorScheme, AspectRatio } from "@mantine/core";
 
+/**
+ * Component that renders information to check email after successful registration
+ * @param email email to check 
+ */
 export const RegistrationEmail = (props: { email: string }) => {
-
+    // current color theme
     const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
 
     return (
-        <Stack align="center" justify="center" px={64} py={{base: 24, xs: 24, sm: 70, lg: 120, xl: 120}}>
+        <Stack align="center" justify="center" px={64} py={{ base: 24, xs: 24, sm: 70, lg: 120, xl: 120 }}>
             <Stack align="flex-start" justify="flex-start">
                 <Group gap={80} align="center" justify="flex-start">
                     <Image

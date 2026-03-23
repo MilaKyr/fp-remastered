@@ -3,13 +3,22 @@ import { DashboardUser } from '@/app/components/dashboard/types';
 import { base64Image, getAvatarName, getUserName } from '@/app/components/utils';
 import { IconLogout } from '@tabler/icons-react';
 
+// Hold user basic information and logout function
 interface UserButtonInfo {
   user: DashboardUser
   onLogout: () => void;
 }
 
+/**
+ * User Button
+ * @param props UserButtonInfo
+ * @returns renders copy button
+ */
+
 export const UserButton = (props: UserButtonInfo) => {
+  // get user's avatar if available
   let avatar_name = getAvatarName(props.user);
+  // get user's name to be displayed in the button
   let name = getUserName(props.user);
 
   return (
@@ -32,12 +41,12 @@ export const UserButton = (props: UserButtonInfo) => {
 
       </Group>
       <Tooltip label="Logout">
-        <ActionIcon 
+        <ActionIcon
           aria-label='Logout'
           onClick={props.onLogout}
           m={10}
           variant="transparent">
-          <IconLogout size={18} color={'#c92a2a'} aria-label="Logout icon"/>
+          <IconLogout size={18} color={'#c92a2a'} aria-label="Logout icon" />
         </ActionIcon>
       </Tooltip>
     </Group>
