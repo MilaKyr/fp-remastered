@@ -1594,7 +1594,7 @@ impl SQLDb {
             created_at: ActiveValue::Set(get_time()),
             ..Default::default()
         };
-        new_client.save(&self.conn).await?;
+        new_client.insert(&self.conn).await?;
         Ok(client_id)
     }
 

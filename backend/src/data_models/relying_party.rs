@@ -63,7 +63,7 @@ impl From<&RelyingPartyPartialModel> for RelyingPartyEncrypted {
             id: value.id.clone(),
             name: value.name.clone(),
             logo: value.logo.clone(),
-            key: value.public_key.clone()
+            key: value.public_key.clone().unwrap_or_default()
         }
     }
 }
@@ -79,7 +79,7 @@ mod tests {
             id: rp_id.clone(),
             name: "name".to_string(),
             logo: "logo".to_string(),
-            public_key: "key".to_string(),
+            public_key: Some("key".to_string()),
         };
         let expected = RelyingPartyEncrypted {
             id: rp_id.clone(),
@@ -98,7 +98,7 @@ mod tests {
             id: rp_id.clone(),
             name: "name".to_string(),
             logo: "logo".to_string(),
-            public_key: "key".to_string(),
+            public_key: Some("key".to_string()),
         };
         let expected = RelyingPartyUserBrief {
             id: rp_id.clone(),

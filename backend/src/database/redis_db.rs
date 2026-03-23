@@ -14,6 +14,7 @@ const OLD_JWKS_KEY: &'static str = "old_jwks";
 const JWK_KID_KEY: &'static str = "jwk_kid";
 
 const USED_CRED: &'static str = "used_credentials";
+const LOGIN_CODE: &'static str = "login_code";
 
 #[derive(Debug, Clone)]
 pub struct SSODb {
@@ -213,14 +214,16 @@ impl SSODb {
         let mut conn = self.new_connection().await?;
         let opts = SetOptions::default()
             .with_expiration(SetExpiry::EX(300)); // 5 min
-        conn.set_options(email.to_string(), code.to_string(), opts)
+        let key = format!("{}:{}", LOGIN_CODE, email.to_string());
+        conn.set_options(key, code.to_string(), opts)
             .await
             .map_err(|err| DatabaseError::RedisError(err))
     }
 
     pub async fn get_login_code(&self, email: &String) -> Result<String, DatabaseError> {
         let mut conn = self.new_connection().await?;
-        let code: Option<String> = conn.get(email.to_string()).await.map_err(|err| DatabaseError::RedisError(err))?;
+        let key = format!("{}:{}", LOGIN_CODE, email.to_string());
+        let code: Option<String> = conn.get(key).await.map_err(|err| DatabaseError::RedisError(err))?;
         code.ok_or_else(|| DatabaseError::NotFound(email.to_string()))
     }
 }

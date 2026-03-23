@@ -43,7 +43,12 @@ export default function BusinessDashboard() {
     const dimmed = computedColorScheme === "dark" ? "#868e96" : "#495057";
     const [active, setActive] = React.useState(0);
     const nextStep = async () => {
-        if (active === 2) {
+        if (active == 1) {
+            const errors = settingsForm.validateField("public_key");
+            if (errors.hasError) {
+                return;
+            }
+        } else if (active === 2) {
             const errors = settingsForm.validateField("redirect_urls");
             if (errors.hasError) {
                 const urls = settingsForm.getValues().redirect_urls;
@@ -82,7 +87,9 @@ export default function BusinessDashboard() {
         const authInfo = await getAuthorisation();
         setAuthInfo(authInfo);
         const redirects = await getMyRedirectUrls();
-
+         if (redirects.length == 0) {
+            redirects.push("");
+        }
         try {
             let domainRes = await getDomainFile();
             setDomainFile(await getFile(domainRes, "domain.pdf") || null)
@@ -201,6 +208,7 @@ export default function BusinessDashboard() {
             confirmCheck: false
         },
         validate: {
+            public_key: isNotEmpty("Cannot be empty!"),
             confirmCheck: (value) => value ? null : "Must be checked!",
             redirect_urls: {
                 address: (value) => !value.startsWith("https://") ? 'It should start with HTTPS://' : null

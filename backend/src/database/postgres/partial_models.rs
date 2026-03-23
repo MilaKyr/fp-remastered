@@ -44,7 +44,7 @@ pub struct RelyingPartyPartialModel {
     pub id: Uuid,
     pub name: String,
     pub logo: String,
-    pub public_key: String,
+    pub public_key: Option<String>,
 }
 
 #[derive(Debug, DerivePartialModel, PartialEq)]
