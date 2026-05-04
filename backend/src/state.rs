@@ -1,4 +1,3 @@
-use std::fmt::Debug;
 use crate::crypto::Crypto;
 use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::requsts::AuthGetRequest;
@@ -6,12 +5,10 @@ use crate::data_models::scope::ScopeType;
 use crate::data_models::user::{LoggedUserResponse, PartialUserUpload};
 use crate::data_models::{AcceptedScope, ActiveIntrospectResponse, Client, Consent, ConsentFull, ConsentItem, ExpireAfter, IdToken, IntrospectResponse, LoginHistory, LoginSettings, Otp, OtpEnabled, OtpVerification, Profile, ProfileCategory, ProfileScopeIds, RegisteredScope, RelyingPartyUserBrief, RequestedScope, UpdatedClaims, TokenResponse, TokenType, UploadProfile, User, UserInfoResponse, FlatSharedProfile, DataType, RequestedData, AllData, FlatProfile, GdprProfile};
 use crate::database::postgres::partial_models::ClientKeys;
-use crate::database::{Database};
 use crate::errors::{DatabaseError, RequestError, SSOError, StateError, TokenError};
 use crate::jwt::Jwt;
 use crate::routes::{LoginCredentials, RegistrationCredentials, UploadForm};
 use jwk_kit::jwk::Jwks;
-use sea_orm::DatabaseConnection;
 use std::collections::HashSet;
 use std::env::current_dir;
 use std::{env, fs};
@@ -22,18 +19,19 @@ use url::Url;
 use uuid::Uuid;
 use crate::configuration::Settings;
 use crate::data_models::business::{AboutClient, AuthSettings, ClientCredentials, ClientEmail, ClientLogin, NewClient, UpdateEmail, VerificationStatus};
+use crate::database::traits::DatabaseLike;
 use crate::smtp::SMTP;
 use crate::utils::{find_modified_scope, find_new, find_new_scope};
+
 
 
 /**
 Main application state that handles communication between different structure like
 Database, SMTP, JWT and Crypto
 */
-#[cfg(not(tarpaulin_include))]
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct AppState {
-    db: Database,
+    db: Box<dyn DatabaseLike + Send + Sync>,
     send_email: bool,
     pub config: Settings,
 }
@@ -44,9 +42,9 @@ impl AppState {
     /// * `redis_config` connection to Redis
     /// * `config` - application settings
     /// * `send_email` indicator if to sent email (for testing)
-    pub fn new(conn: DatabaseConnection, config: Settings,  redis_config: redis::Client, send_email: bool) -> Self {
+    pub fn new(db: impl DatabaseLike + 'static + Send + Sync, config: Settings, send_email: bool) -> Self {
         Self {
-            db: Database::new(conn, redis_config),
+            db: Box::new(db),
             send_email,
             config
         }
@@ -1054,3 +1052,4 @@ impl AppState {
         Ok(data)
     }
 }
+

@@ -21,6 +21,7 @@ mod tests {
     use crate::data_models::ClaimValue;
     use crate::data_models::FlatSharedProfileDetail;
     use crate::database::Database;
+    use crate::database::traits::DatabaseLike;
 
     fn get_redis_conn() -> String {
         "redis://:mjdf89d5hHHFcsCE3@redis:6379".to_string()

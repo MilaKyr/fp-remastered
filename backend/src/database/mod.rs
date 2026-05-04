@@ -2,6 +2,7 @@ pub mod postgres;
 mod redis_db;
 mod utils;
 mod test;
+pub mod traits;
 
 use crate::data_models::relying_party::RelyingPartyEncrypted;
 use crate::data_models::scope::ScopeType;
@@ -15,10 +16,12 @@ pub use redis_db::SSODb;
 use sea_orm::DatabaseConnection;
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
+use async_trait::async_trait;
 use time::{Date, OffsetDateTime, PrimitiveDateTime};
 use uuid::Uuid;
 use entity::sea_orm_active_enums::{OidcAuthMethod};
 use crate::data_models::business::{NewClient, OIDCAuthMethod};
+use crate::database::traits::DatabaseLike;
 use crate::routes::RegistrationCredentials;
 
 /**
@@ -38,19 +41,22 @@ impl Database {
             sso_db: SSODb::new(redis_conn),
         }
     }
+}
 
+#[async_trait]
+impl DatabaseLike for Database {
     /// Gets user
-    pub async fn get_user(&self, user_id: &Uuid) -> Result<User, DatabaseError> {
+    async fn get_user(&self, user_id: &Uuid) -> Result<User, DatabaseError> {
         self.sql_db.get_user(user_id).await
     }
 
     /// Verifies user
-    pub async fn verify_user(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
+    async fn verify_user(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
         self.sql_db.verify_user(user_id).await
     }
 
     /// Set's user's last authentication datetime
-    pub async fn set_last_auth(
+    async fn set_last_auth(
         &self,
         auth_id: &Uuid,
         time: OffsetDateTime,
@@ -60,7 +66,7 @@ impl Database {
     }
 
     /// Gets user's last authentication datetime
-    pub async fn get_last_auth(
+    async fn get_last_auth(
         &self,
         consent_id: &Uuid,
     ) -> Result<PrimitiveDateTime, DatabaseError> {
@@ -68,12 +74,12 @@ impl Database {
     }
 
     /// Deletes user
-    pub async fn delete_user(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn delete_user(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.delete_user(user_id).await
     }
 
     /// Saves OTP secret
-    pub async fn save_otp_secret(
+    async fn save_otp_secret(
         &self,
         user_id: &Uuid,
         secret: &String,
@@ -82,27 +88,27 @@ impl Database {
     }
 
     /// Gets OTP secret
-    pub async fn get_otp_secret(&self, user_id: &Uuid) -> Result<String, DatabaseError> {
+    async fn get_otp_secret(&self, user_id: &Uuid) -> Result<String, DatabaseError> {
         self.sql_db.get_otp_secret(user_id).await
     }
 
     /// Disables OTP
-    pub async fn disable_otp(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn disable_otp(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.setup_otp(user_id, false).await
     }
 
     /// Enables OTP
-    pub async fn enable_otp(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn enable_otp(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.setup_otp(user_id, true).await
     }
 
     /// Checks if OTP is enabled
-    pub async fn enabled_otp(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
+    async fn enabled_otp(&self, user_id: &Uuid) -> Result<bool, DatabaseError> {
         self.sql_db.enabled_otp(user_id).await
     }
 
     /// Saves security (recovery) codes for 2FA
-    pub async fn save_security_codes(
+    async fn save_security_codes(
         &self,
         user_id: &Uuid,
         security_codes: &Vec<String>,
@@ -113,7 +119,7 @@ impl Database {
     }
 
     /// Checks the security (recovery) code in the database
-    pub async fn use_security_code(
+    async fn use_security_code(
         &self,
         user_id: &Uuid,
         security_code: &String,
@@ -122,7 +128,7 @@ impl Database {
     }
 
     /// Partially updates the user
-    pub async fn update_user_partially(
+    async fn update_user_partially(
         &self,
         user_id: &Uuid,
         partial_user_upload: PartialUserUpload,
@@ -133,17 +139,17 @@ impl Database {
     }
 
     /// Enables/disables login history
-    pub async fn set_login(&self, user_id: &Uuid, on: bool) -> Result<(), DatabaseError> {
+    async fn set_login(&self, user_id: &Uuid, on: bool) -> Result<(), DatabaseError> {
         self.sql_db.set_login(user_id, on).await
     }
 
     /// Gets login history
-    pub async fn get_login_history(&self, user_id: &Uuid) -> Result<LoginHistory, DatabaseError> {
+    async fn get_login_history(&self, user_id: &Uuid) -> Result<LoginHistory, DatabaseError> {
         self.sql_db.get_login_history(user_id).await
     }
 
     /// Records login history if enabled
-    pub async fn try_record_login_history(
+    async fn try_record_login_history(
         &self,
         user_id: &Uuid,
         time: OffsetDateTime,
@@ -156,22 +162,22 @@ impl Database {
     }
 
     /// Get JWKS
-    pub async fn get_jwks(&self) -> Result<Jwks, DatabaseError> {
+    async fn get_jwks(&self) -> Result<Jwks, DatabaseError> {
         self.sso_db.get_jwks().await
     }
 
     /// Get JWKS with KIDs
-    pub async fn get_jwks_kids(&self) -> Result<HashMap<KeyType, String>, DatabaseError> {
+    async fn get_jwks_kids(&self) -> Result<HashMap<KeyType, String>, DatabaseError> {
         self.sso_db.get_jwks_kids().await
     }
 
     /// Saves JWKS
-    pub async fn save_jwks(&self, jwks: Jwks) -> Result<(), DatabaseError> {
+    async fn save_jwks(&self, jwks: Jwks) -> Result<(), DatabaseError> {
         self.sso_db.save_jwks(jwks).await
     }
 
     /// Validates redirect URI from authentication endpoint
-    pub async fn validate_redirect_url_auth(
+    async fn validate_redirect_url_auth(
         &self,
         client: &ClientModel,
     ) -> Result<(), DatabaseError> {
@@ -190,7 +196,7 @@ impl Database {
     }
 
     /// Saves authorisation code
-    pub async fn save_auth_code(
+    async fn save_auth_code(
         &self,
         auth_code: &String,
         consent_id: Uuid,
@@ -199,22 +205,22 @@ impl Database {
     }
 
     /// Gets consent if exists
-    pub async fn get_consent_if_exists(&self, user_id: &Uuid, client_id: &Uuid) -> Option<Uuid> {
+    async fn get_consent_if_exists(&self, user_id: &Uuid, client_id: &Uuid) -> Option<Uuid> {
         self.sql_db.get_consent_if_exists(user_id, client_id).await
     }
 
     /// Gets tokens associated with consent
-    pub async fn get_tokens(&self, consent_id: &Uuid) -> Result<Option<(String, String)>, DatabaseError> {
+    async fn get_tokens(&self, consent_id: &Uuid) -> Result<Option<(String, String)>, DatabaseError> {
         self.sql_db.get_tokens(consent_id).await
     }
 
     /// Get consents for user
-    pub async fn get_full_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentFull>, DatabaseError> {
+    async fn get_full_consents_for(&self, user_id: &Uuid) -> Result<Vec<ConsentFull>, DatabaseError> {
         self.sql_db.get_full_consents_for(user_id).await
     }
 
     /// Validates authorisation code
-    pub async fn validate_auth_code(
+    async fn validate_auth_code(
         &self,
         client_id: &Uuid,
         code: &String,
@@ -240,22 +246,22 @@ impl Database {
     }
 
     /// Gets nonce value
-    pub async fn get_nonce(&self, client: &ClientModel) -> Result<Option<String>, DatabaseError> {
+    async fn get_nonce(&self, client: &ClientModel) -> Result<Option<String>, DatabaseError> {
         self.sso_db.get_nonce(client).await
     }
 
     /// Gets PKCE
-    pub async fn get_pkce(&self, client: &ClientModel) -> Result<PKCE, DatabaseError> {
+    async fn get_pkce(&self, client: &ClientModel) -> Result<PKCE, DatabaseError> {
         self.sso_db.get_pkce(&client).await
     }
 
     /// Gets indicator if openid scope was requested
-    pub async fn has_open_id(&self, client: &ClientModel) -> Result<bool, DatabaseError> {
+    async fn has_open_id(&self, client: &ClientModel) -> Result<bool, DatabaseError> {
         self.sso_db.is_in_openid(client).await
     }
 
     /// Gets scope associated with OpenID
-    pub async fn get_oidc_requested_scopes(
+    async fn get_oidc_requested_scopes(
         &self,
         client: &Client,
     ) -> Result<HashSet<ScopeType>, DatabaseError> {
@@ -263,12 +269,12 @@ impl Database {
     }
 
     /// Gets encrypted symmetric key associated with consent
-    pub async fn get_consent_key(&self, consent_id: &Uuid) -> Result<String, DatabaseError> {
+    async fn get_consent_key(&self, consent_id: &Uuid) -> Result<String, DatabaseError> {
         self.sql_db.get_consent_key(consent_id).await
     }
 
     /// Saves authorisation request
-    pub async fn save_auth_request(
+    async fn save_auth_request(
         &self,
         client_id: &Uuid,
         client_redirect_uri: &String,
@@ -297,7 +303,7 @@ impl Database {
     }
 
     /// Deletes after authorisation code was exchanged for token
-    pub async fn delete_after_token(
+    async fn delete_after_token(
         &self,
         consent_id: &Uuid,
         client: &ClientModel,
@@ -308,12 +314,12 @@ impl Database {
     }
 
     /// Gets client keys
-    pub async fn get_client_keys(&self, client_id: &Uuid) -> Result<ClientKeys, DatabaseError> {
+    async fn get_client_keys(&self, client_id: &Uuid) -> Result<ClientKeys, DatabaseError> {
         self.sql_db.get_client_keys(client_id).await
     }
 
     /// Authorizes RP
-    pub async fn authorise_client(
+    async fn authorise_client(
         &self,
         client_id: &Uuid,
         redirect_uri: &String,
@@ -322,7 +328,7 @@ impl Database {
     }
 
     /// Gets the RP
-    pub async fn get_client(
+    async fn get_client(
         &self,
         client_id: &Uuid,
     ) -> Result<RelyingPartyEncrypted, DatabaseError> {
@@ -331,7 +337,7 @@ impl Database {
     }
 
     /// Get basic information about client
-    pub async fn get_client_basic(
+    async fn get_client_basic(
         &self,
         client_id: &Uuid,
     ) -> Result<RelyingPartyUserBrief, DatabaseError> {
@@ -340,12 +346,12 @@ impl Database {
     }
 
     /// Validates redirection URI registered by RP
-    pub async fn validate_redirect_url(&self, client: &ClientModel) -> Result<(), DatabaseError> {
+    async fn validate_redirect_url(&self, client: &ClientModel) -> Result<(), DatabaseError> {
         self.sql_db.validate_redirect_url(client).await
     }
 
     /// Gets registerted by RP scope
-    pub async fn get_registered_scopes(
+    async fn get_registered_scopes(
         &self,
         client_id: &Uuid,
     ) -> Result<Vec<RegisteredScope>, DatabaseError> {
@@ -353,7 +359,7 @@ impl Database {
     }
 
     /// Gets assigned scope to the token
-    pub async fn get_assigned_scopes(
+    async fn get_assigned_scopes(
         &self,
         token: &String,
     ) -> Result<Vec<ScopeType>, DatabaseError> {
@@ -362,7 +368,7 @@ impl Database {
     }
 
     /// Gets scopes granted by the user
-    pub async fn get_granted_scopes(
+    async fn get_granted_scopes(
         &self,
         consent_id: &Uuid,
     ) -> Result<Vec<AcceptedScope>, DatabaseError> {
@@ -370,7 +376,7 @@ impl Database {
     }
 
     /// Update shared claims
-    pub async fn update_shared_claims(
+    async fn update_shared_claims(
         &self,
         user_id: &Uuid,
         consent_id: &Uuid,
@@ -382,7 +388,7 @@ impl Database {
     }
 
     /// Save OAuth tokens
-    pub async fn save_oauth_tokens(
+    async fn save_oauth_tokens(
         &self,
         consent_id: &Uuid,
         access_token: String,
@@ -395,7 +401,7 @@ impl Database {
     }
 
     /// Delete token
-    pub async fn delete_token(
+    async fn delete_token(
         &self,
         client_id: &Uuid,
         token: &String,
@@ -405,7 +411,7 @@ impl Database {
 
     /// Delete OAuth tokens
     /// Before deleting, saves them in case they will be requested again
-    pub async fn delete_oauth_tokens(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn delete_oauth_tokens(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
         let tokens = self.sql_db.get_tokens(consent_id).await?;
         if let Some((access, refresh)) = tokens {
             self.sso_db.save_used_credentials(consent_id, &access).await?;
@@ -415,7 +421,7 @@ impl Database {
     }
 
     /// Introspect token
-    pub async fn introspect_token(
+    async fn introspect_token(
         &self,
         client_id: &Uuid,
         token: &String,
@@ -427,7 +433,7 @@ impl Database {
     }
 
     /// Checks if refresh token exists
-    pub async fn check_refresh_token_exists(
+    async fn check_refresh_token_exists(
         &self,
         client_id: &Uuid,
         token: &String,
@@ -441,7 +447,7 @@ impl Database {
     }
 
     /// Check if access token exists
-    pub async fn check_access_token_exists(
+    async fn check_access_token_exists(
         &self,
         token: &String,
     ) -> Result<Option<Uuid>, DatabaseError> {
@@ -449,7 +455,7 @@ impl Database {
     }
 
     /// Create new consent
-    pub async fn create_consent(
+    async fn create_consent(
         &self,
         user_id: &Uuid,
         consent: &Consent,
@@ -458,7 +464,7 @@ impl Database {
     }
 
     /// Gets consent
-    pub async fn get_consent(
+    async fn get_consent(
         &self,
         user_id: &Uuid,
         consent_id: &Uuid,
@@ -467,12 +473,12 @@ impl Database {
     }
 
     /// Saves access to user's data
-    pub async fn save_access(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn save_access(&self, consent_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.save_access(consent_id).await
     }
 
     /// Revoke consent
-    pub async fn revoke_consent(
+    async fn revoke_consent(
         &self,
         user_id: &Uuid,
         consent_id: Uuid,
@@ -481,12 +487,12 @@ impl Database {
     }
 
     /// Deletes all user's consents
-    pub async fn delete_consents_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn delete_consents_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.delete_consents_for(user_id).await
     }
 
     //Update consent's expiration date
-    pub async fn update_expiration(
+    async fn update_expiration(
         &self,
         user_id: Uuid,
         consent_id: Uuid,
@@ -498,7 +504,7 @@ impl Database {
     }
 
     /// Get all consent for user
-    pub async fn get_consents_for(
+    async fn get_consents_for(
         &self,
         user_id: &Uuid,
     ) -> Result<Vec<ConsentItem>, DatabaseError> {
@@ -517,12 +523,12 @@ impl Database {
     }
 
     /// Saves temporary registration until token is sent back
-    pub async fn save_temporary_registration(&self, token: &String, registration: String) -> Result<(), DatabaseError> {
+    async fn save_temporary_registration(&self, token: &String, registration: String) -> Result<(), DatabaseError> {
         self.sso_db.save_temporary_registration(token, registration).await
     }
 
     /// Gets ptofile ID from consent ID
-    pub async fn get_profile_id_from_consent(
+    async fn get_profile_id_from_consent(
         &self,
         consent_id: &Uuid,
     ) -> Result<Uuid, DatabaseError> {
@@ -530,27 +536,27 @@ impl Database {
     }
 
     /// Logins user
-    pub async fn login_user(&self, email: &String) -> Result<LoggedUserModel, DatabaseError> {
+    async fn login_user(&self, email: &String) -> Result<LoggedUserModel, DatabaseError> {
         self.sql_db.login_user(email).await
     }
 
     /// Deletes all user's profiles
-    pub async fn delete_all_profiles_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn delete_all_profiles_for(&self, user_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.delete_all_profiles_for(user_id).await
     }
 
     /// Gets user's shared claims in specific consent
-    pub async fn get_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<FlatSharedProfile, DatabaseError> {
+    async fn get_shared_claims(&self, user_id: &Uuid, consent_id: &Uuid) -> Result<FlatSharedProfile, DatabaseError> {
         self.sql_db.get_shared_claims(user_id, consent_id).await
     }
 
     /// Checks if email is already registered
-    pub async fn check_email_exists(&self, email: &String) -> Result<bool, DatabaseError> {
+    async fn check_email_exists(&self, email: &String) -> Result<bool, DatabaseError> {
         self.sql_db.check_email_exists(email).await
     }
 
     /// Registers user
-    pub async fn register_user(
+    async fn register_user(
         &self,
         id_token: &String,
     ) -> Result<(Uuid, String), DatabaseError> {
@@ -565,7 +571,7 @@ impl Database {
     }
 
     /// Deletes pofile
-    pub async fn delete_profile(
+    async fn delete_profile(
         &self,
         user_id: &Uuid,
         profile_id: Uuid,
@@ -574,12 +580,12 @@ impl Database {
     }
 
     /// Gets all profiles for user
-    pub async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
+    async fn get_profiles_for(&self, user_id: &Uuid) -> Result<Vec<Profile>, DatabaseError> {
         self.sql_db.get_profiles_for(user_id).await
     }
 
     // Gets specific profile
-    pub async fn get_profile(
+    async fn get_profile(
         &self,
         user_id: &Uuid,
         profile_id: &Uuid,
@@ -588,7 +594,7 @@ impl Database {
     }
 
     /// Updates profile
-    pub async fn update_profile(
+    async fn update_profile(
         &self,
         user_id: &Uuid,
         profile_id: Uuid,
@@ -600,7 +606,7 @@ impl Database {
     }
 
     /// Creates new profile
-    pub async fn create_profile(
+    async fn create_profile(
         &self,
         user_id: &Uuid,
         profile: UploadProfile,
@@ -609,7 +615,7 @@ impl Database {
     }
 
     /// Gets all profile categories
-    pub async fn get_profile_categories_for(
+    async fn get_profile_categories_for(
         &self,
         user_id: &Uuid,
     ) -> Result<Vec<ProfileCategory>, DatabaseError> {
@@ -617,7 +623,7 @@ impl Database {
     }
 
     /// Update user's credentials
-    pub async fn update_credentials(
+    async fn update_credentials(
         &self,
         user_id: &Uuid,
         email: &String,
@@ -630,80 +636,80 @@ impl Database {
     }
 
     /// Gets scope IDs
-    pub async fn get_scope_ids(&self) -> Result<ProfileScopeIds, DatabaseError> {
+    async fn get_scope_ids(&self) -> Result<ProfileScopeIds, DatabaseError> {
         self.sql_db.get_scope_ids().await
     }
 
     /// Gets RP's name based on contact_email
-    pub async fn check_client_email(&self, email: &String) -> Result<String, DatabaseError> {
+    async fn check_client_email(&self, email: &String) -> Result<String, DatabaseError> {
         let model  = self.sql_db.get_client_by_email(email).await?;
         Ok(model.name.clone())
     }
 
     /// Gets RP's ID based on contact_email
-    pub async fn get_client_id(&self, email: &String) -> Result<Uuid, DatabaseError> {
+    async fn get_client_id(&self, email: &String) -> Result<Uuid, DatabaseError> {
         let client  = self.sql_db.get_client_by_email(email).await?;
         Ok(client.id.clone())
     }
 
     /// Saves used login code
-    pub async fn save_login_code(&self, email: &String, code: &String) -> Result<(), DatabaseError> {
+    async fn save_login_code(&self, email: &String, code: &String) -> Result<(), DatabaseError> {
         self.sso_db.save_login_code(email, code).await
     }
 
     /// Gets login code
-    pub async fn get_login_code(&self, email: &String) -> Result<String, DatabaseError> {
+    async fn get_login_code(&self, email: &String) -> Result<String, DatabaseError> {
         self.sso_db.get_login_code(email).await
     }
 
     /// Gets RP's credentials
-    pub async fn get_client_credentials(&self, client_id: &Uuid) -> Result<ClientCredentials, DatabaseError> {
+    async fn get_client_credentials(&self, client_id: &Uuid) -> Result<ClientCredentials, DatabaseError> {
         self.sql_db.get_client_credentials(client_id).await
     }
 
     /// Deletes RP
-    pub async fn delete_client(&self, client_id: &Uuid) -> Result<(), DatabaseError> {
+    async fn delete_client(&self, client_id: &Uuid) -> Result<(), DatabaseError> {
         self.sql_db.delete_client(client_id).await
     }
 
     /// Registered new URLs
-    pub async fn registered_urls(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
+    async fn registered_urls(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
         self.sql_db.registered_urls(client_id).await
     }
 
     /// Deletes RP's scopes
-    pub async fn delete_client_scopes(&self, client_id: &Uuid, scope_ids: Vec<i32>) -> Result<(), DatabaseError> {
+    async fn delete_client_scopes(&self, client_id: &Uuid, scope_ids: Vec<i32>) -> Result<(), DatabaseError> {
         self.sql_db.delete_client_scopes(client_id, scope_ids).await
     }
 
     /// Updates RP scopes
-    pub async fn update_client_scopes(&self, client_id: &Uuid, new: Vec<RequestedScope>, modified: Vec<RequestedScope>) -> Result<(), DatabaseError> {
+    async fn update_client_scopes(&self, client_id: &Uuid, new: Vec<RequestedScope>, modified: Vec<RequestedScope>) -> Result<(), DatabaseError> {
         self.sql_db.update_client_scopes(client_id, new, modified).await
     }
 
     /// Gets RP's redirect URIs
-    pub async fn get_client_redirects(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
+    async fn get_client_redirects(&self, client_id: &Uuid) -> Result<Vec<String>, DatabaseError> {
         self.sql_db.registered_urls(client_id).await
     }
 
     /// Updates RP redirect URIs
-    pub async fn update_redirects(&self, client_id: &Uuid, new_redirects: Vec<String>,
+    async fn update_redirects(&self, client_id: &Uuid, new_redirects: Vec<String>,
                                   to_delete: Vec<String>) -> Result<(), DatabaseError> {
         self.sql_db.update_redirects(client_id, new_redirects, to_delete).await
     }
 
     /// Update client authentication methods and public key
-    pub async fn update_client_auth(&self, client_id: &Uuid, key: String, auth_method: OIDCAuthMethod) -> Result<(), DatabaseError> {
+    async fn update_client_auth(&self, client_id: &Uuid, key: String, auth_method: OIDCAuthMethod) -> Result<(), DatabaseError> {
         self.sql_db.update_client_auth(client_id, key, OidcAuthMethod::from(&auth_method)).await
     }
 
     /// Gets RP's contact email
-    pub async fn update_contact_email(&self, client_id: &Uuid, email: &String) -> Result<String, DatabaseError> {
+    async fn update_contact_email(&self, client_id: &Uuid, email: &String) -> Result<String, DatabaseError> {
         self.sql_db.update_contact_email(client_id, email).await
     }
 
     /// Registers RP
-    pub async fn register_client(&self, code: &String) -> Result<Uuid, DatabaseError> {
+    async fn register_client(&self, code: &String) -> Result<Uuid, DatabaseError> {
         let saved = self.sso_db.get_temporary_registered(code).await?;
         let client: NewClient = serde_json::from_str(&saved)?;
         self.sql_db.register_client(client).await

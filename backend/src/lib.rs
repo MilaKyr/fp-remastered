@@ -13,6 +13,7 @@ mod configuration;
 
 use std::net::TcpListener;
 pub use state::AppState;
+pub use database::Database;
 pub use configuration::{get_configuration, Settings};
 
 use crate::routes::sso::auth::{authorize_client, authorize_client_get};

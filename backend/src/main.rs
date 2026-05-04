@@ -1,5 +1,5 @@
 use dotenv::dotenv;
-use noone::{get_configuration, AppState};
+use noone::{get_configuration, AppState, Database as MainDatabase};
 use noone::run;
 use actix_session::{storage::RedisSessionStore};
 use actix_web::{cookie::Key};
@@ -8,6 +8,7 @@ use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use std::net::TcpListener;
 use std::time::Duration;
 use redis::Client;
+
 
 /**
 Sets up SQL database connection
@@ -44,7 +45,8 @@ async fn main() -> std::io::Result<()> {
     let db = setup_sql_db(configuration.sql_database.db_url()).await?;
     let redis_connection_path = configuration.redis.db_url();
     let client = Client::open(redis_connection_path.clone()).expect("Failed to connect to Redis");
-    let state = AppState::new(db.clone(), configuration.clone(), client,true);
+    let db = MainDatabase::new(db.clone(), client);
+    let state = AppState::new(db, configuration.clone(), true);
     state.generate_and_save_jwks().await.expect("Failed to save jwks");
     let redis_store = RedisSessionStore::new(&redis_connection_path)
         .await
